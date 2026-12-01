@@ -52,6 +52,16 @@ async function handle(req, context) {
       store.editVersion(p[1], await req.json());
       return json({ ok: true });
     }
+    if (p[0] === "versions" && p.length === 3 && p[2] === "visualizers") {
+      if (method === "GET") return json(store.listVisualizers(p[1]));
+      if (method === "POST")
+        return json(store.createVisualizer(p[1], await req.json()));
+    }
+    if (p[0] === "visualizers" && p.length === 2) {
+      if (method === "GET") return json(store.visualizerById(p[1]));
+      if (method === "PATCH")
+        return json(store.updateVisualizer(p[1], await req.json()));
+    }
     if (p[0] === "versions" && p[2] === "comments" && method === "POST")
       return json(store.commentOnVersion(p[1], await req.json()));
     if (p[0] === "comments" && method === "PATCH") {
