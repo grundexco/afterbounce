@@ -93,21 +93,36 @@ function reviewMix(track) {
 const collectionLabels = { all: "All tracks", shared: "Shared tracks", review: "Needs review" };
 
 function Cover({ track, small = false }) {
-  const n =
-    [...track.id].reduce((s, c) => s + c.charCodeAt(0), 0) % swatches.length;
+  const canvas = useRef(null);
+  // A track keeps its printed sleeve when its current mix changes.
+  const original = track.versions.at(-1);
+  const seed = [...track.id].reduce((sum, char) => sum * 31 + char.charCodeAt(0) >>> 0, 0);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    const peaks = original?.peaks;
+    if (!ctx || !peaks?.length) return;
+    ctx.clearRect(0, 0, 256, 256);
+    const phase = (seed % 360) * Math.PI / 180;
+    const lines = 24;
+    for (let line = 0; line < lines; line++) {
+      const depth = line / lines;
+      ctx.beginPath();
+      for (let x = -4; x <= 260; x += 2) {
+        const sample = Math.floor(Math.max(0, x) / 256 * (peaks.length - 1));
+        const amplitude = peaks[(sample + line) % peaks.length];
+        const ridge = Math.sin(x / 50 + phase + depth * 2);
+        const y = 54 + line * 7 + ridge * (20 + 16 * depth) - amplitude * 22;
+        if (x === -4) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "rgba(253,245,220," + (0.36 + depth * 0.54) + ")";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  }, [original?.peaks, seed]);
   return (
-    <div
-      aria-hidden="true"
-      className={"cover " + swatches[n] + (small ? " small" : "")}
-    >
-      <div className="cover-rings" />
-      <span>
-        {track.title
-          .split(" ")
-          .map((x) => x[0])
-          .slice(0, 2)
-          .join("")}
-      </span>
+    <div aria-hidden="true" className={"cover " + swatches[seed % swatches.length] + (small ? " small" : "")}>
+      <canvas ref={canvas} width="256" height="256" />
     </div>
   );
 }
@@ -187,6 +202,7 @@ export default function Workspace({ shareToken }) {
     [noteTime, setNoteTime] = useState(null);
   const [posting, setPosting] = useState(false),
     [showResolved, setShowResolved] = useState(false),
+    [activeNoteId, setActiveNoteId] = useState(null),
     [busy, setBusy] = useState(false);
   const audio = useRef(null),
     leavingNotes = useRef(false),
@@ -246,6 +262,7 @@ export default function Workspace({ shareToken }) {
     setNote("");
     setNoteTime(null);
     setShowResolved(false);
+    setActiveNoteId(null);
   }, [version?.id]);
   useEffect(() => {
     if (audio.current) audio.current.volume = volume;
@@ -298,6 +315,12 @@ export default function Workspace({ shareToken }) {
       setTime(t);
     }
   }
+  function selectNote(comment) {
+    setActiveNoteId(comment.id);
+    seek(comment.time);
+  }
+  const activeNote = version?.comments.find((c) => c.id === activeNoteId);
+
   async function togglePlay() {
     try {
       if (audio.current.paused) await audio.current.play();
@@ -437,21 +460,8 @@ export default function Workspace({ shareToken }) {
         </header>
         <div className="page-heading">
           <div>
-            <div className="eyebrow">
-              {shared ? "SHARED LISTENING ROOM" : "YOUR WORK IN PROGRESS"}
-            </div>
-            <h1>
-              {shared
-                ? "Listen. Leave a note."
-                : filter === "shared"
-                  ? "Shared tracks"
-                  : "Your library"}
-            </h1>
-            <p>
-              {shared
-                ? "Every note stays with the mix you heard."
-                : "Find the right beat. Keep the conversation with the mix."}
-            </p>
+            <h1>{shared ? "Listening room" : "Track library"}</h1>
+            {(!shared && !loading) && <p>{tracks.length} {tracks.length === 1 ? "track" : "tracks"} · {tracks.reduce((n, t) => n + t.versions.length, 0)} mixes</p>}
           </div>
           {!shared && (
             <button
@@ -484,8 +494,8 @@ export default function Workspace({ shareToken }) {
         ) : !track ? (
           <div className="empty">
             <Icon name="library" size={42} />
-            <h2>Your next session starts here.</h2>
-            <p>Add an audio file to start a track and its first mix.</p>
+            <h2>{shared ? "Listening link unavailable" : "Add your first track"}</h2>
+            <p>{shared ? "Ask the producer for a current listening link." : "Upload an audio file to start its mix history."}</p>
             {!shared && (
               <button
                 className="button primary"
@@ -585,12 +595,12 @@ export default function Workspace({ shareToken }) {
                 <Cover track={track} />
                 <div className="track-title">
                   <div className="eyebrow">
-                    {shared ? "SHARED TRACK" : "TRACK WORKSPACE"}
+                    {version?.label}
                   </div>
                   <h2>{track.title}</h2>
                   <div className="metadata">
-                    <span>{version?.bpm ? version.bpm + " BPM" : "BPM —"}</span>
-                    <span>{version?.musical_key || "Key —"}</span>
+                    {version?.bpm && <span>{version.bpm} BPM</span>}
+                    {version?.musical_key && <span>{version.musical_key}</span>}
                     <span>{formatTime(version?.duration)}</span>
                   </div>
                   <div className="tags">
@@ -731,7 +741,8 @@ export default function Workspace({ shareToken }) {
                         {version.comments.map((c) => (
                           <button
                             title={c.author + ": " + c.body}
-                            aria-label={"Jump to note at " + formatTime(c.time)}
+                            aria-label={"Hear " + c.author + "’s note at " + formatTime(c.time)}
+                            aria-pressed={activeNoteId === c.id}
                             key={c.id}
                             style={{
                               left:
@@ -740,13 +751,20 @@ export default function Workspace({ shareToken }) {
                                   (c.time / version.duration) * 100,
                                 ) + "%",
                             }}
-                            onClick={() => seek(c.time)}
+                            onClick={() => selectNote(c)}
                           >
                             <span />
                           </button>
                         ))}
                       </div>
                     </div>
+                    {activeNote && (
+                      <div className="cue-readout" aria-label="Selected note">
+                        <time>{formatTime(activeNote.time)}</time>
+                        <p><strong>{activeNote.author}</strong> {activeNote.body}</p>
+                        <button aria-label="Close selected note" onClick={() => setActiveNoteId(null)}><Icon name="close" size={15}/></button>
+                      </div>
+                    )}
                     <div className="transport">
                       <button
                         className="play-button"
@@ -909,7 +927,7 @@ export default function Workspace({ shareToken }) {
                                 <strong>{c.author}</strong>
                                 <button
                                   className="timestamp"
-                                  onClick={() => seek(c.time)}
+                                  onClick={() => selectNote(c)}
                                 >
                                   {formatTime(c.time)}
                                 </button>
@@ -955,13 +973,13 @@ export default function Workspace({ shareToken }) {
                         <div>
                           <strong>
                             {version.comments.length
-                              ? "All caught up."
-                              : "Start the conversation."}
+                              ? "No open notes"
+                              : "No notes on this mix"}
                           </strong>
                           <p>
                             {version.comments.length
                               ? "The notes on this mix are resolved."
-                              : "Play the mix, find a moment, and leave a note."}
+                              : "Use Note at while listening to attach feedback to a time."}
                           </p>
                         </div>
                       </div>
@@ -1020,7 +1038,7 @@ export default function Workspace({ shareToken }) {
         )}
         <footer>
           <span>Made for MIS325.</span>
-          <span>Afterbounce · A little continuity for your next session.</span>
+          <span>Afterbounce</span>
         </footer>
       </main>
       {toast && (
@@ -1082,7 +1100,7 @@ export default function Workspace({ shareToken }) {
         </Modal>
       )}
       {modal === "share" && track && (
-        <Modal title="One link. Every mix." onClose={() => setModal(null)}>
+        <Modal title="Share track" onClose={() => setModal(null)}>
           <p className="modal-description">
             The link opens your latest mix. Earlier versions and their notes
             stay available.

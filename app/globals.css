@@ -451,33 +451,7 @@ h1 {
   isolation: isolate;
   background: #896849;
 }
-.cover span {
-  font-size: 30px;
-  letter-spacing: -2px;
-  font-weight: 300;
-  z-index: 2;
-  color: #fff9e4;
-  mix-blend-mode: screen;
-}
-.cover-rings {
-  position: absolute;
-  inset: -40%;
-  border-radius: 50%;
-  background: repeating-radial-gradient(
-    ellipse at 35% 62%,
-    transparent 0 5px,
-    #fff4d42a 6px 7px,
-    transparent 8px 15px
-  );
-  transform: rotate(-35deg) scale(1.5, 0.8);
-}
-.cover:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(140deg, #ffffff12, #00000030);
-  z-index: 1;
-}
+.cover canvas { display: block; width: 100%; height: 100%; }
 .cover.small {
   width: 43px;
   height: 43px;
@@ -582,7 +556,7 @@ h1 {
 }
 .player {
   border: 1px solid #334238;
-  background: linear-gradient(140deg, #222e26, #1c251f);
+  background: #1d2721;
   border-radius: 8px;
   padding: 17px 18px 13px;
 }
@@ -1569,3 +1543,12 @@ dialog::backdrop {
   .browse-controls .mobile-collection { display: flex; }
   .browse-controls select { min-height: 36px; }
 }
+
+.cue-readout { margin: 12px 0; padding: 9px 0; border-block: 1px solid var(--line); display: flex; align-items: baseline; gap: 10px; }
+.cue-readout time { font: 12px ui-monospace, monospace; color: #f1bc8f; }
+.cue-readout p { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 8em; overflow: auto; }
+.cue-readout strong { margin-right: 5px; }
+.cue-readout button { padding: 5px; }
+.wave-markers button[aria-pressed="true"] span { outline: 2px solid #f1bc8f; outline-offset: 3px; }
+.track-title .eyebrow { text-transform: uppercase; }
+@media (max-width: 760px) { .page-heading > .button { margin-top: 0; } }
