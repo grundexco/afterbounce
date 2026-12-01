@@ -8,9 +8,11 @@ export async function GET(_request, { params }) {
   const { mix } = await params;
   if (mix !== "original" && mix !== "revision")
     return new Response(null, { status: 404 });
-  return new Response(demoWav(mix === "revision"), {
+  const bytes = demoWav(mix === "revision");
+  return new Response(bytes, {
     headers: {
       "Content-Type": "audio/wav",
+      "Content-Length": String(bytes.length),
       "Content-Disposition": `inline; filename="Relay-${mix}.wav"`,
       "Cache-Control": "public, max-age=86400",
     },
