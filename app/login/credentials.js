@@ -59,13 +59,11 @@ export default function Credentials({ next, linkError }) {
           "If this email has an account, a reset link is on its way. Open it in this browser.",
         );
       } else if (mode === "register") {
-        const name = String(values.get("name") || "").trim();
-        if (!name) throw new Error("Enter your producer name.");
         const { data, error } = await auth.signUp({
           email: address,
           password: values.get("password"),
           options: {
-            data: { display_name: name },
+            data: { onboarding_status: "pending" },
             emailRedirectTo: callback.href,
           },
         });
@@ -107,17 +105,6 @@ export default function Credentials({ next, linkError }) {
         </p>
       )}
       <form key={mode} className="auth-form" onSubmit={submit}>
-        {mode === "register" && (
-          <label>
-            Producer name
-            <input
-              name="name"
-              autoComplete="nickname"
-              required
-              maxLength={80}
-            />
-          </label>
-        )}
         <label>
           Email
           <input

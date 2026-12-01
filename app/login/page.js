@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { hasPublicConfig, isHostedMode } from "../../lib/supabase/config.js";
-import { workspaceDestination } from "../../lib/supabase/destination.js";
+import { authDestination } from "../../lib/supabase/destination.js";
 import AuthShell from "./auth-shell";
 import Credentials from "./credentials";
 
@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }) {
     <AuthShell>
       {hasPublicConfig() ? (
         <Credentials
-          next={workspaceDestination(query.next)}
+          next={authDestination(query.next)}
           linkError={query.error === "link"}
         />
       ) : (

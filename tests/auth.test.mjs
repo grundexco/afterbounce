@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  authDestination,
+  onboardingPath,
   workspaceDestination,
   workspacePath,
 } from "../lib/supabase/destination.js";
@@ -52,4 +54,31 @@ test("authentication returns to a recognized workspace destination", () => {
   ]) {
     assert.equal(workspaceDestination(value), "/");
   }
+});
+
+test("first-run onboarding preserves workspace destinations and prevents loops", () => {
+  const next = "/?track=t1&mix=m1";
+  assert.equal(onboardingPath("/"), "/onboarding");
+  const firstRun = new URL(onboardingPath(next), "http://localhost");
+  assert.equal(firstRun.pathname, "/onboarding");
+  assert.equal(firstRun.searchParams.get("next"), next);
+  assert.equal(firstRun.searchParams.has("replay"), false);
+  assert.equal(workspaceDestination("/onboarding"), "/");
+  assert.equal(onboardingPath("https://example.com"), "/onboarding");
+});
+
+test("explicit welcome replay survives sign-in with a safe return destination", () => {
+  const replay = onboardingPath("/?track=t1", true);
+  assert.equal(authDestination(replay), replay);
+  assert.equal(
+    authDestination("/onboarding?replay=1&next=https://example.com"),
+    "/onboarding?replay=1",
+  );
+  assert.equal(
+    authDestination("/onboarding?replay=1&next=/onboarding"),
+    "/onboarding?replay=1",
+  );
+  assert.equal(authDestination("//example.com/onboarding?replay=1"), "/");
+  assert.equal(authDestination("/onboarding"), "/");
+  assert.equal(authDestination("/account?reset=1"), "/account?reset=1");
 });

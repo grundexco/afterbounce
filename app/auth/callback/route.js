@@ -1,5 +1,5 @@
 import { createServerSupabase } from "../../../lib/supabase/server.js";
-import { workspaceDestination } from "../../../lib/supabase/destination.js";
+import { authDestination } from "../../../lib/supabase/destination.js";
 
 export async function GET(request) {
   const url = new URL(request.url);
@@ -12,7 +12,7 @@ export async function GET(request) {
       target =
         url.searchParams.get("flow") === "recovery"
           ? "/account?reset=1"
-          : workspaceDestination(url.searchParams.get("next"));
+          : authDestination(url.searchParams.get("next"));
     }
   }
   // Preserve the browser host behind local and hosted reverse proxies.

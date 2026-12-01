@@ -8,13 +8,19 @@ export const metadata = { title: "Account — Afterbounce" };
 export const dynamic = "force-dynamic";
 
 export default async function AccountPage({ searchParams }) {
-  const account = await pageAccount("/account");
-  if (!account) redirect("/");
   const query = await searchParams;
+  const recovery = query.reset === "1";
+  const account = await pageAccount(
+    recovery ? "/account?reset=1" : "/account",
+    {
+      allowPending: recovery,
+    },
+  );
+  if (!account) redirect("/");
   return (
     <PrivateSession accountId={account.id}>
       <AuthShell>
-        <Settings account={account} recovery={query.reset === "1"} />
+        <Settings account={account} recovery={recovery} />
       </AuthShell>
     </PrivateSession>
   );
