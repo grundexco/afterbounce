@@ -46,3 +46,16 @@ Each major change was committed locally:
 - `a95047f` — independent field validation, keyboard focus, and revision-upload draft protection.
 
 The documentation commit follows these feature commits. Private audio, databases, credentials, and local import provenance are not tracked. No remote repository or deployment was created.
+
+## Hosted application follow-up
+
+The later hosted release adds per-producer accounts and storage, a signed-out demo, same-position mix comparison and video export. The ratings above describe the earlier local prototype. The following checks cover the newer work.
+
+| Check | Evidence |
+| --- | --- |
+| Accounts | Real GoTrue, PostgreSQL and a local mail capture completed registration, email confirmation, password sign-in, password reset and sign-out. The changed password worked and the old password was rejected. |
+| Library and sharing | An optimized Next build, real account sessions, PostgREST and PostgreSQL exercised two independent producers. The second account saw an empty library and could not read or change the first account’s mix or visualizer. Guest comments remained on the earlier mix after a revision. A revoked room returned 404. |
+| Uploads | A 5 MB synthetic file went through the Supabase SDK’s signed upload builder against a test Storage endpoint. A retry reused the transferred file. The database test checked the stored object's size and MIME type. The actual cloud Storage service still needs a transfer and playback check when provisioned. |
+| Producer interaction | Browser checks used disposable tracks. Selecting an unresolved note on the first mix and switching to the revision retained the 8-second playhead. Demo upload preserved an edited track title. Revoking an open guest room removed its player and feedback on refresh. |
+| Video export | A three-second hook produced a 900 × 900 H.264 MP4 with audible AAC audio. A second browser check saved a new edit while a 14-second export ran. The finished download retained the original name and save number, and the newer save could start its own export. |
+| Public demo | A signed-out browser played both 17.778-second synthesized tracks on a temporary Vercel deployment. Switching takes while playing preserved the 4.503-second position. Byte-range requests returned 206. |
