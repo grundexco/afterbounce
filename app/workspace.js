@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
+import LocalProfile, { useLocalProducerName } from "./local-profile";
 import { uploadHostedAudio } from "../lib/hosted-upload";
 import { preciseTime } from "../lib/hook-range";
 
@@ -207,9 +208,10 @@ export default function Workspace({
   account = null,
 }) {
   const shared = !!shareToken;
+  const localProfile = useLocalProducerName(!hosted && !shared);
   const displayName = hosted
     ? account?.displayName || "Producer"
-    : "Michael Grund";
+    : localProfile.name;
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
     [versionId, setVersionId] = useState(null);
@@ -225,15 +227,24 @@ export default function Workspace({
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
     [volume, setVolume] = useState(0.75);
-  const [author, setAuthor] = useState(
-      shared ? "" : hosted ? displayName.slice(0, 60) : "Michael",
-    ),
+  const defaultAuthor = shared
+    ? ""
+    : !hosted && displayName === "Michael Grund"
+      ? "Michael"
+      : displayName.slice(0, 60);
+  const [author, setAuthor] = useState(defaultAuthor),
     [note, setNote] = useState(""),
     [noteTime, setNoteTime] = useState(null);
   const [posting, setPosting] = useState(false),
     [showResolved, setShowResolved] = useState(false),
     [activeNoteId, setActiveNoteId] = useState(null),
     [busy, setBusy] = useState(false);
+  const lastDefaultAuthor = useRef(defaultAuthor);
+  useEffect(() => {
+    const previous = lastDefaultAuthor.current;
+    lastDefaultAuthor.current = defaultAuthor;
+    setAuthor((current) => (current === previous ? defaultAuthor : current));
+  }, [defaultAuthor]);
   const audio = useRef(null),
     loadSequence = useRef(0),
     leavingNotes = useRef(false),
@@ -325,6 +336,15 @@ export default function Workspace({
     return () => window.removeEventListener("beforeunload", warn);
   }, [note]);
   function guardLeave(e) {
+    if (
+      e.defaultPrevented ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      e.button > 0
+    )
+      return;
     if (note && !window.confirm("Leave without saving your note?")) {
       e.preventDefault();
       return;
@@ -490,6 +510,22 @@ export default function Workspace({
     (c) => showResolved || !c.resolved,
   );
 
+  const identity = {
+    name: displayName,
+    account: hosted ? account : null,
+    onProfile: () => setModal("profile"),
+    onShared: () => {
+      setFilter("shared");
+      setQuery("");
+      setTagFilter("");
+    },
+    onNavigate: guardLeave,
+    allowSignOut: () =>
+      !note || window.confirm("Sign out and discard your unsent note?"),
+    onSignedOut: () => {
+      leavingNotes.current = true;
+    },
+  };
   return (
     <div className={"shell " + (shared ? "shared-shell" : "")}>
       {!shared && (
@@ -527,26 +563,7 @@ export default function Workspace({
               </button>
             ))}
           </nav>
-          <div className="local-status">
-            <span />
-            {hosted ? "Private workspace" : "Local workspace"}
-            <small>{hosted ? "Signed in" : "Saved on this Mac"}</small>
-          </div>
-          <div className="profile">
-            <span className="avatar" aria-hidden="true">
-              {displayName
-                .trim()
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join("")
-                .toUpperCase()}
-            </span>
-            <div>
-              {displayName}
-              <small>Producer</small>
-            </div>
-          </div>
+          <AccountMenu position="desktop" {...identity} />
         </aside>
       )}
       <main>
@@ -566,10 +583,8 @@ export default function Workspace({
               <span>
                 {hosted ? "Shared listening room" : "Local listening room"}
               </span>
-            ) : hosted ? (
-              <AccountMenu account={account} />
             ) : (
-              <span>On this Mac</span>
+              <AccountMenu position="mobile" {...identity} />
             )}
           </div>
         </header>
@@ -1259,6 +1274,13 @@ export default function Workspace({
           <Icon name="check" size={17} />
           {toast}
         </div>
+      )}
+      {!hosted && !shared && modal === "profile" && (
+        <LocalProfile
+          name={localProfile.name}
+          onSave={localProfile.saveName}
+          onClose={() => setModal(null)}
+        />
       )}
       {(modal === "upload" || modal === "revision") && (
         <Modal
