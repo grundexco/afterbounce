@@ -208,7 +208,8 @@ export default function Workspace({ shareToken, hosted = false, account = null }
     [busy, setBusy] = useState(false);
   const audio = useRef(null),
     leavingNotes = useRef(false),
-    noteScope = useRef(null);
+    noteScope = useRef(null),
+    compareResume = useRef(null);
   const track = tracks.find((t) => t.id === selected) || tracks[0];
   const version =
     track?.versions.find((v) => v.id === versionId) ||
@@ -292,12 +293,41 @@ export default function Workspace({ shareToken, hosted = false, account = null }
     }
     leavingNotes.current = true;
   }
-  function choose(t, id) {
-    if (note && !window.confirm("Discard the unsent note and switch mixes?"))
-      return;
+  function choose(t, id, atPosition = null) {
+    const nextVersion = id || t.current_version_id;
+    if (track?.id === t.id && version?.id === nextVersion) return;
+    if (note && !window.confirm("Discard the unsent note and switch mixes?")) return;
+    compareResume.current = atPosition;
     setSelected(t.id);
-    setVersionId(id || t.current_version_id);
+    setVersionId(nextVersion);
     setError("");
+  }
+  const compareTarget = track?.versions.find((v) =>
+    version?.id === track.current_version_id
+      ? v.id !== track.current_version_id
+      : v.id === track.current_version_id
+  );
+  function compareMix() {
+    if (!compareTarget || !audio.current) return;
+    choose(track, compareTarget.id, {
+      id: compareTarget.id,
+      time: audio.current.currentTime,
+      playing: !audio.current.paused,
+    });
+  }
+  function restoreComparison(event) {
+    const resume = compareResume.current;
+    if (!resume || resume.id !== version.id) return;
+    compareResume.current = null;
+    const el = event.currentTarget;
+    const end = Math.min(version.duration, Number.isFinite(el.duration) ? el.duration : version.duration);
+    el.currentTime = Math.min(resume.time, end);
+    setTime(el.currentTime);
+    if (resume.playing && el.currentTime < end) {
+      el.play().catch(() => {
+        if (audio.current === el) setToast("Mix switched. Press Play to resume.");
+      });
+    }
   }
   async function action(fn) {
     setBusy(true);
@@ -698,6 +728,7 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                       crossOrigin="anonymous"
                       src={audioUrl(version)}
                       preload="metadata"
+                      onLoadedMetadata={restoreComparison}
                       onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
                       onPlay={() => setPlaying(true)}
                       onPause={() => setPlaying(false)}
@@ -803,6 +834,15 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                       </label>
                     </div>
                   </div>
+                  {compareTarget && (
+                    <div className="mix-compare">
+                      <span>Compare at {formatTime(time)}</span>
+                      <button className="button secondary" onClick={compareMix}
+                        aria-label={"Compare with " + compareTarget.label + " at the current position"}>
+                        ⇄ {compareTarget.label}
+                      </button>
+                    </div>
+                  )}
                   {version.id !== track.current_version_id && (
                     <div className="version-banner">
                       You’re listening to an earlier mix. Its notes stay here.
