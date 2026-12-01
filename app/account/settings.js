@@ -35,6 +35,10 @@ export default function Settings({ account, recovery }) {
       }
       if (!editingPassword && !name)
         throw new Error("Enter your producer name.");
+      if (!editingPassword && name.length > 60 && name !== account.displayName)
+        throw new Error(
+          "Use up to 60 characters so your name fits on mix notes.",
+        );
       const changes = editingPassword
         ? { password }
         : { data: { display_name: name } };
@@ -101,8 +105,14 @@ export default function Settings({ account, recovery }) {
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               required
-              maxLength={80}
+              maxLength={60}
             />
+            {displayName.length > 60 && (
+              <small>
+                Your existing name is saved. Mix notes display the first 60
+                characters.
+              </small>
+            )}
           </label>
         )}
         <button className="auth-action" disabled={busy}>
