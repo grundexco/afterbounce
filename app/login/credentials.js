@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createBrowserSupabase } from "../../lib/supabase/browser.js";
 
 const views = {
@@ -25,6 +25,9 @@ export default function Credentials({ next, linkError }) {
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState(
     linkError
@@ -104,7 +107,7 @@ export default function Credentials({ next, linkError }) {
           {error}
         </p>
       )}
-      <form key={mode} className="auth-form" onSubmit={submit}>
+      <form method="post" key={mode} className="auth-form" onSubmit={submit}>
         <label>
           Email
           <input
@@ -136,14 +139,14 @@ export default function Credentials({ next, linkError }) {
             )}
           </label>
         )}
-        <button className="auth-action" disabled={busy}>
+        <button className="auth-action" disabled={!ready || busy}>
           {busy ? "Please wait…" : view.action}
         </button>
       </form>
       <div className="auth-actions">
         <button
           className="auth-inline"
-          disabled={busy}
+          disabled={!ready || busy}
           onClick={() => switchMode(mode === "signin" ? "register" : "signin")}
         >
           {mode === "signin" ? "Create an account" : "Back to sign in"}
@@ -151,7 +154,7 @@ export default function Credentials({ next, linkError }) {
         {mode === "signin" && (
           <button
             className="auth-inline"
-            disabled={busy}
+            disabled={!ready || busy}
             onClick={() => switchMode("recover")}
           >
             Forgot password?

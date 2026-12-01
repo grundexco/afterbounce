@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createBrowserSupabase } from "../../lib/supabase/browser.js";
 
 export default function Settings({ account, recovery }) {
   const [editingPassword, setEditingPassword] = useState(recovery);
   const [displayName, setDisplayName] = useState(account.displayName);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -71,7 +74,12 @@ export default function Settings({ account, recovery }) {
           {message}
         </p>
       )}
-      <form key={String(editingPassword)} className="auth-form" onSubmit={save}>
+      <form
+        method="post"
+        key={String(editingPassword)}
+        className="auth-form"
+        onSubmit={save}
+      >
         {editingPassword ? (
           <>
             <label>
@@ -115,7 +123,7 @@ export default function Settings({ account, recovery }) {
             )}
           </label>
         )}
-        <button className="auth-action" disabled={busy}>
+        <button className="auth-action" disabled={!ready || busy}>
           {busy
             ? "Please wait…"
             : editingPassword
@@ -126,7 +134,7 @@ export default function Settings({ account, recovery }) {
       <div className="auth-actions">
         <button
           className="auth-inline"
-          disabled={busy}
+          disabled={!ready || busy}
           onClick={() => {
             setEditingPassword(!editingPassword);
             setMessage("");
@@ -137,7 +145,7 @@ export default function Settings({ account, recovery }) {
         </button>
         <button
           className="auth-inline"
-          disabled={busy}
+          disabled={!ready || busy}
           onClick={() =>
             run(async (auth) => {
               const { error } = await auth.signOut({ scope: "local" });
