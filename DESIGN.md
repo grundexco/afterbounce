@@ -34,3 +34,16 @@ No new runtime dependency was added for this editor. Existing React, Canvas 2D, 
 - **Motion Canvas** is MIT and focuses on programmed vector animation with a realtime editor. It is a possible later authoring reference, not a current dependency or promised export solution. [Official repository](https://github.com/motion-canvas/motion-canvas)
 
 The requested **Reverse Engineer Anything** skill was searched for in accessible local skill collections and plugin discovery but was not found or installed. The comparison above uses direct public inspection and primary documentation instead. No private music was uploaded to any reference service.
+
+## Library and listening-room iteration
+
+We inspected the public surfaces below and used the behavior visible to a listener or described by the product team. Account-only areas were outside this comparison. The examples influenced interaction choices. Afterbounce’s artwork is generated from its own audio.
+
+| Reference surface | Observable pattern | Afterbounce decision |
+| --- | --- | --- |
+| [untitled public site](https://web.untitled.stream/) and its [developer-authored app listing](https://apps.apple.com/us/app/untitled/id6445854828) | [untitled] presents sharing, loops, revisions and snippets as parts of the ongoing project. Its developer describes projects and folders as the place where collaborators organize work in progress. | Keep one listening room through revisions. A listener can switch between two mixes at the same playback time, then reopen feedback on the version they heard. |
+| [SoundCloud track](https://soundcloud.com/odesza/a-moment-apart) and [comment controls](https://help.soundcloud.com/hc/en-us/articles/115003566008-Comments) | The public track has playback, sharing, a composer and a comment list. The official guide illustrates locating feedback at a moment on the waveform. | Selecting a note marker seeks to the moment and shows the author and text inside the player. “Needs review” locates mixes with unresolved feedback across a producer’s library. |
+| [Spotify album page](https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy), [public album embed](https://open.spotify.com/embed/album/4LH4d3cOWNNsVw41Gqt2kv) and [sort controls](https://support.spotify.com/us/article/sort-and-filter/) | Art anchors the album, while individual tracks retain legible titles and durations. Library search and sort solve different tasks. | Keep a compact title, tempo and duration per row. Provide distinct sort, collection and search controls, including on a phone. Sorting keeps playback on the selected mix. |
+| [BeatStars marketplace](https://www.beatstars.com/) | Search leads into track results with clickable descriptive tags. | Tags on the selected track filter the library. Search combines title, tags, BPM and musical key, so a producer can narrow the same collection by sound or performance metadata. |
+
+Afterbounce gives each track a sleeve drawn from its first mix’s amplitude peaks. A stable color and line pattern identify that track throughout its revisions. The library puts work queues in the side navigation and keeps the waveform, time-stamped notes, version selector and visualizer together in the selected track. The account control and library filters remain available on narrow screens.
