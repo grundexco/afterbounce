@@ -17,6 +17,11 @@ function MenuIcon({ name }) {
         <path d="m9.5 14.5 5-5m-6.9 3-1.2 1.2a3.8 3.8 0 0 0 5.4 5.4l3.1-3.1m1.5-4.5 1.2-1.2a3.8 3.8 0 0 0-5.4-5.4L9.1 8" />
       </>
     ),
+    guide: (
+      <>
+        <path d="M3 5.5c3.3-1.3 6.2-1 9 1 2.8-2 5.7-2.3 9-1v13c-3.3-1.3-6.2-1-9 1-2.8-2-5.7-2.3-9-1zM12 7v12" />
+      </>
+    ),
     demo: (
       <>
         <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
@@ -234,6 +239,10 @@ export default function AccountMenu({
               </button>
             </div>
             <div className="identity-group" role="none">
+              <a {...item} href="/onboarding?replay=1" onClick={onNavigate}>
+                <MenuIcon name="guide" />
+                <span>Getting started</span>
+              </a>
               <a {...item} href="/demo" onClick={onNavigate}>
                 <MenuIcon name="demo" />
                 <span>Listening demo</span>
