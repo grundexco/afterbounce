@@ -25,6 +25,9 @@ export default async function LoginPage({ searchParams }) {
           </p>
         </>
       )}
+      <a className="auth-demo" href="/demo">
+        Listen to a demo <span aria-hidden="true">↗</span>
+      </a>
     </AuthShell>
   );
 }
