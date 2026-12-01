@@ -247,3 +247,23 @@ test("API creates, lists, reads, and updates recipes but shared track responses 
   );
   assert.equal(unknownMix.status, 404);
 });
+test("fractional audio duration presets can be saved including sub-half-second mixes", async () => {
+  const { presetHook, resizeHook } = await import("../lib/hook-range.js");
+  for (const duration of [2.000625, 0.300125]) {
+    const track = make("Fractional fixture", duration),
+      version = store.versionById(track.current_version_id);
+    const range = presetHook(0, 15, version.duration);
+    const result = store.createVisualizer(version.id, {
+      ...fields(),
+      ...range,
+    });
+    assert.equal(result.end, version.duration);
+    const trimmed = resizeHook(range, "end", 999, version.duration);
+    assert.doesNotThrow(() =>
+      store.updateVisualizer(result.id, {
+        ...trimmed,
+        revision: result.revision,
+      }),
+    );
+  }
+});

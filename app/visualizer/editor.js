@@ -55,7 +55,7 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
     };
   }
   function move(e) {
-    if (!drag.current) return;
+    if (disabled || !drag.current) return;
     const d = drag.current,
       delta = ((e.clientX - d.x) / d.width) * duration;
     onRange(
@@ -68,6 +68,7 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
     );
   }
   function keys(e, edge) {
+    if (disabled) return;
     const step = e.shiftKey ? 1 : 0.1;
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
@@ -85,7 +86,11 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
     "aria-label": label,
     "aria-valuemin": edge === "end" ? range.start + Math.min(0.5, duration) : 0,
     "aria-valuemax":
-      edge === "start" ? range.end - Math.min(0.5, duration) : duration,
+      edge === "start"
+        ? range.end - Math.min(0.5, duration)
+        : edge === "move"
+          ? duration - (range.end - range.start)
+          : duration,
     "aria-valuenow": edge === "end" ? range.end : range.start,
     "aria-valuetext": preciseTime(edge === "end" ? range.end : range.start),
     "aria-disabled": disabled,
@@ -181,6 +186,76 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
   );
 }
 
+function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
+  const [text, setText] = useState(String(Number(value.toFixed(3))));
+  const [message, setMessage] = useState("");
+  const edited = useRef(false);
+  useEffect(() => {
+    setText(String(Number(value.toFixed(3))));
+    setMessage("");
+    edited.current = false;
+  }, [value]);
+  function commit() {
+    if (!edited.current || disabled) return;
+    const number = Number(text);
+    if (
+      !text.trim() ||
+      !Number.isFinite(number) ||
+      number < min ||
+      number > max
+    ) {
+      setMessage(
+        `Use ${Number(min.toFixed(3))}–${Number(max.toFixed(3))} seconds.`,
+      );
+      return;
+    }
+    setMessage("");
+    edited.current = false;
+    onEditing(false);
+    onCommit(number);
+  }
+  return (
+    <label className="time-field">
+      {label}
+      <input
+        aria-label={"Hook " + label.toLowerCase() + " seconds"}
+        aria-invalid={!!message}
+        aria-describedby={message ? "time-error-" + label : undefined}
+        type="text"
+        inputMode="decimal"
+        value={text}
+        disabled={disabled}
+        onChange={(e) => {
+          edited.current = true;
+          setText(e.target.value);
+          setMessage("");
+          onEditing(true);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+          if (e.key === "Escape") {
+            setText(String(Number(value.toFixed(3))));
+            setMessage("");
+            edited.current = false;
+            onEditing(false);
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      <span>sec</span>
+      {message && (
+        <small id={"time-error-" + label} role="alert">
+          {message}
+        </small>
+      )}
+    </label>
+  );
+}
+
 export default function VisualizerEditor({ versionId }) {
   const [track, setTrack] = useState(null),
     [draft, setDraft] = useState(null),
@@ -194,7 +269,9 @@ export default function VisualizerEditor({ versionId }) {
   const [playing, setPlaying] = useState(false),
     [time, setTime] = useState(0),
     [loop, setLoop] = useState(true),
-    [volume, setVolume] = useState(0.75);
+    [volume, setVolume] = useState(0.75),
+    [animate, setAnimate] = useState(true),
+    [rangeEditing, setRangeEditing] = useState(false);
   const audio = useRef(null),
     canvas = useRef(null),
     context = useRef(null),
@@ -202,10 +279,18 @@ export default function VisualizerEditor({ versionId }) {
     buffer = useRef(null),
     wave = useRef(null),
     latest = useRef(null),
-    leaving = useRef(false);
+    leaving = useRef(false),
+    lastClock = useRef(0);
   const version = track?.versions.find((v) => v.id === versionId);
-  const dirty = !!draft && JSON.stringify(draft) !== baseline;
-  latest.current = { draft, loop, playing };
+  const dirty = !!draft && (JSON.stringify(draft) !== baseline || rangeEditing);
+  latest.current = { draft, loop, playing, animate };
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setAnimate(!preference.matches);
+    const changed = () => setAnimate(!preference.matches);
+    preference.addEventListener("change", changed);
+    return () => preference.removeEventListener("change", changed);
+  }, []);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -295,6 +380,16 @@ export default function VisualizerEditor({ versionId }) {
     if (audio.current) audio.current.volume = volume;
   }, [volume, loading]);
   useEffect(() => {
+    const hidden = () => {
+      if (document.hidden && audio.current && !audio.current.paused) {
+        audio.current.pause();
+        setNotice("Preview paused while you were away.");
+      }
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, []);
+  useEffect(() => {
     if (!canvas.current || !draft || !version) return;
     let frame;
     const draw = () => {
@@ -309,9 +404,12 @@ export default function VisualizerEditor({ versionId }) {
             el.currentTime = d.end;
           }
         }
-        setTime(el.currentTime);
+        if (performance.now() - lastClock.current > 100) {
+          setTime(el.currentTime);
+          lastClock.current = performance.now();
+        }
       }
-      if (analyser.current && el && !el.paused) {
+      if (analyser.current && el && !el.paused && latest.current.animate) {
         analyser.current.getByteFrequencyData(buffer.current);
         analyser.current.getByteTimeDomainData(wave.current);
       }
@@ -325,9 +423,13 @@ export default function VisualizerEditor({ versionId }) {
       drawVisualizer(c.getContext("2d"), {
         width,
         height,
-        time: el?.currentTime || d.start,
-        frequencyData: el && !el.paused ? buffer.current : undefined,
-        timeData: el && !el.paused ? wave.current : undefined,
+        time: latest.current.animate ? el?.currentTime || d.start : d.start,
+        frequencyData:
+          latest.current.animate && el && !el.paused
+            ? buffer.current
+            : undefined,
+        timeData:
+          latest.current.animate && el && !el.paused ? wave.current : undefined,
         settings: d.settings,
         progress: Math.max(
           0,
@@ -341,7 +443,7 @@ export default function VisualizerEditor({ versionId }) {
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [draft, playing, time, version?.id]);
+  }, [draft, playing, playing ? null : time, animate, version?.id]);
   function change(fields) {
     setDraft((d) => ({ ...d, ...fields }));
     setNotice("");
@@ -356,6 +458,7 @@ export default function VisualizerEditor({ versionId }) {
     setTime(t);
   }
   function updateRange(range) {
+    setRangeEditing(false);
     change(range);
     const el = audio.current;
     if (el && (el.currentTime < range.start || el.currentTime > range.end)) {
@@ -395,6 +498,10 @@ export default function VisualizerEditor({ versionId }) {
     }
   }
   async function save(asNew = false) {
+    if (rangeEditing) {
+      setError("Finish entering a valid hook time before saving.");
+      return;
+    }
     if (!draft.name.trim()) {
       setError("Give this visualizer a name.");
       return;
@@ -580,6 +687,16 @@ export default function VisualizerEditor({ versionId }) {
               </button>
             )}
           </div>
+          <input
+            className="preview-scrubber"
+            aria-label="Preview position"
+            type="range"
+            min={draft.start}
+            max={draft.end}
+            step=".01"
+            value={Math.max(draft.start, Math.min(time, draft.end))}
+            onChange={(e) => seek(Number(e.target.value))}
+          />
           <div className="preview-transport">
             <button
               className="button secondary"
@@ -632,55 +749,31 @@ export default function VisualizerEditor({ versionId }) {
               disabled={saving}
             />
             <div className="hook-controls">
-              <label>
-                Start{" "}
-                <input
-                  aria-label="Hook start seconds"
-                  type="number"
-                  step=".1"
-                  min="0"
-                  max={draft.end - Math.min(0.5, version.duration)}
-                  value={draft.start}
-                  disabled={saving}
-                  onChange={(e) => {
-                    if (e.target.value !== "")
-                      updateRange(
-                        resizeHook(
-                          draft,
-                          "start",
-                          Number(e.target.value),
-                          version.duration,
-                        ),
-                      );
-                  }}
-                />
-                <span>sec</span>
-              </label>
+              <TimeField
+                label="Start"
+                value={draft.start}
+                min={0}
+                max={draft.end - Math.min(0.5, version.duration)}
+                disabled={saving}
+                onEditing={setRangeEditing}
+                onCommit={(value) =>
+                  updateRange(
+                    resizeHook(draft, "start", value, version.duration),
+                  )
+                }
+              />
               <span className="range-dash">—</span>
-              <label>
-                End{" "}
-                <input
-                  aria-label="Hook end seconds"
-                  type="number"
-                  step=".1"
-                  min={draft.start + Math.min(0.5, version.duration)}
-                  max={version.duration}
-                  value={draft.end}
-                  disabled={saving}
-                  onChange={(e) => {
-                    if (e.target.value !== "")
-                      updateRange(
-                        resizeHook(
-                          draft,
-                          "end",
-                          Number(e.target.value),
-                          version.duration,
-                        ),
-                      );
-                  }}
-                />
-                <span>sec</span>
-              </label>
+              <TimeField
+                label="End"
+                value={draft.end}
+                min={draft.start + Math.min(0.5, version.duration)}
+                max={version.duration}
+                disabled={saving}
+                onEditing={setRangeEditing}
+                onCommit={(value) =>
+                  updateRange(resizeHook(draft, "end", value, version.duration))
+                }
+              />
               <div className="hook-presets">
                 {[15, 30].map((n) => (
                   <button
@@ -793,6 +886,14 @@ export default function VisualizerEditor({ versionId }) {
                 <span>Expressive</span>
               </div>
             </div>
+            <label className="animate-setting">
+              <input
+                type="checkbox"
+                checked={animate}
+                onChange={(e) => setAnimate(e.target.checked)}
+              />
+              Animate preview
+            </label>
             <details className="type-details">
               <summary>Titles & credits</summary>
               <label className="title-toggle">

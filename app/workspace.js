@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
+import { preciseTime } from "../lib/hook-range";
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -135,7 +136,10 @@ function Modal({ title, onClose, children }) {
   return (
     <dialog
       ref={ref}
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
@@ -175,11 +179,14 @@ export default function Workspace({ shareToken }) {
   const [posting, setPosting] = useState(false),
     [showResolved, setShowResolved] = useState(false),
     [busy, setBusy] = useState(false);
-  const audio = useRef(null);
+  const audio = useRef(null),
+    leavingNotes = useRef(false),
+    noteScope = useRef(null);
   const track = tracks.find((t) => t.id === selected) || tracks[0];
   const version =
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
+  noteScope.current = { versionId: version?.id, body: note };
   const refresh = async () => {
     const data = shared
       ? [await api("shared/" + shareToken)]
@@ -240,6 +247,23 @@ export default function Workspace({ shareToken }) {
       return () => clearTimeout(t);
     }
   }, [toast]);
+  useEffect(() => {
+    const warn = (e) => {
+      if (note && !leavingNotes.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [note]);
+  function guardLeave(e) {
+    if (note && !window.confirm("Leave without saving your note?")) {
+      e.preventDefault();
+      return;
+    }
+    leavingNotes.current = true;
+  }
   function choose(t, id) {
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
@@ -299,8 +323,13 @@ export default function Workspace({ shareToken }) {
         "POST",
         { version_id: id, author, body, time: capturedTime },
       );
-      setNote("");
-      setNoteTime(null);
+      if (
+        noteScope.current.versionId === id &&
+        noteScope.current.body === body
+      ) {
+        setNote("");
+        setNoteTime(null);
+      }
       await refresh();
       setToast("Note saved to " + version.label + ".");
     } catch (e) {
@@ -593,13 +622,7 @@ export default function Workspace({ shareToken }) {
                         "?start=" +
                         time.toFixed(2)
                       }
-                      onClick={(e) => {
-                        if (
-                          note &&
-                          !window.confirm("Leave without saving your note?")
-                        )
-                          e.preventDefault();
-                      }}
+                      onClick={guardLeave}
                     >
                       Make visualizer
                     </a>
@@ -777,6 +800,7 @@ export default function Workspace({ shareToken }) {
                       <header>
                         <h3>Visualizers</h3>
                         <a
+                          onClick={guardLeave}
                           href={
                             "/visualizer/" +
                             version.id +
@@ -793,6 +817,7 @@ export default function Workspace({ shareToken }) {
                             <a
                               key={recipe.id}
                               className="saved-visualizer"
+                              onClick={guardLeave}
                               href={
                                 "/visualizer/" + v.id + "?recipe=" + recipe.id
                               }
@@ -805,8 +830,8 @@ export default function Workspace({ shareToken }) {
                                   {v.id !== track.current_version_id
                                     ? " · Earlier mix"
                                     : ""}{" "}
-                                  · {formatTime(recipe.start)}–
-                                  {formatTime(recipe.end)} ·{" "}
+                                  · {preciseTime(recipe.start)}–
+                                  {preciseTime(recipe.end)} ·{" "}
                                   {recipe.settings.style === "bars"
                                     ? "Signal"
                                     : recipe.settings.style}
