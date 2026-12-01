@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { createBrowserSupabase } from "../lib/supabase/browser.js";
+import { changeAccount } from "./account/request";
 import "./account-menu.css";
 
 function MenuIcon({ name }) {
@@ -142,14 +142,14 @@ export default function AccountMenu({
     if (busy || !allowSignOut()) return;
     setBusy(true);
     try {
-      const result = await createBrowserSupabase().auth.signOut({
-        scope: "local",
-      });
-      if (result.error) throw result.error;
+      await changeAccount(account.id, "signout");
       onSignedOut();
       window.location.replace("/login");
-    } catch {
-      setError("Couldn’t sign out. Check your connection and try again.");
+    } catch (err) {
+      setError(
+        err.message ||
+          "Couldn’t sign out. Check your connection and try again.",
+      );
       setBusy(false);
     }
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createBrowserSupabase } from "../../lib/supabase/browser.js";
+import { changeAccount } from "./request";
 
 export default function Settings({ account, recovery }) {
   const [editingPassword, setEditingPassword] = useState(recovery);
@@ -19,7 +19,7 @@ export default function Settings({ account, recovery }) {
     setError("");
     setMessage("");
     try {
-      await action(createBrowserSupabase().auth);
+      await action();
     } catch (err) {
       setError(err.message || "We couldn’t save your changes. Try again.");
     } finally {
@@ -30,7 +30,7 @@ export default function Settings({ account, recovery }) {
   function save(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    run(async (auth) => {
+    run(async () => {
       const password = form.get("password");
       const name = String(form.get("name") || "").trim();
       if (editingPassword && password !== form.get("repeat")) {
@@ -42,11 +42,11 @@ export default function Settings({ account, recovery }) {
         throw new Error(
           "Use up to 60 characters so your name fits on mix notes.",
         );
-      const changes = editingPassword
-        ? { password }
-        : { data: { display_name: name } };
-      const { error } = await auth.updateUser(changes);
-      if (error) throw error;
+      await changeAccount(
+        account.id,
+        editingPassword ? "password" : "name",
+        editingPassword ? password : name,
+      );
       setMessage(
         editingPassword ? "Password updated." : "Producer name saved.",
       );
@@ -147,9 +147,8 @@ export default function Settings({ account, recovery }) {
           className="auth-inline"
           disabled={!ready || busy}
           onClick={() =>
-            run(async (auth) => {
-              const { error } = await auth.signOut({ scope: "local" });
-              if (error) throw error;
+            run(async () => {
+              await changeAccount(account.id, "signout");
               window.location.replace("/login");
             })
           }
