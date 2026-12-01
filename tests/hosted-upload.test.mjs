@@ -56,6 +56,7 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     assert.equal(details.peaks.length, 160);
     assert.ok(init.body.length < 1500);
     finalizations++;
+    if (finalizations === 2) assert.equal(details.title, "Corrected title");
     if (finalizations === 1)
       return Response.json({ error: "Transient failure" }, { status: 503 });
     return Response.json({ id: "mix" });
@@ -65,8 +66,11 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     "file",
     new File([new Uint8Array(size)], "hook.wav", { type: "audio/x-wav" }),
   );
+  await assert.rejects(uploadHostedAudio(form), /title/);
+  assert.equal(preparations, 0);
   form.set("title", "Test upload");
   await assert.rejects(uploadHostedAudio(form), /Transient failure/);
+  form.set("title", "Corrected title");
   assert.deepEqual(await uploadHostedAudio(form), { id: "mix" });
   assert.deepEqual(
     { preparations, transfers, finalizations },
