@@ -1,0 +1,90 @@
+.welcome-progress {
+  display: flex;
+  gap: 7px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.8rem;
+}
+.welcome-progress li {
+  flex: 1;
+  padding-top: 0.48rem;
+  border-top: 2px solid #3d483f;
+  color: #a3afa6;
+  font-size: 0.75rem;
+}
+.welcome-progress li[data-reached="true"] {
+  border-color: var(--mint);
+}
+.welcome-progress li[aria-current="step"] {
+  color: var(--mint);
+  font-weight: 650;
+}
+.welcome-flow h1:focus {
+  outline: 0;
+}
+.welcome-start {
+  display: grid;
+  border-block: 1px solid #455148;
+}
+.welcome-choice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0.4rem;
+  text-align: left;
+}
+.welcome-choice + .welcome-choice {
+  border-top: 1px solid #333e36;
+}
+.welcome-choice > svg {
+  color: var(--mint);
+}
+.welcome-choice strong {
+  display: block;
+  font-weight: 620;
+}
+.welcome-choice small {
+  color: #adb9b1;
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
+}
+.welcome-choice:enabled:hover,
+.welcome-choice:focus-visible {
+  background: #1c241e;
+}
+.welcome-arrow {
+  margin-left: auto;
+  color: var(--mint);
+}
+.welcome-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.55rem;
+}
+.welcome-nav button {
+  min-height: 44px;
+  padding: 0.35rem 0;
+  color: #c2cdc5;
+  font-size: 0.9rem;
+}
+.welcome-nav button:last-child {
+  color: var(--mint);
+}
+.welcome-nav button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.welcome-exit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 0.6rem;
+  color: #adb9b1;
+  font-size: 0.85rem;
+}
+.welcome-exit:hover {
+  text-decoration: underline;
+}
