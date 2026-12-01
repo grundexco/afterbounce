@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import { uploadHostedAudio } from "../lib/hosted-upload";
@@ -153,9 +153,15 @@ async function api(url, method = "GET", data) {
       data instanceof FormData ? data : data ? JSON.stringify(data) : undefined,
     cache: "no-store",
   });
-  const result = await r.json();
-  if (!r.ok) throw new Error(result.error || "Please try again.");
-  return result;
+  if (!r.ok) {
+    const result = await r.json().catch(() => ({}));
+    const error = new Error(
+      result.error || "Could not reach the library. Try again.",
+    );
+    error.status = r.status;
+    throw error;
+  }
+  return r.json();
 }
 
 function Modal({ title, onClose, children }) {
@@ -209,6 +215,7 @@ export default function Workspace({
     [versionId, setVersionId] = useState(null);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
+    [syncError, setSyncError] = useState(""),
     [toast, setToast] = useState("");
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("all"),
@@ -228,6 +235,7 @@ export default function Workspace({
     [activeNoteId, setActiveNoteId] = useState(null),
     [busy, setBusy] = useState(false);
   const audio = useRef(null),
+    loadSequence = useRef(0),
     leavingNotes = useRef(false),
     noteScope = useRef(null),
     compareResume = useRef(null);
@@ -236,14 +244,31 @@ export default function Workspace({
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
   noteScope.current = { versionId: version?.id, body: note };
-  const refresh = async () => {
-    const data = shared
-      ? [await api("shared/" + shareToken)]
-      : await api("library");
-    setTracks(data);
-    setLoading(false);
-    return data;
-  };
+  const refresh = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    try {
+      const data = shared
+        ? [await api("shared/" + shareToken)]
+        : await api("library");
+      if (sequence === loadSequence.current) {
+        setTracks(data);
+        setSyncError("");
+      }
+      return data;
+    } catch (err) {
+      if (sequence === loadSequence.current) {
+        setSyncError(err.message);
+        if ([401, 403, 404].includes(err.status)) {
+          audio.current?.pause();
+          setTracks([]);
+          setModal(null);
+        }
+      }
+      throw err;
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
+    }
+  }, [shareToken, shared]);
   useEffect(() => {
     if (!shared) {
       const params = new URLSearchParams(window.location.search);
@@ -253,30 +278,22 @@ export default function Workspace({
   }, [shared]);
   useEffect(() => {
     let active = true;
+    let timer;
     const poll = async () => {
       try {
-        const data = shared
-          ? [await api("shared/" + shareToken)]
-          : await api("library");
-        if (active) {
-          setTracks(data);
-          setLoading(false);
-          setError("");
-        }
-      } catch (e) {
-        if (active) {
-          setError(e.message);
-          setLoading(false);
-        }
+        await refresh();
+      } catch (err) {
+        if (shared && [401, 403, 404].includes(err.status)) return;
       }
+      if (active) timer = setTimeout(poll, 5000);
     };
     poll();
-    const id = setInterval(poll, 5000);
     return () => {
       active = false;
-      clearInterval(id);
+      ++loadSequence.current;
+      clearTimeout(timer);
     };
-  }, [shareToken, shared]);
+  }, [refresh, shared]);
   useEffect(() => {
     if (track && !versionId) setVersionId(track.current_version_id);
   }, [track, versionId]);
@@ -468,6 +485,7 @@ export default function Workspace({
     }),
     [tracks],
   );
+  const mixCount = tracks.reduce((n, t) => n + t.versions.length, 0);
   const visibleNotes = (version?.comments || []).filter(
     (c) => showResolved || !c.resolved,
   );
@@ -561,7 +579,7 @@ export default function Workspace({
             {!shared && !loading && (
               <p>
                 {tracks.length} {tracks.length === 1 ? "track" : "tracks"} ·{" "}
-                {tracks.reduce((n, t) => n + t.versions.length, 0)} mixes
+                {mixCount} {mixCount === 1 ? "mix" : "mixes"}
               </p>
             )}
           </div>
@@ -575,13 +593,16 @@ export default function Workspace({
             </button>
           )}
         </div>
-        {error && (
+        {(error || syncError) && (
           <div role="alert" className="alert">
-            {error}
+            {error || syncError}
             <button
               aria-label="Dismiss error"
               className="icon-button"
-              onClick={() => setError("")}
+              onClick={() => {
+                setError("");
+                setSyncError("");
+              }}
             >
               <Icon name="close" size={16} />
             </button>
