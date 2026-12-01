@@ -32,14 +32,20 @@ export async function completeOnboarding(
   destination,
 ) {
   const name = typeof displayName === "string" ? displayName.trim() : "";
-  if (!name || name.length > 80)
-    return { error: "Enter a producer name between 1 and 80 characters." };
+  const keepExisting = displayName === null;
+  if (!keepExisting && (!name || name.length > 60))
+    return { error: "Enter a producer name between 1 and 60 characters." };
   const session = await verifiedAccount(expectedAccountId);
   if (session.error) return { error: session.error };
-  const { auth } = session;
-  const saved = await auth.updateUser({
-    data: { display_name: name, onboarding_status: "complete" },
-  });
+  if (
+    keepExisting &&
+    session.user.user_metadata?.onboarding_status === "pending"
+  ) {
+    return { error: "Choose a producer name to finish setup." };
+  }
+  const metadata = { onboarding_status: "complete" };
+  if (!keepExisting) metadata.display_name = name;
+  const saved = await session.auth.updateUser({ data: metadata });
   if (saved.error) {
     return { error: "Your profile couldn’t be saved. Try again." };
   }

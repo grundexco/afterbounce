@@ -22,6 +22,9 @@ export default function Welcome({ account, next, replay = false }) {
   const [step, setStep] = useState(1);
   const [draft, setName] = useState(null);
   const name = draft ?? (account ? account.displayName : localProfile.name);
+  const keepAccountName =
+    replay && !!account && name.trim() === account.displayName;
+  const longAccountName = replay && account?.displayName.length > 60;
   const [error, setError] = useState("");
   const [request, setRequest] = useState(null);
   const saving = Boolean(request);
@@ -55,6 +58,11 @@ export default function Welcome({ account, next, replay = false }) {
       nameInput.current.focus();
       return;
     }
+    if (trimmed.length > 60 && !keepAccountName) {
+      setNameError("Use 60 characters or fewer for your producer name.");
+      nameInput.current.focus();
+      return;
+    }
     setName(trimmed);
     changeStep(2);
   }
@@ -78,7 +86,12 @@ export default function Welcome({ account, next, replay = false }) {
 
   function finish(target) {
     return run("save", () => {
-      if (account) return completeOnboarding(account.id, name, target);
+      if (account)
+        return completeOnboarding(
+          account.id,
+          keepAccountName ? null : name,
+          target,
+        );
       try {
         localProfile.saveName(name);
       } catch (err) {
@@ -130,7 +143,7 @@ export default function Welcome({ account, next, replay = false }) {
                 ref={nameInput}
                 name="name"
                 autoComplete="nickname"
-                maxLength={account ? 80 : 60}
+                maxLength={60}
                 required
                 value={name}
                 onChange={(event) => {
@@ -138,9 +151,22 @@ export default function Welcome({ account, next, replay = false }) {
                   setNameError("");
                 }}
                 aria-invalid={!!nameError}
-                aria-describedby={nameError ? "welcome-error" : undefined}
+                aria-describedby={
+                  [
+                    longAccountName && "welcome-name-help",
+                    nameError && "welcome-error",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
               />
             </label>
+            {longAccountName && (
+              <small id="welcome-name-help">
+                You can keep your existing name. Mix notes use its first 60
+                characters.
+              </small>
+            )}
             {nameError && (
               <p id="welcome-error" className="auth-alert" role="alert">
                 {nameError}
@@ -157,7 +183,8 @@ export default function Welcome({ account, next, replay = false }) {
             Start your first mix
           </h1>
           <p className="auth-lede">
-            Add your own audio or try a beat with two mixes to compare.
+            Pick your own audio or start with the original mix of Relay. You can
+            add a revision after saving the track.
           </p>
           <div
             className="welcome-start"
