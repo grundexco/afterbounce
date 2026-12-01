@@ -99,7 +99,7 @@ export default function Settings({ account, recovery }) {
               autoComplete="nickname"
               name="name"
               value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
+              onChange={(event) => setDisplayName(event.target.value)}
               required
               maxLength={80}
             />

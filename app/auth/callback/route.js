@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { createServerSupabase } from "../../../lib/supabase/server.js";
 import { workspaceDestination } from "../../../lib/supabase/destination.js";
 
@@ -16,8 +15,13 @@ export async function GET(request) {
           : workspaceDestination(url.searchParams.get("next"));
     }
   }
-  const response = NextResponse.redirect(new URL(target, url.origin));
-  response.headers.set("Cache-Control", "private, no-store");
-  response.headers.set("Referrer-Policy", "no-referrer");
-  return response;
+  // Preserve the browser host behind local and hosted reverse proxies.
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: target,
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
 }
