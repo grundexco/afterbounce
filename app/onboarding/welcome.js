@@ -20,6 +20,7 @@ function returnLabel(destination) {
 export default function Welcome({ account, next, replay = false }) {
   const localProfile = useLocalProducerName(!account);
   const [step, setStep] = useState(1);
+  const [ready, setReady] = useState(false);
   const [draft, setName] = useState(null);
   const name = draft ?? (account ? account.displayName : localProfile.name);
   const keepAccountName =
@@ -34,6 +35,8 @@ export default function Welcome({ account, next, replay = false }) {
   const nameInput = useRef(null);
   const navigated = useRef(false);
   const destination = workspaceDestination(next);
+
+  useEffect(() => setReady(true), []);
 
   useEffect(() => {
     if (navigated.current) {
@@ -136,7 +139,7 @@ export default function Welcome({ account, next, replay = false }) {
             Use the name you want on your mix notes. You can change it in your
             profile.
           </p>
-          <form className="auth-form" onSubmit={confirmName}>
+          <form method="post" className="auth-form" onSubmit={confirmName}>
             <label>
               Producer name
               <input
@@ -144,6 +147,7 @@ export default function Welcome({ account, next, replay = false }) {
                 name="name"
                 autoComplete="nickname"
                 maxLength={60}
+                disabled={!ready || saving}
                 required
                 value={name}
                 onChange={(event) => {
@@ -172,7 +176,7 @@ export default function Welcome({ account, next, replay = false }) {
                 {nameError}
               </p>
             )}
-            <button className="auth-action" disabled={saving}>
+            <button className="auth-action" disabled={!ready || saving}>
               Continue <span aria-hidden="true">→</span>
             </button>
           </form>
