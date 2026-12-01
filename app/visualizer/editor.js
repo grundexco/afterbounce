@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
+import ExportPanel from "./export-panel";
+import { frameSizes } from "../../lib/export-hook";
 import { presetHook, resizeHook, preciseTime } from "../../lib/hook-range";
 import "./visualizer.css";
 
@@ -15,7 +17,7 @@ const COLORS = [
   ["ice", "Ice", "#a9c9ec"],
   ["mono", "Mono", "#e2e1d8"],
 ];
-const RATIOS = { "9:16": [720, 1280], "1:1": [900, 900], "16:9": [1280, 720] };
+
 const recipeDraft = (r) => ({
   name: r.name,
   start: r.start,
@@ -254,7 +256,7 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
   );
 }
 
-export default function VisualizerEditor({ versionId }) {
+export default function VisualizerEditor({ versionId, hosted = false }) {
   const [track, setTrack] = useState(null),
     [draft, setDraft] = useState(null),
     [saved, setSaved] = useState(null),
@@ -416,7 +418,7 @@ export default function VisualizerEditor({ versionId }) {
         analyser.current.getByteFrequencyData(buffer.current);
         analyser.current.getByteTimeDomainData(wave.current);
       }
-      const [width, height] = RATIOS[d.settings.aspect];
+      const [width, height] = frameSizes[d.settings.aspect];
       const c = canvas.current;
       if (!c) return;
       if (c.width !== width || c.height !== height) {
@@ -578,6 +580,7 @@ export default function VisualizerEditor({ versionId }) {
     <main className="visualizer-studio">
       <audio
         ref={audio}
+        crossOrigin="anonymous"
         src={"/api/audio/" + version.id}
         preload="metadata"
         onLoadedMetadata={(e) => {
@@ -617,7 +620,9 @@ export default function VisualizerEditor({ versionId }) {
               : dirty
                 ? "Unsaved changes"
                 : saved
-                  ? "Saved on this Mac"
+                  ? hosted
+                    ? "Saved to library"
+                    : "Saved on this Mac"
                   : "New visualizer"}
           </span>
           <button
@@ -745,8 +750,7 @@ export default function VisualizerEditor({ versionId }) {
           <section className="hook-editor" aria-labelledby="hook-title">
             <div className="hook-heading">
               <div>
-                <span className="studio-step">01 / THE SOUND</span>
-                <h2 id="hook-title">Find your moment.</h2>
+                <h2 id="hook-title">Hook selection</h2>
               </div>
               <span className="hook-length">
                 {(draft.end - draft.start).toFixed(1)}{" "}
@@ -823,8 +827,7 @@ export default function VisualizerEditor({ versionId }) {
         </section>
         <aside className="studio-inspector" aria-label="Visualizer settings">
           <fieldset disabled={saving}>
-            <legend className="studio-step">02 / THE LOOK</legend>
-            <h2>Give it a feeling.</h2>
+            <legend className="appearance-legend">Appearance</legend>
             <div className="inspector-section">
               <h3>Motion style</h3>
               <div className="style-options">
@@ -868,7 +871,7 @@ export default function VisualizerEditor({ versionId }) {
             <div className="inspector-section">
               <h3>Frame</h3>
               <div className="aspect-options">
-                {Object.keys(RATIOS).map((aspect) => (
+                {Object.keys(frameSizes).map((aspect) => (
                   <button
                     key={aspect}
                     aria-pressed={draft.settings.aspect === aspect}
@@ -942,7 +945,6 @@ export default function VisualizerEditor({ versionId }) {
               </label>
             </details>
             <div className="inspector-section save-details">
-              <span className="studio-step">03 / PICK IT UP LATER</span>
               <label className="studio-field">
                 Visualizer name
                 <input
@@ -962,11 +964,23 @@ export default function VisualizerEditor({ versionId }) {
               )}
             </div>
           </fieldset>
+          {saved && !dirty && (
+            <ExportPanel
+              key={saved.id + ":" + saved.revision}
+              recipe={saved}
+              pausePreview={() => audio.current?.pause()}
+            />
+          )}
+          {(!saved || dirty) && (
+            <p className="export-hint">
+              Save your visualizer to export a video.
+            </p>
+          )}
         </aside>
       </div>
       <footer className="studio-footer">
         <span>Made for MIS325.</span>
-        <span>Local preview · audio stays on this Mac</span>
+        <span>{hosted ? "Private library" : "Local library"}</span>
       </footer>
     </main>
   );

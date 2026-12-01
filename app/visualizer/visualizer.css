@@ -981,3 +981,24 @@
 .time-field:has([aria-invalid="true"]) {
   border-color: #db9c7e;
 }
+
+.appearance-legend {
+  font-size: 1.4rem;
+  font-weight: 650;
+}
+.export-panel {
+  margin-top: 18px;
+  border-top: 1px solid #35423b;
+  padding-top: 18px;
+}
+.export-panel p,
+.export-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #acc0b4;
+}
+.export-panel progress {
+  width: 100%;
+  accent-color: #b2d8c6;
+}
