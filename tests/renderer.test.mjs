@@ -1,0 +1,138 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { drawVisualizer, PALETTES } from "../lib/visualizer-renderer.js";
+
+// Capture drawing commands without browser, graphics, or audio dependencies.
+function canvas() {
+  const calls = [];
+  const ctx = {
+    calls,
+    font: "10px sans-serif",
+    measureText(text) {
+      const size = Number(this.font.match(/([\d.]+)px/)?.[1] || 10);
+      return { width: String(text).length * size * 0.55 };
+    },
+  };
+  for (const name of [
+    "save",
+    "restore",
+    "clearRect",
+    "fillRect",
+    "beginPath",
+    "moveTo",
+    "lineTo",
+    "stroke",
+    "arc",
+    "closePath",
+    "fillText",
+  ]) {
+    ctx[name] = (...args) => {
+      for (const value of args)
+        if (typeof value === "number")
+          assert.ok(
+            Number.isFinite(value),
+            name + " received non-finite geometry",
+          );
+      calls.push([
+        name,
+        ...args,
+        ctx.font,
+        ctx.globalAlpha,
+        ctx.fillStyle,
+        ctx.strokeStyle,
+      ]);
+    };
+  }
+  return ctx;
+}
+function frame(style, loud = false, size = [360, 640], extra = {}) {
+  const ctx = canvas();
+  drawVisualizer(ctx, {
+    width: size[0],
+    height: size[1],
+    time: 1.5,
+    progress: 0.35,
+    frequencyData: new Uint8Array(128).fill(loud ? 180 : 0),
+    timeData: Uint8Array.from({ length: 128 }, (_, i) =>
+      loud ? 128 + Math.round(Math.sin(i / 4) * 80) : 128,
+    ),
+    settings: {
+      style,
+      title: "Afterbounce sound study",
+      subtitle: "Original mix",
+      ...extra,
+    },
+  });
+  return ctx.calls;
+}
+
+test("all visual styles are deterministic and react to actual audio samples", () => {
+  for (const style of ["orbit", "ribbon", "bars"]) {
+    assert.deepEqual(frame(style, true), frame(style, true));
+    assert.notDeepEqual(frame(style, false), frame(style, true));
+  }
+});
+
+test("every palette and aspect renders finite geometry and restores the context", () => {
+  for (const palette of Object.keys(PALETTES))
+    for (const size of [
+      [360, 640],
+      [400, 400],
+      [640, 360],
+    ]) {
+      for (const style of ["orbit", "ribbon", "bars"]) {
+        const calls = frame(style, true, size, { palette });
+        assert.equal(calls[0][0], "save");
+        assert.equal(calls.at(-1)[0], "restore");
+        const text = calls.filter((c) => c[0] === "fillText");
+        assert.ok(
+          text.every(
+            (c) => c[2] >= 0 && c[2] <= size[0] && c[3] >= 0 && c[3] <= size[1],
+          ),
+        );
+      }
+    }
+});
+
+test("long titles stay within the canvas and remain separated from subtitles", () => {
+  for (const size of [
+    [360, 640],
+    [400, 400],
+    [640, 360],
+  ]) {
+    const calls = frame("orbit", false, size, {
+      title:
+        "A very long title about an unforgettable sound and the next version of that sound",
+      subtitle: "Subtitle",
+    });
+    const text = calls.filter((c) => c[0] === "fillText").slice(2);
+    for (let i = 1; i < text.length; i++)
+      assert.ok(text[i][3] - text[i - 1][3] >= size[0] * 0.015);
+    assert.ok(text.every((c) => c[3] < size[1]));
+  }
+});
+
+test("empty audio and invalid dimensions are safe; hidden titles do not leak", () => {
+  const ctx = canvas();
+  drawVisualizer(ctx, { width: 0, height: 640 });
+  assert.equal(ctx.calls.length, 0);
+  drawVisualizer(ctx, {
+    width: 360,
+    height: 640,
+    time: NaN,
+    progress: Infinity,
+    settings: {
+      intensity: NaN,
+      style: "unknown",
+      palette: "unknown",
+      showTitle: false,
+      title: "Hidden private title",
+    },
+  });
+  assert.ok(ctx.calls.length > 0);
+  assert.ok(
+    !ctx.calls.some(
+      (c) => c[0] === "fillText" && c[1] === "Hidden private title",
+    ),
+  );
+});
