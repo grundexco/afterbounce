@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import "./visualizer/visualizer.css";
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -187,6 +188,13 @@ export default function Workspace({ shareToken }) {
     setLoading(false);
     return data;
   };
+  useEffect(() => {
+    if (!shared) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("track")) setSelected(params.get("track"));
+      if (params.get("mix")) setVersionId(params.get("mix"));
+    }
+  }, [shared]);
   useEffect(() => {
     let active = true;
     const poll = async () => {
@@ -577,6 +585,24 @@ export default function Workspace({ shareToken }) {
                       <Icon name="upload" size={17} />
                       Upload revision
                     </button>
+                    <a
+                      className="button secondary"
+                      href={
+                        "/visualizer/" +
+                        version.id +
+                        "?start=" +
+                        time.toFixed(2)
+                      }
+                      onClick={(e) => {
+                        if (
+                          note &&
+                          !window.confirm("Leave without saving your note?")
+                        )
+                          e.preventDefault();
+                      }}
+                    >
+                      Make visualizer
+                    </a>
                   </>
                 ) : (
                   <span className="review-hint">
@@ -743,6 +769,61 @@ export default function Workspace({ shareToken }) {
                       ))}
                     </div>
                   </div>
+                  {!shared && (
+                    <section
+                      className="saved-visualizers"
+                      aria-label="Saved visualizers"
+                    >
+                      <header>
+                        <h3>Visualizers</h3>
+                        <a
+                          href={
+                            "/visualizer/" +
+                            version.id +
+                            "?start=" +
+                            time.toFixed(2)
+                          }
+                        >
+                          Create from this mix
+                        </a>
+                      </header>
+                      {track.versions.some((v) => v.visualizers?.length) ? (
+                        track.versions.flatMap((v) =>
+                          (v.visualizers || []).map((recipe) => (
+                            <a
+                              key={recipe.id}
+                              className="saved-visualizer"
+                              href={
+                                "/visualizer/" + v.id + "?recipe=" + recipe.id
+                              }
+                            >
+                              <span>{recipe.settings.aspect}</span>
+                              <div>
+                                <strong>{recipe.name}</strong>
+                                <small>
+                                  {v.label}
+                                  {v.id !== track.current_version_id
+                                    ? " · Earlier mix"
+                                    : ""}{" "}
+                                  · {formatTime(recipe.start)}–
+                                  {formatTime(recipe.end)} ·{" "}
+                                  {recipe.settings.style === "bars"
+                                    ? "Signal"
+                                    : recipe.settings.style}
+                                </small>
+                              </div>
+                              <span>Open →</span>
+                            </a>
+                          )),
+                        )
+                      ) : (
+                        <p className="visualizer-empty">
+                          Choose a hook and give it a visual. Saved settings
+                          stay with the mix you used.
+                        </p>
+                      )}
+                    </section>
+                  )}
                   <section className="notes">
                     <div className="notes-heading">
                       <h3>

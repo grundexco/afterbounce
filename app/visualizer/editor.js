@@ -1,0 +1,853 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { drawVisualizer } from "../../lib/visualizer-renderer";
+import { presetHook, resizeHook, preciseTime } from "../../lib/hook-range";
+import "./visualizer.css";
+
+const STYLES = [
+  { id: "orbit", name: "Orbit", detail: "Circular · immersive" },
+  { id: "ribbon", name: "Ribbon", detail: "Fluid · layered" },
+  { id: "bars", name: "Signal", detail: "Graphic · rhythmic" },
+];
+const COLORS = [
+  ["sage", "Sage", "#b2d8c6"],
+  ["ember", "Ember", "#eeb78f"],
+  ["ice", "Ice", "#a9c9ec"],
+  ["mono", "Mono", "#e2e1d8"],
+];
+const RATIOS = { "9:16": [720, 1280], "1:1": [900, 900], "16:9": [1280, 720] };
+const recipeDraft = (r) => ({
+  name: r.name,
+  start: r.start,
+  end: r.end,
+  settings: r.settings,
+});
+async function request(path, method = "GET", body) {
+  const response = await fetch("/api/" + path, {
+    method,
+    cache: "no-store",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.error || "Please try again.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
+  const ref = useRef(null),
+    drag = useRef(null);
+  const duration = version.duration;
+  function begin(e, edge) {
+    if (disabled) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = {
+      edge,
+      x: e.clientX,
+      range: { start: range.start, end: range.end },
+      width: ref.current.getBoundingClientRect().width,
+    };
+  }
+  function move(e) {
+    if (!drag.current) return;
+    const d = drag.current,
+      delta = ((e.clientX - d.x) / d.width) * duration;
+    onRange(
+      resizeHook(
+        d.range,
+        d.edge,
+        (d.edge === "end" ? d.range.end : d.range.start) + delta,
+        duration,
+      ),
+    );
+  }
+  function keys(e, edge) {
+    const step = e.shiftKey ? 1 : 0.1;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const current = edge === "end" ? range.end : range.start;
+    const value =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? duration
+          : current + (e.key === "ArrowRight" ? step : -step);
+    onRange(resizeHook(range, edge, value, duration));
+  }
+  const slider = (edge, label) => ({
+    role: "slider",
+    "aria-label": label,
+    "aria-valuemin": edge === "end" ? range.start + Math.min(0.5, duration) : 0,
+    "aria-valuemax":
+      edge === "start" ? range.end - Math.min(0.5, duration) : duration,
+    "aria-valuenow": edge === "end" ? range.end : range.start,
+    "aria-valuetext": preciseTime(edge === "end" ? range.end : range.start),
+    "aria-disabled": disabled,
+    tabIndex: disabled ? -1 : 0,
+    onPointerDown: (e) => begin(e, edge),
+    onPointerMove: move,
+    onPointerUp: () => {
+      drag.current = null;
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+    },
+    onKeyDown: (e) => keys(e, edge),
+  });
+  return (
+    <div className="hook-timeline">
+      <div
+        className="hook-wave"
+        ref={ref}
+        onClick={(e) => {
+          if (!disabled && e.target.closest(".hook-drag") === null)
+            onSeek(
+              ((e.clientX - ref.current.getBoundingClientRect().left) /
+                ref.current.getBoundingClientRect().width) *
+                duration,
+            );
+        }}
+      >
+        <svg
+          viewBox="0 0 1000 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {version.peaks.map((p, i) => (
+            <rect
+              key={i}
+              x={(i * 1000) / version.peaks.length}
+              y={50 - Math.max(2, p * 42)}
+              width={(1000 / version.peaks.length) * 0.55}
+              height={Math.max(4, p * 84)}
+              rx="1"
+              fill="#647469"
+            />
+          ))}
+        </svg>
+        <div
+          className="hook-shade"
+          style={{ left: 0, width: (range.start / duration) * 100 + "%" }}
+        />
+        <div
+          className="hook-shade"
+          style={{ left: (range.end / duration) * 100 + "%", right: 0 }}
+        />
+        <div
+          className="hook-selection"
+          style={{
+            left: (range.start / duration) * 100 + "%",
+            width: ((range.end - range.start) / duration) * 100 + "%",
+          }}
+        >
+          <div
+            className="hook-drag hook-body"
+            {...slider("move", "Move hook selection")}
+            title="Drag to move the hook. Arrow keys adjust by 0.1 seconds; Shift by 1 second."
+          />
+          <div
+            className="hook-drag hook-handle left"
+            {...slider("start", "Hook start")}
+            title="Drag to trim the start"
+          >
+            <span />
+          </div>
+          <div
+            className="hook-drag hook-handle right"
+            {...slider("end", "Hook end")}
+            title="Drag to trim the end"
+          >
+            <span />
+          </div>
+        </div>
+        <div
+          className="hook-playhead"
+          style={{ left: Math.min(100, (time / duration) * 100) + "%" }}
+          aria-hidden="true"
+        />
+      </div>
+      <div className="hook-ruler" aria-hidden="true">
+        {[0, 0.25, 0.5, 0.75, 1].map((n) => (
+          <span key={n}>{preciseTime(duration * n)}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function VisualizerEditor({ versionId }) {
+  const [track, setTrack] = useState(null),
+    [draft, setDraft] = useState(null),
+    [saved, setSaved] = useState(null),
+    [baseline, setBaseline] = useState("");
+  const [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [loading, setLoading] = useState(true),
+    [saving, setSaving] = useState(false),
+    [conflict, setConflict] = useState(false);
+  const [playing, setPlaying] = useState(false),
+    [time, setTime] = useState(0),
+    [loop, setLoop] = useState(true),
+    [volume, setVolume] = useState(0.75);
+  const audio = useRef(null),
+    canvas = useRef(null),
+    context = useRef(null),
+    analyser = useRef(null),
+    buffer = useRef(null),
+    wave = useRef(null),
+    latest = useRef(null),
+    leaving = useRef(false);
+  const version = track?.versions.find((v) => v.id === versionId);
+  const dirty = !!draft && JSON.stringify(draft) !== baseline;
+  latest.current = { draft, loop, playing };
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const all = await request("library"),
+          owner = all.find((t) => t.versions.some((v) => v.id === versionId));
+        if (!owner)
+          throw new Error(
+            "This source mix could not be found. Return to your library to choose another mix.",
+          );
+        const mix = owner.versions.find((v) => v.id === versionId),
+          params = new URLSearchParams(location.search),
+          recipeId = params.get("recipe");
+        let initial,
+          record = null;
+        if (recipeId) {
+          record = await request("visualizers/" + recipeId);
+          if (record.version_id !== versionId)
+            throw new Error(
+              "This visualizer belongs to a different mix. Reopen it from the library.",
+            );
+          initial = recipeDraft(record);
+        } else {
+          const from = Number(params.get("start")) || 0;
+          initial = {
+            name: owner.title.slice(0, 73) + " — hook",
+            ...presetHook(from, 15, mix.duration),
+            settings: {
+              style: "orbit",
+              palette: "sage",
+              aspect: "9:16",
+              intensity: 0.55,
+              title: owner.title.slice(0, 80),
+              subtitle: "",
+              showTitle: true,
+            },
+          };
+        }
+        if (active) {
+          setTrack(owner);
+          setDraft(initial);
+          setSaved(record);
+          setBaseline(JSON.stringify(initial));
+          setTime(initial.start);
+          setLoading(false);
+        }
+      } catch (e) {
+        if (active) {
+          setError(e.message);
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [versionId]);
+  useEffect(() => {
+    if (!track) return;
+    const timer = setInterval(
+      () =>
+        request("tracks/" + track.id)
+          .then(setTrack)
+          .catch(() => {}),
+      10000,
+    );
+    return () => clearInterval(timer);
+  }, [track?.id]);
+  useEffect(() => {
+    const warn = (e) => {
+      if (dirty && !leaving.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  useEffect(
+    () => () => {
+      context.current?.close();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (audio.current) audio.current.volume = volume;
+  }, [volume, loading]);
+  useEffect(() => {
+    if (!canvas.current || !draft || !version) return;
+    let frame;
+    const draw = () => {
+      const el = audio.current,
+        d = latest.current.draft;
+      if (el && !el.paused) {
+        if (el.currentTime >= d.end || el.currentTime < d.start - 0.05) {
+          if (latest.current.loop) {
+            el.currentTime = d.start;
+          } else {
+            el.pause();
+            el.currentTime = d.end;
+          }
+        }
+        setTime(el.currentTime);
+      }
+      if (analyser.current && el && !el.paused) {
+        analyser.current.getByteFrequencyData(buffer.current);
+        analyser.current.getByteTimeDomainData(wave.current);
+      }
+      const [width, height] = RATIOS[d.settings.aspect];
+      const c = canvas.current;
+      if (!c) return;
+      if (c.width !== width || c.height !== height) {
+        c.width = width;
+        c.height = height;
+      }
+      drawVisualizer(c.getContext("2d"), {
+        width,
+        height,
+        time: el?.currentTime || d.start,
+        frequencyData: el && !el.paused ? buffer.current : undefined,
+        timeData: el && !el.paused ? wave.current : undefined,
+        settings: d.settings,
+        progress: Math.max(
+          0,
+          Math.min(
+            1,
+            ((el?.currentTime ?? d.start) - d.start) / (d.end - d.start),
+          ),
+        ),
+      });
+      if (latest.current.playing) frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [draft, playing, time, version?.id]);
+  function change(fields) {
+    setDraft((d) => ({ ...d, ...fields }));
+    setNotice("");
+  }
+  function appearance(fields) {
+    setDraft((d) => ({ ...d, settings: { ...d.settings, ...fields } }));
+    setNotice("");
+  }
+  function seek(n) {
+    const t = Math.max(draft.start, Math.min(n, draft.end));
+    if (audio.current) audio.current.currentTime = t;
+    setTime(t);
+  }
+  function updateRange(range) {
+    change(range);
+    const el = audio.current;
+    if (el && (el.currentTime < range.start || el.currentTime > range.end)) {
+      el.currentTime = range.start;
+      setTime(range.start);
+    }
+  }
+  async function play() {
+    try {
+      const el = audio.current;
+      if (!el.paused) {
+        el.pause();
+        return;
+      }
+      if (!context.current) {
+        const ac = new window.AudioContext();
+        context.current = ac;
+        const source = ac.createMediaElementSource(el),
+          an = ac.createAnalyser();
+        an.fftSize = 2048;
+        an.smoothingTimeConstant = 0.78;
+        source.connect(an);
+        an.connect(ac.destination);
+        analyser.current = an;
+        buffer.current = new Uint8Array(an.frequencyBinCount);
+        wave.current = new Uint8Array(an.fftSize);
+      }
+      await context.current.resume();
+      if (el.currentTime < draft.start || el.currentTime >= draft.end - 0.05)
+        el.currentTime = draft.start;
+      await el.play();
+      setError("");
+    } catch {
+      setError(
+        "Playback could not start. Try again, or reopen this mix from your library.",
+      );
+    }
+  }
+  async function save(asNew = false) {
+    if (!draft.name.trim()) {
+      setError("Give this visualizer a name.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setConflict(false);
+    try {
+      const result = await request(
+        saved && !asNew
+          ? "visualizers/" + saved.id
+          : "versions/" + versionId + "/visualizers",
+        saved && !asNew ? "PATCH" : "POST",
+        { ...draft, ...(saved && !asNew ? { revision: saved.revision } : {}) },
+      );
+      const next = recipeDraft(result);
+      setSaved(result);
+      setDraft(next);
+      setBaseline(JSON.stringify(next));
+      setNotice("Saved to " + version.label + ".");
+      window.history.replaceState(
+        null,
+        "",
+        location.pathname + "?recipe=" + result.id,
+      );
+    } catch (e) {
+      setError(e.message);
+      setConflict(e.status === 409);
+    } finally {
+      setSaving(false);
+    }
+  }
+  function back(e) {
+    if (
+      dirty &&
+      !window.confirm("Leave without saving your visualizer changes?")
+    ) {
+      e.preventDefault();
+      return;
+    }
+    leaving.current = true;
+  }
+  const libraryHref = track ? "/?track=" + track.id + "&mix=" + versionId : "/";
+  if (loading)
+    return (
+      <main className="studio-state">
+        <a href="/">Afterbounce</a>
+        <div className="studio-loading" />
+        <p>Opening your mix…</p>
+      </main>
+    );
+  if (!draft || !version)
+    return (
+      <main className="studio-state">
+        <h1>Unable to open visualizer</h1>
+        <p role="alert">{error}</p>
+        <a href="/" className="button primary">
+          Return to library
+        </a>
+        <footer>Made for MIS325.</footer>
+      </main>
+    );
+  const old = track.current_version_id !== version.id;
+  return (
+    <main className="visualizer-studio">
+      <audio
+        ref={audio}
+        src={"/api/audio/" + version.id}
+        preload="metadata"
+        onLoadedMetadata={(e) => {
+          e.currentTarget.currentTime = draft.start;
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          if (loop) {
+            audio.current.currentTime = draft.start;
+            audio.current.play().catch(() => setPlaying(false));
+          } else setPlaying(false);
+        }}
+        onError={() =>
+          setError(
+            "The source audio could not load. Your saved settings are still available.",
+          )
+        }
+      />
+      <header className="studio-header">
+        <a
+          href={libraryHref}
+          onClick={back}
+          className="studio-back"
+          aria-label="Back to library"
+        >
+          <span aria-hidden="true">←</span> Library
+        </a>
+        <div className="studio-heading">
+          <span>AFTERBOUNCE / VISUALIZER</span>
+          <h1>{track.title}</h1>
+        </div>
+        <div className="studio-save">
+          <span role="status">
+            {saving
+              ? "Saving…"
+              : dirty
+                ? "Unsaved changes"
+                : saved
+                  ? "Saved on this Mac"
+                  : "New visualizer"}
+          </span>
+          <button
+            className="button primary"
+            disabled={saving || (!dirty && !!saved)}
+            onClick={() => save()}
+          >
+            {saving ? "Saving…" : "Save visualizer"}
+          </button>
+        </div>
+      </header>
+      <div className="studio-source">
+        <div>
+          <span className={"source-indicator " + (old ? "old" : "")} />
+          <strong>{version.label}</strong>
+          <span>
+            {old ? "Earlier mix" : "Current mix"} ·{" "}
+            {preciseTime(version.duration)}
+          </span>
+        </div>
+        <p>
+          {old
+            ? "This visualizer still uses the original source audio."
+            : "Your hook and settings stay with this exact mix."}
+        </p>
+      </div>
+      {error && (
+        <div className="studio-message error" role="alert">
+          {error}
+          {conflict && (
+            <button className="button secondary" onClick={() => save(true)}>
+              Save a separate copy
+            </button>
+          )}
+          <button aria-label="Dismiss error" onClick={() => setError("")}>
+            ×
+          </button>
+        </div>
+      )}
+      {notice && (
+        <div className="studio-message success" role="status">
+          {notice}
+        </div>
+      )}
+      <div className="studio-layout">
+        <section
+          className="studio-main"
+          aria-label="Preview and hook selection"
+        >
+          <div className="stage-caption">
+            <span>LIVE PREVIEW</span>
+            <span>{draft.settings.aspect} / AUDIO REACTIVE</span>
+          </div>
+          <div
+            className={
+              "visualizer-stage aspect-" +
+              draft.settings.aspect.replace(":", "-")
+            }
+          >
+            <canvas
+              ref={canvas}
+              role="img"
+              aria-label={
+                STYLES.find((s) => s.id === draft.settings.style).name +
+                " audio-reactive visualizer preview for " +
+                draft.settings.title
+              }
+            />
+            {!playing && (
+              <button
+                className="stage-play"
+                onClick={play}
+                aria-label="Play hook preview"
+              >
+                <span aria-hidden="true">▶</span>
+              </button>
+            )}
+          </div>
+          <div className="preview-transport">
+            <button
+              className="button secondary"
+              onClick={play}
+              aria-label={playing ? "Pause hook" : "Play hook"}
+            >
+              {playing ? "Pause" : "Play hook"}
+            </button>
+            <span className="preview-clock">
+              {preciseTime(time)} <span>/ {preciseTime(draft.end)}</span>
+            </span>
+            <label className="loop-setting">
+              <input
+                type="checkbox"
+                checked={loop}
+                onChange={(e) => setLoop(e.target.checked)}
+              />
+              Loop hook
+            </label>
+            <label className="studio-volume">
+              Volume
+              <input
+                aria-label="Preview volume"
+                type="range"
+                min="0"
+                max="1"
+                step=".05"
+                value={volume}
+                onChange={(e) => setVolume(Number(e.target.value))}
+              />
+            </label>
+          </div>
+          <section className="hook-editor" aria-labelledby="hook-title">
+            <div className="hook-heading">
+              <div>
+                <span className="studio-step">01 / THE SOUND</span>
+                <h2 id="hook-title">Find your moment.</h2>
+              </div>
+              <span className="hook-length">
+                {(draft.end - draft.start).toFixed(1)}{" "}
+                <small>seconds selected</small>
+              </span>
+            </div>
+            <HookTimeline
+              version={version}
+              range={draft}
+              time={time}
+              onRange={updateRange}
+              onSeek={seek}
+              disabled={saving}
+            />
+            <div className="hook-controls">
+              <label>
+                Start{" "}
+                <input
+                  aria-label="Hook start seconds"
+                  type="number"
+                  step=".1"
+                  min="0"
+                  max={draft.end - Math.min(0.5, version.duration)}
+                  value={draft.start}
+                  disabled={saving}
+                  onChange={(e) => {
+                    if (e.target.value !== "")
+                      updateRange(
+                        resizeHook(
+                          draft,
+                          "start",
+                          Number(e.target.value),
+                          version.duration,
+                        ),
+                      );
+                  }}
+                />
+                <span>sec</span>
+              </label>
+              <span className="range-dash">—</span>
+              <label>
+                End{" "}
+                <input
+                  aria-label="Hook end seconds"
+                  type="number"
+                  step=".1"
+                  min={draft.start + Math.min(0.5, version.duration)}
+                  max={version.duration}
+                  value={draft.end}
+                  disabled={saving}
+                  onChange={(e) => {
+                    if (e.target.value !== "")
+                      updateRange(
+                        resizeHook(
+                          draft,
+                          "end",
+                          Number(e.target.value),
+                          version.duration,
+                        ),
+                      );
+                  }}
+                />
+                <span>sec</span>
+              </label>
+              <div className="hook-presets">
+                {[15, 30].map((n) => (
+                  <button
+                    disabled={saving}
+                    key={n}
+                    onClick={() =>
+                      updateRange(presetHook(draft.start, n, version.duration))
+                    }
+                  >
+                    {n}s
+                  </button>
+                ))}
+                <button
+                  disabled={saving}
+                  onClick={() =>
+                    updateRange({ start: 0, end: version.duration })
+                  }
+                >
+                  Full mix
+                </button>
+              </div>
+            </div>
+            <p className="hook-help">
+              Drag the edges to trim, or drag the selection to move it. Arrow
+              keys fine-tune; Shift moves one second.
+            </p>
+          </section>
+        </section>
+        <aside className="studio-inspector" aria-label="Visualizer settings">
+          <fieldset disabled={saving}>
+            <legend className="studio-step">02 / THE LOOK</legend>
+            <h2>Give it a feeling.</h2>
+            <div className="inspector-section">
+              <h3>Motion style</h3>
+              <div className="style-options">
+                {STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    aria-pressed={draft.settings.style === s.id}
+                    onClick={() => appearance({ style: s.id })}
+                  >
+                    <span
+                      className={"style-sample sample-" + s.id}
+                      aria-hidden="true"
+                    >
+                      {s.id === "orbit" ? "◎" : s.id === "ribbon" ? "∿" : "▥"}
+                    </span>
+                    <span>
+                      <strong>{s.name}</strong>
+                      <small>{s.detail}</small>
+                    </span>
+                    <span className="option-radio" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="inspector-section">
+              <h3>Palette</h3>
+              <div className="palette-options">
+                {COLORS.map(([id, label, color]) => (
+                  <button
+                    key={id}
+                    aria-label={label + " palette"}
+                    aria-pressed={draft.settings.palette === id}
+                    onClick={() => appearance({ palette: id })}
+                  >
+                    <span style={{ background: color }} />
+                    <small>{label}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="inspector-section">
+              <h3>Frame</h3>
+              <div className="aspect-options">
+                {Object.keys(RATIOS).map((aspect) => (
+                  <button
+                    key={aspect}
+                    aria-pressed={draft.settings.aspect === aspect}
+                    onClick={() => appearance({ aspect })}
+                  >
+                    <span
+                      className="aspect-box"
+                      style={{ aspectRatio: aspect.replace(":", "/") }}
+                    />
+                    <span>{aspect}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="inspector-section">
+              <label className="intensity-label" htmlFor="motion-intensity">
+                Motion intensity
+                <span>{Math.round(draft.settings.intensity * 100)}%</span>
+              </label>
+              <input
+                id="motion-intensity"
+                aria-label="Motion intensity"
+                type="range"
+                min="0"
+                max="1"
+                step=".05"
+                value={draft.settings.intensity}
+                onChange={(e) =>
+                  appearance({ intensity: Number(e.target.value) })
+                }
+              />
+              <div className="intensity-captions">
+                <span>Subtle</span>
+                <span>Expressive</span>
+              </div>
+            </div>
+            <details className="type-details">
+              <summary>Titles & credits</summary>
+              <label className="title-toggle">
+                <input
+                  type="checkbox"
+                  checked={draft.settings.showTitle}
+                  onChange={(e) => appearance({ showTitle: e.target.checked })}
+                />
+                Show text in preview
+              </label>
+              <label className="studio-field">
+                Title
+                <input
+                  maxLength={80}
+                  value={draft.settings.title}
+                  onChange={(e) => appearance({ title: e.target.value })}
+                />
+              </label>
+              <label className="studio-field">
+                Credit or subtitle
+                <input
+                  maxLength={100}
+                  placeholder="Artist · producer · a little context"
+                  value={draft.settings.subtitle}
+                  onChange={(e) => appearance({ subtitle: e.target.value })}
+                />
+              </label>
+            </details>
+            <div className="inspector-section save-details">
+              <span className="studio-step">03 / PICK IT UP LATER</span>
+              <label className="studio-field">
+                Visualizer name
+                <input
+                  maxLength={80}
+                  value={draft.name}
+                  onChange={(e) => change({ name: e.target.value })}
+                />
+              </label>
+              <p>
+                Saved with <strong>{version.label}</strong>. Uploading a new mix
+                won’t change this visualizer.
+              </p>
+              {saved && (
+                <button className="text-button" onClick={() => save(true)}>
+                  Save as a new visualizer
+                </button>
+              )}
+            </div>
+          </fieldset>
+        </aside>
+      </div>
+      <footer className="studio-footer">
+        <span>Made for MIS325.</span>
+        <span>Local preview · audio stays on this Mac</span>
+      </footer>
+    </main>
+  );
+}
