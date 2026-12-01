@@ -1,0 +1,176 @@
+"use client";
+
+import { useState } from "react";
+import { createBrowserSupabase } from "../../lib/supabase/browser.js";
+
+const views = {
+  signin: {
+    title: "Welcome back",
+    description: "Sign in to your producer workspace.",
+    action: "Sign in",
+  },
+  register: {
+    title: "Create your workspace",
+    description: "Keep your mixes, feedback, and visualizers together.",
+    action: "Create account",
+  },
+  recover: {
+    title: "Reset your password",
+    description: "We’ll email you a link to choose a new password.",
+    action: "Send reset link",
+  },
+};
+
+export default function Credentials({ next, linkError }) {
+  const [mode, setMode] = useState("signin");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(
+    linkError
+      ? "That link has expired or has already been used. Sign in or request a new link."
+      : "",
+  );
+  const view = views[mode];
+  function switchMode(target) {
+    setMode(target);
+    setError("");
+    setMessage("");
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const values = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    setMessage("");
+    const auth = createBrowserSupabase().auth;
+    const address = email.trim();
+    const callback = new URL("/auth/callback", window.location.origin);
+    callback.searchParams.set("next", next);
+    try {
+      if (mode === "recover") {
+        callback.searchParams.set("flow", "recovery");
+        const { error } = await auth.resetPasswordForEmail(address, {
+          redirectTo: callback.href,
+        });
+        if (error) throw error;
+        setMessage(
+          "If this email has an account, a reset link is on its way. Open it in this browser.",
+        );
+      } else if (mode === "register") {
+        const name = String(values.get("name") || "").trim();
+        if (!name) throw new Error("Enter your producer name.");
+        const { data, error } = await auth.signUp({
+          email: address,
+          password: values.get("password"),
+          options: {
+            data: { display_name: name },
+            emailRedirectTo: callback.href,
+          },
+        });
+        if (error) throw error;
+        if (data.session) window.location.replace(next);
+        else {
+          switchMode("signin");
+          setMessage(
+            "Check your inbox and open the confirmation link in this browser. Already confirmed? Sign in below.",
+          );
+        }
+      } else {
+        const { error } = await auth.signInWithPassword({
+          email: address,
+          password: values.get("password"),
+        });
+        if (error) throw error;
+        window.location.replace(next);
+      }
+    } catch (err) {
+      setError(err.message || "We couldn’t connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h1>{view.title}</h1>
+      <p className="auth-lede">{view.description}</p>
+      {message && (
+        <p className="auth-status" role="status">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p className="auth-alert" role="alert">
+          {error}
+        </p>
+      )}
+      <form key={mode} className="auth-form" onSubmit={submit}>
+        {mode === "register" && (
+          <label>
+            Producer name
+            <input
+              name="name"
+              autoComplete="nickname"
+              required
+              maxLength={80}
+            />
+          </label>
+        )}
+        <label>
+          Email
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        {mode !== "recover" && (
+          <label>
+            Password
+            <input
+              type="password"
+              name="password"
+              required
+              minLength={mode === "register" ? 8 : undefined}
+              autoComplete={
+                mode === "register" ? "new-password" : "current-password"
+              }
+              aria-describedby={
+                mode === "register" ? "password-help" : undefined
+              }
+            />
+            {mode === "register" && (
+              <small id="password-help">Use at least 8 characters.</small>
+            )}
+          </label>
+        )}
+        <button className="auth-action" disabled={busy}>
+          {busy ? "Please wait…" : view.action}
+        </button>
+      </form>
+      <div className="auth-actions">
+        <button
+          className="auth-inline"
+          disabled={busy}
+          onClick={() => switchMode(mode === "signin" ? "register" : "signin")}
+        >
+          {mode === "signin" ? "Create an account" : "Back to sign in"}
+        </button>
+        {mode === "signin" && (
+          <button
+            className="auth-inline"
+            disabled={busy}
+            onClick={() => switchMode("recover")}
+          >
+            Forgot password?
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
