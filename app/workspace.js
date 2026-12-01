@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
+import AccountMenu from "./account-menu";
 import { preciseTime } from "../lib/hook-range";
 
 function Icon({ name, size = 20 }) {
@@ -181,8 +182,9 @@ function Modal({ title, onClose, children }) {
   );
 }
 
-export default function Workspace({ shareToken }) {
+export default function Workspace({ shareToken, hosted = false, account = null }) {
   const shared = !!shareToken;
+  const displayName = hosted ? (account?.displayName || "Producer") : "Michael Grund";
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
     [versionId, setVersionId] = useState(null);
@@ -197,7 +199,7 @@ export default function Workspace({ shareToken }) {
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
     [volume, setVolume] = useState(0.75);
-  const [author, setAuthor] = useState(shared ? "" : "Michael"),
+  const [author, setAuthor] = useState(shared ? "" : hosted ? displayName : "Michael"),
     [note, setNote] = useState(""),
     [noteTime, setNoteTime] = useState(null);
   const [posting, setPosting] = useState(false),
@@ -427,12 +429,13 @@ export default function Workspace({ shareToken }) {
           </nav>
           <div className="local-status">
             <span />
-            Local workspace<small>Saved on this Mac</small>
+            {hosted ? "Private workspace" : "Local workspace"}
+            <small>{hosted ? "Signed in" : "Saved on this Mac"}</small>
           </div>
           <div className="profile">
-            <span className="avatar">MG</span>
+            <span className="avatar" aria-hidden="true">{displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
             <div>
-              Michael Grund<small>Producer</small>
+              {displayName}<small>Producer</small>
             </div>
           </div>
         </aside>
@@ -452,10 +455,8 @@ export default function Workspace({ shareToken }) {
             </div>
           )}
           <div className="topbar-right">
-            {shared
-              ? "A listening room for this track"
-              : "From the first bounce to the next take."}
-            <span className="local-label">LOCAL</span>
+            {shared ? <span>{hosted ? "Shared listening room" : "Local listening room"}</span>
+              : hosted ? <AccountMenu account={account} /> : <span>On this Mac</span>}
           </div>
         </header>
         <div className="page-heading">
@@ -664,7 +665,7 @@ export default function Workspace({ shareToken }) {
                   </>
                 ) : (
                   <span className="review-hint">
-                    Local preview · this link opens on this Mac
+                    {hosted ? "Listen and leave a timestamped note" : "Local link · opens on this Mac"}
                   </span>
                 )}
                 {(!shared || track.downloads) && (
@@ -694,6 +695,7 @@ export default function Workspace({ shareToken }) {
                     <audio
                       key={version.id}
                       ref={audio}
+                      crossOrigin="anonymous"
                       src={audioUrl(version)}
                       preload="metadata"
                       onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
@@ -1106,10 +1108,8 @@ export default function Workspace({ shareToken }) {
             stay available.
           </p>
           <div className="local-callout">
-            <strong>Local listening link</strong>
-            <p>
-              This preview opens on this Mac. It isn’t an internet link yet.
-            </p>
+            <strong>{hosted ? "Anyone with this link" : "Local listening link"}</strong>
+            <p>{hosted ? "Listeners can play these mixes and leave notes. Disable the link here to close the room." : "This listening room opens on this Mac."}</p>
           </div>
           <label className="field">
             Listening link
@@ -1130,7 +1130,7 @@ export default function Workspace({ shareToken }) {
                   await navigator.clipboard.writeText(
                     window.location.origin + "/share/" + track.share_token,
                   );
-                  setToast("Local listening link copied.");
+                  setToast("Listening link copied.");
                 } catch {
                   setToast("Select and copy the link above.");
                 }

@@ -1283,9 +1283,8 @@ dialog::backdrop {
   .page-heading p {
     font-size: 12px;
   }
-  .topbar-right {
-    display: none;
-  }
+  .topbar-right { display: flex; }
+  .profile > div { min-width: 0; overflow-wrap: anywhere; }
   .detail {
     padding: 22px 18px;
   }
