@@ -1,26 +1,30 @@
-import * as store from "../../../lib/store.mjs";
+import { AppError } from "../../../lib/recipe-validation.mjs";
+import { isHostedMode } from "../../../lib/supabase/config.js";
 import { createReadStream, statSync } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function guard(req) {
+function guard(req, hosted) {
   const host = req.headers.get("host")?.split(":")[0];
-  if (!["localhost", "127.0.0.1"].includes(host))
-    throw new store.AppError(
-      "Afterbounce is running locally on this Mac.",
-      403,
-    );
+  if (!hosted && !["localhost", "127.0.0.1"].includes(host))
+    throw new AppError("Afterbounce is running locally on this Mac.", 403);
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== req.headers.get("host"))
-    throw new store.AppError("Request origin not allowed.", 403);
+    throw new AppError("Request origin not allowed.", 403);
 }
 const json = (data) =>
   Response.json(data, { headers: { "Cache-Control": "no-store" } });
 async function handle(req, context) {
   try {
-    guard(req);
+    const hosted = isHostedMode();
+    guard(req, hosted);
+    if (hosted) {
+      const { hostedResponse } = await import("../../../lib/hosted-api.mjs");
+      return await hostedResponse(req, (await context.params).path);
+    }
+    const store = await import("../../../lib/store.mjs");
     const { path: p } = await context.params;
     const method = req.method;
     if (p[0] === "library" && method === "GET") return json(store.library());
@@ -32,11 +36,11 @@ async function handle(req, context) {
       return json(store.shareTrack(p[1], (await req.json()).enabled));
     if (p[0] === "upload" && method === "POST") {
       if (Number(req.headers.get("content-length")) > 51 * 1024 * 1024)
-        throw new store.AppError("Maximum file size is 50 MB.", 413);
+        throw new AppError("Maximum file size is 50 MB.", 413);
       const form = await req.formData(),
         file = form.get("file");
       if (!file || typeof file.arrayBuffer !== "function")
-        throw new store.AppError("Choose an audio file.");
+        throw new AppError("Choose an audio file.");
       const fields = Object.fromEntries(
         [...form.entries()].filter(([key]) => key !== "file"),
       );
@@ -84,10 +88,7 @@ async function handle(req, context) {
       if (token) {
         const t = store.checkSharedVersion(token, p[1]);
         if (download && !t.downloads)
-          throw new store.AppError(
-            "Downloads are disabled for this track.",
-            403,
-          );
+          throw new AppError("Downloads are disabled for this track.", 403);
       }
       const v = store.versionById(p[1]),
         file = path.join(store.MEDIA_DIR, v.media_key),
@@ -134,7 +135,7 @@ async function handle(req, context) {
         { status, headers },
       );
     }
-    throw new store.AppError("Not found.", 404);
+    throw new AppError("Not found.", 404);
   } catch (e) {
     if (!e.status) console.error(e);
     return jsonError(
