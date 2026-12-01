@@ -62,8 +62,12 @@ The later hosted release adds per-producer accounts and storage, a signed-out de
 
 ## Signup and first mix
 
-In a browser connected to local Supabase Auth and PostgreSQL, a new producer registered, chose a name and opened the demo upload form. The form contained Relay, First mix, 108 BPM and F minor. The private library stayed empty until the producer chose to save. The upload-your-own choice opened a blank file picker. Signing out partway through setup and signing back in returned to setup. After completing setup, the same account signed directly into its library with its chosen name.
+In a browser connected to local Supabase Auth and PostgreSQL, a new producer registered, chose a name and opened the demo upload form. The form contained Relay, First mix, 108 BPM and F minor. The private library stayed empty until the producer chose to save. The upload-your-own choice opened the upload form with no file selected. Signing out partway through setup and signing back in returned to setup. After completing setup, the same account signed directly into its library with its chosen name.
 
 Local email capture also exercised the confirmation-required and password-recovery paths. A returning account created before onboarding opened its existing library. Producers can choose **Getting started** in their account menu to replay the welcome. Browser checks covered the desktop menu, the mobile avatar, keyboard navigation, focus after Escape, and the accessible name of the first-mix dialog. The Mac workspace and anonymous listening rooms remain usable without an account.
 
-GitHub checks the server-rendered login form in the production build. Before JavaScript loads, the form uses POST and its Sign in button is disabled.
+GitHub checks the server-rendered login form in the production build. Before JavaScript loads, the form uses POST and its fields and Sign in button are disabled.
+
+A second pass with disposable accounts verified name and password changes, sign-out from the profile menu and sign-in with the updated password. Signing out closed the same producer’s other open library tab. The server checks that the signed-in producer matches the displayed account before applying a profile change.
+
+Five reviewers rated their respective scopes 10/10 after the reported issues were addressed: first-time usability, keyboard accessibility, account identity, the first-mix save, and local release readiness. The checks ran against local services. The permanent hosted account and storage workflows still require verification.
