@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLocalProducerName } from "../local-profile";
 import { workspaceDestination } from "../../lib/supabase/destination.js";
-import { completeOnboarding } from "./complete";
+import { completeOnboarding, leaveOnboarding } from "./complete";
 import "./welcome.css";
 
 function returnLabel(destination) {
@@ -23,7 +23,9 @@ export default function Welcome({ account, next, replay = false }) {
   const [draft, setName] = useState(null);
   const name = draft ?? (account ? account.displayName : localProfile.name);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [request, setRequest] = useState(null);
+  const saving = Boolean(request);
+  const [nameError, setNameError] = useState("");
   const sending = useRef(false);
   const heading = useRef(null);
   const nameInput = useRef(null);
@@ -40,14 +42,16 @@ export default function Welcome({ account, next, replay = false }) {
   function changeStep(value) {
     navigated.current = true;
     setError("");
+    setNameError("");
     setStep(value);
   }
 
   function confirmName(event) {
     event.preventDefault();
+    if (sending.current) return;
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Enter your producer name to continue.");
+      setNameError("Enter your producer name to continue.");
       nameInput.current.focus();
       return;
     }
@@ -55,25 +59,33 @@ export default function Welcome({ account, next, replay = false }) {
     changeStep(2);
   }
 
-  async function finish(target) {
+  async function run(kind, action) {
     if (sending.current) return;
     sending.current = true;
-    setSaving(true);
+    setRequest(kind);
     setError("");
     try {
-      if (account) {
-        const result = await completeOnboarding(account.id, name, target);
-        if (result?.error) throw new Error(result.error);
-      } else {
-        localProfile.saveName(name);
-        window.location.replace(target);
-      }
+      const result = await action();
+      if (!result?.error) return;
+      setError(result.error);
     } catch (err) {
       unstable_rethrow(err);
-      setError(err.message || "We couldn’t save your profile. Try again.");
-      setSaving(false);
-      sending.current = false;
+      setError("Couldn’t reach your workspace. Try again.");
     }
+    setRequest(null);
+    sending.current = false;
+  }
+
+  function finish(target) {
+    return run("save", () => {
+      if (account) return completeOnboarding(account.id, name, target);
+      try {
+        localProfile.saveName(name);
+      } catch (err) {
+        return { error: err.message };
+      }
+      window.location.replace(target);
+    });
   }
 
   return (
@@ -82,6 +94,16 @@ export default function Welcome({ account, next, replay = false }) {
         <a className="welcome-exit" href="/">
           ← Back to library
         </a>
+      )}
+      {account?.onboardingPending && !replay && (
+        <button
+          className="welcome-exit"
+          type="button"
+          disabled={saving}
+          onClick={() => run("signout", () => leaveOnboarding(account.id))}
+        >
+          {request === "signout" ? "Signing out…" : "Sign out"}
+        </button>
       )}
       <ol className="welcome-progress" aria-label="Workspace setup">
         {["Your profile", "First mix"].map((label, i) => (
@@ -113,18 +135,18 @@ export default function Welcome({ account, next, replay = false }) {
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
-                  setError("");
+                  setNameError("");
                 }}
-                aria-invalid={!!error}
-                aria-describedby={error ? "welcome-error" : undefined}
+                aria-invalid={!!nameError}
+                aria-describedby={nameError ? "welcome-error" : undefined}
               />
             </label>
-            {error && (
+            {nameError && (
               <p id="welcome-error" className="auth-alert" role="alert">
-                {error}
+                {nameError}
               </p>
             )}
-            <button className="auth-action">
+            <button className="auth-action" disabled={saving}>
               Continue <span aria-hidden="true">→</span>
             </button>
           </form>
@@ -201,12 +223,7 @@ export default function Welcome({ account, next, replay = false }) {
               </span>
             </button>
           </div>
-          {error && (
-            <p className="auth-alert" role="alert">
-              {error}
-            </p>
-          )}
-          {saving && (
+          {request === "save" && (
             <p className="auth-status" role="status">
               Saving your profile…
             </p>
@@ -228,6 +245,11 @@ export default function Welcome({ account, next, replay = false }) {
             </button>
           </div>
         </>
+      )}
+      {error && (
+        <p className="auth-alert" role="alert">
+          {error}
+        </p>
       )}
     </div>
   );
