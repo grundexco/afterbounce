@@ -964,18 +964,18 @@
   accent-color: #b2d8c6;
 }
 .hook-controls .time-field {
-  position: relative;
+  display: grid;
+  grid-template-columns: auto 65px auto;
+  scroll-margin-block-start: 160px;
 }
 .time-field small {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 180px;
+  grid-column: 1 / -1;
+  max-width: 142px;
+  overflow-wrap: anywhere;
   background: #412a21;
   color: #f1cbb9;
   font-size: 11px;
   padding: 7px;
-  z-index: 3;
   border-radius: 3px;
 }
 .time-field:has([aria-invalid="true"]) {

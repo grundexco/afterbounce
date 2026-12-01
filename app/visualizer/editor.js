@@ -187,11 +187,11 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
 }
 
 function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
-  const [text, setText] = useState(String(Number(value.toFixed(3))));
+  const [text, setText] = useState(String(value));
   const [message, setMessage] = useState("");
   const edited = useRef(false);
   useEffect(() => {
-    setText(String(Number(value.toFixed(3))));
+    setText(String(value));
     setMessage("");
     edited.current = false;
   }, [value]);
@@ -204,9 +204,7 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
       number < min ||
       number > max
     ) {
-      setMessage(
-        `Use ${Number(min.toFixed(3))}–${Number(max.toFixed(3))} seconds.`,
-      );
+      setMessage("invalid");
       return;
     }
     setMessage("");
@@ -238,7 +236,7 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
             commit();
           }
           if (e.key === "Escape") {
-            setText(String(Number(value.toFixed(3))));
+            setText(String(value));
             setMessage("");
             edited.current = false;
             onEditing(false);
@@ -249,7 +247,7 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
       <span>sec</span>
       {message && (
         <small id={"time-error-" + label} role="alert">
-          {message}
+          Use {min}–{max} seconds.
         </small>
       )}
     </label>
@@ -271,9 +269,11 @@ export default function VisualizerEditor({ versionId }) {
     [loop, setLoop] = useState(true),
     [volume, setVolume] = useState(0.75),
     [animate, setAnimate] = useState(true),
-    [rangeEditing, setRangeEditing] = useState(false);
+    [rangeEditing, setRangeEditing] = useState({}),
+    [rangeEpoch, setRangeEpoch] = useState(0);
   const audio = useRef(null),
     canvas = useRef(null),
+    transport = useRef(null),
     context = useRef(null),
     analyser = useRef(null),
     buffer = useRef(null),
@@ -282,7 +282,10 @@ export default function VisualizerEditor({ versionId }) {
     leaving = useRef(false),
     lastClock = useRef(0);
   const version = track?.versions.find((v) => v.id === versionId);
-  const dirty = !!draft && (JSON.stringify(draft) !== baseline || rangeEditing);
+  const dirty =
+    !!draft &&
+    (JSON.stringify(draft) !== baseline ||
+      Object.values(rangeEditing).some(Boolean));
   latest.current = { draft, loop, playing, animate };
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -447,6 +450,7 @@ export default function VisualizerEditor({ versionId }) {
   function change(fields) {
     setDraft((d) => ({ ...d, ...fields }));
     setNotice("");
+    setError("");
   }
   function appearance(fields) {
     setDraft((d) => ({ ...d, settings: { ...d.settings, ...fields } }));
@@ -458,13 +462,17 @@ export default function VisualizerEditor({ versionId }) {
     setTime(t);
   }
   function updateRange(range) {
-    setRangeEditing(false);
     change(range);
     const el = audio.current;
     if (el && (el.currentTime < range.start || el.currentTime > range.end)) {
       el.currentTime = range.start;
       setTime(range.start);
     }
+  }
+  function applyRange(range) {
+    setRangeEditing({});
+    setRangeEpoch((epoch) => epoch + 1);
+    updateRange(range);
   }
   async function play() {
     try {
@@ -498,8 +506,9 @@ export default function VisualizerEditor({ versionId }) {
     }
   }
   async function save(asNew = false) {
-    if (rangeEditing) {
+    if (Object.values(rangeEditing).some(Boolean)) {
       setError("Finish entering a valid hook time before saving.");
+      document.querySelector('.time-field input[aria-invalid="true"]')?.focus();
       return;
     }
     if (!draft.name.trim()) {
@@ -680,7 +689,10 @@ export default function VisualizerEditor({ versionId }) {
             {!playing && (
               <button
                 className="stage-play"
-                onClick={play}
+                onClick={() => {
+                  transport.current?.focus();
+                  play();
+                }}
                 aria-label="Play hook preview"
               >
                 <span aria-hidden="true">▶</span>
@@ -699,6 +711,7 @@ export default function VisualizerEditor({ versionId }) {
           />
           <div className="preview-transport">
             <button
+              ref={transport}
               className="button secondary"
               onClick={play}
               aria-label={playing ? "Pause hook" : "Play hook"}
@@ -744,18 +757,21 @@ export default function VisualizerEditor({ versionId }) {
               version={version}
               range={draft}
               time={time}
-              onRange={updateRange}
+              onRange={applyRange}
               onSeek={seek}
               disabled={saving}
             />
             <div className="hook-controls">
               <TimeField
+                key={"start-" + rangeEpoch}
                 label="Start"
                 value={draft.start}
                 min={0}
                 max={draft.end - Math.min(0.5, version.duration)}
                 disabled={saving}
-                onEditing={setRangeEditing}
+                onEditing={(editing) =>
+                  setRangeEditing((current) => ({ ...current, start: editing }))
+                }
                 onCommit={(value) =>
                   updateRange(
                     resizeHook(draft, "start", value, version.duration),
@@ -764,12 +780,15 @@ export default function VisualizerEditor({ versionId }) {
               />
               <span className="range-dash">—</span>
               <TimeField
+                key={"end-" + rangeEpoch}
                 label="End"
                 value={draft.end}
                 min={draft.start + Math.min(0.5, version.duration)}
                 max={version.duration}
                 disabled={saving}
-                onEditing={setRangeEditing}
+                onEditing={(editing) =>
+                  setRangeEditing((current) => ({ ...current, end: editing }))
+                }
                 onCommit={(value) =>
                   updateRange(resizeHook(draft, "end", value, version.duration))
                 }
@@ -780,7 +799,7 @@ export default function VisualizerEditor({ versionId }) {
                     disabled={saving}
                     key={n}
                     onClick={() =>
-                      updateRange(presetHook(draft.start, n, version.duration))
+                      applyRange(presetHook(draft.start, n, version.duration))
                     }
                   >
                     {n}s
@@ -789,7 +808,7 @@ export default function VisualizerEditor({ versionId }) {
                 <button
                   disabled={saving}
                   onClick={() =>
-                    updateRange({ start: 0, end: version.duration })
+                    applyRange({ start: 0, end: version.duration })
                   }
                 >
                   Full mix

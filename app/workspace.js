@@ -1015,6 +1015,13 @@ export default function Workspace({ shareToken }) {
             track={modal === "revision" ? track : null}
             busy={busy}
             onSave={async (form) => {
+              if (
+                note &&
+                !window.confirm(
+                  "Uploading this audio will switch mixes and discard your unsent note. Continue?",
+                )
+              )
+                return;
               setBusy(true);
               try {
                 const t = await api("upload", "POST", form);
