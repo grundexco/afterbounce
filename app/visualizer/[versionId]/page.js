@@ -1,3 +1,4 @@
+import PrivateSession from "../../private-session";
 import VisualizerEditor from "../editor";
 import { workspacePath } from "../../../lib/supabase/destination.js";
 import { pageAccount } from "../../../lib/supabase/page-account.js";
@@ -9,5 +10,10 @@ export default async function VisualizerPage({ params, searchParams }) {
   const account = await pageAccount(
     workspacePath("/visualizer/" + versionId, await searchParams),
   );
-  return <VisualizerEditor versionId={versionId} hosted={Boolean(account)} />;
+  if (!account) return <VisualizerEditor versionId={versionId} />;
+  return (
+    <PrivateSession accountId={account.id}>
+      <VisualizerEditor versionId={versionId} hosted />
+    </PrivateSession>
+  );
 }
