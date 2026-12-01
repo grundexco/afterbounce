@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import LocalProfile, { useLocalProducerName } from "./local-profile";
@@ -167,6 +167,7 @@ async function api(url, method = "GET", data) {
 
 function Modal({ title, onClose, children }) {
   const ref = useRef();
+  const titleId = useId();
   useEffect(() => {
     const el = ref.current,
       previous = document.activeElement;
@@ -178,6 +179,7 @@ function Modal({ title, onClose, children }) {
   }, []);
   return (
     <dialog
+      aria-labelledby={titleId}
       ref={ref}
       onCancel={(e) => {
         e.preventDefault();
@@ -188,7 +190,7 @@ function Modal({ title, onClose, children }) {
       }}
     >
       <div className="modal-head">
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button
           className="icon-button"
           aria-label="Close dialog"
