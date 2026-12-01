@@ -1,0 +1,48 @@
+# Local prototype review — December 1, 2026
+
+Five independent reviewer agents examined Afterbounce from different perspectives. All ultimately rated the scoped local prototype 10/10 after findings were repaired. These are qualitative reviews of the requested local workflow, not a certification of production readiness or a prediction of an instructor grade.
+
+## Scope and evidence
+
+The reviewed workflow is library → listen/share locally → comment → upload revision → choose a hook → preview/save a visualizer bound to the source mix → reopen it after another revision. Video export, accounts, automatic musical analysis, internet collaboration, and deployment are outside this pass.
+
+Reviewers independently inspected source and, where relevant, ran isolated tests. The main agent operated the actual browser and provided observations and desktop/mobile captures. The reviewer agents did not each operate a separate browser; accessibility review did not include a live screen-reader session.
+
+| Perspective | Review agent | First rating | Final rating | Findings addressed |
+| --- | --- | --- | --- | --- |
+| Data integrity and persistence | `review_data_integrity` | 9/10 | 10/10 | Exact fractional audio endpoints; source identity and concurrent-save safety verified |
+| Audio and timeline interaction | `review_audio_interaction` | 7/10 | 10/10 | Fractional ranges, background playback, frame scheduling, preview seeking |
+| Accessibility and error recovery | `review_accessibility`, fresh `review_accessibility_final` | 8/10 | 10/10 | Editable time buffers, per-field pending state, exact limits, disabled keyboard controls, reduced motion, focus transfer, inline errors |
+| Visual design and responsive layout | `review_visual_design`, fresh `review_visual_final` | 9/10 | 10/10 | Saving reachable in long mobile inspector; hierarchy and layout checked in actual captures |
+| Producer workflow and revision continuity | `review_workflow`, fresh `review_workflow_final` | 8.5/10 | 10/10 | All visualizer links protect note drafts; upload confirms before discarding an unsent note; precise saved-range labels |
+
+Follow-up rounds caught additional issues instead of simply accepting the first fixes: accessibility remained 9/10 until keyboard focus and time-error recovery were corrected; producer workflow remained 9/10 until revision uploads protected unposted notes.
+
+## Automated verification
+
+`npm test`: 21 passing tests. Tests generate their own audio and databases outside the repository. Coverage includes revision/comment identity, failed uploads, token-to-track boundaries, download permissions, byte ranges, origin/host checks, immutable recipe source, persistence across process restart, stale-save conflicts, range validation, fractional/sub-half-second source durations, renderer geometry, and long titles.
+
+Reviewer probes additionally exercised 7,485 range boundaries and 1,512 audio-range edge cases. A two-process conflicting update check accepted one write and rejected the stale write with 409. `npm run build` succeeds. No dependency was added for the visualizer.
+
+## Actual browser checks
+
+- Generated audio: choose a 2–9 second hook; set Ribbon, Ember, square; save; upload a revision; reopen the earlier recipe and verify its original audio source, hook, and settings.
+- Play the real audio, loop within the hook, scrub, and adjust handles with the keyboard. Preview animation and UI clock run separately. Hidden-page playback pauses.
+- Cancel leaving a library note through the visualizer link; the note remains. Cancel the revision-upload confirmation; the note, selected file, mix name, and modal remain. Accept it; the new mix becomes current and the previous visualizer remains on its source.
+- Enter an invalid start time, then a valid end time. Save stays blocked, focus returns to the invalid input, and its instruction uses the current bounds. Two simultaneous field errors remain above the recovery presets. Full-mix selection clears both pending fields and errors.
+- Activate overlay Play with Enter: focus transfers to the persistent Pause control. A 390 × 480 viewport scrolls that control into view. Enter pauses.
+- Desktop and 390px mobile layouts were inspected. No horizontal page overflow; the Save action stays reachable while scrolling the inspector. Reduced-motion behavior, accessible names/states, and contrast were reviewed.
+
+The disposable QA track, recipes, revisions, and generated audio were removed after testing. A before/after comparison confirmed that all non-QA database records were unchanged. Four private music tracks remain. Original files were never modified.
+
+## Development history
+
+Each major change was committed locally:
+
+- `7d670fd` — version-bound recipe storage and API tests.
+- `9d58be1` — original audio-reactive rendering styles and tests.
+- `614ef4d` — hook-selection studio and library reopening.
+- `ac8294b` — timeline, motion, and draft-protection review fixes.
+- `a95047f` — independent field validation, keyboard focus, and revision-upload draft protection.
+
+The documentation commit follows these feature commits. Private audio, databases, credentials, and local import provenance are not tracked. No remote repository or deployment was created.
