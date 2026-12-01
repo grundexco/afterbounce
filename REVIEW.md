@@ -59,3 +59,11 @@ The later hosted release adds per-producer accounts and storage, a signed-out de
 | Producer interaction | Browser checks used disposable tracks. Selecting an unresolved note on the first mix and switching to the revision retained the 8-second playhead. Demo upload preserved an edited track title. Revoking an open guest room removed its player and feedback on refresh. |
 | Video export | A three-second hook produced a 900 × 900 H.264 MP4 with audible AAC audio. A second browser check saved a new edit while a 14-second export ran. The finished download retained the original name and save number, and the newer save could start its own export. |
 | Public demo | A signed-out browser played both 17.778-second synthesized tracks on a temporary Vercel deployment. Switching takes while playing preserved the 4.503-second position. Byte-range requests returned 206. |
+
+## Signup and first mix
+
+In a browser connected to local Supabase Auth and PostgreSQL, a new producer registered, chose a name and opened the demo upload form. The form contained Relay, First mix, 108 BPM and F minor. The private library stayed empty until the producer chose to save. The upload-your-own choice opened a blank file picker. Signing out partway through setup and signing back in returned to setup. After completing setup, the same account signed directly into its library with its chosen name.
+
+Local email capture also exercised the confirmation-required and password-recovery paths. A returning account created before onboarding opened its existing library. Producers can choose **Getting started** in their account menu to replay the welcome. Browser checks covered the desktop menu, the mobile avatar, keyboard navigation, focus after Escape, and the accessible name of the first-mix dialog. The Mac workspace and anonymous listening rooms remain usable without an account.
+
+GitHub checks the server-rendered login form in the production build. Before JavaScript loads, the form uses POST and its Sign in button is disabled.
