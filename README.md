@@ -6,6 +6,8 @@ A producer’s workspace for reviewing music as it changes. Share a listening ro
 
 Open **/demo** to hear two original synthesized mixes of *Relay*. Switch from First mix to Bass lift during playback to hear the bass and percussion change. The demo works without an account.
 
+After signup, confirm your email if prompted, choose your producer name, then upload a mix, try *Relay*, or open your library. Returning producers can click their name at the bottom left and choose **Getting started** to revisit the welcome. On phones, tap the avatar in the header.
+
 In the producer library, choose **Add track → Use demo beat** to try the complete workflow. **Upload revision → Use demo revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
 
 - Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag.
