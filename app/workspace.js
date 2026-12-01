@@ -1312,12 +1312,21 @@ export default function Workspace({
                 return;
               setBusy(true);
               try {
-                const t = hosted
+                const saved = hosted
                   ? await uploadHostedAudio(form)
                   : await api("upload", "POST", form);
-                await refresh();
-                setSelected(t.id);
-                setVersionId(t.current_version_id);
+                // A library read started before this save can still be in flight.
+                ++loadSequence.current;
+                setTracks((current) =>
+                  current.some((item) => item.id === saved.id)
+                    ? current.map((item) =>
+                        item.id === saved.id ? saved : item,
+                      )
+                    : [saved, ...current],
+                );
+                setLoading(false);
+                setSelected(saved.id);
+                setVersionId(saved.current_version_id);
                 setModal(null);
                 setToast(
                   modal === "revision"
