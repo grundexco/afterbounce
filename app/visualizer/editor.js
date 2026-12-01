@@ -964,14 +964,15 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
               )}
             </div>
           </fieldset>
-          {saved && !dirty && (
+          {saved && (
             <ExportPanel
-              key={saved.id + ":" + saved.revision}
+              key={version.id}
+              dirty={dirty}
               recipe={saved}
               pausePreview={() => audio.current?.pause()}
             />
           )}
-          {(!saved || dirty) && (
+          {!saved && (
             <p className="export-hint">
               Save your visualizer to export a video.
             </p>

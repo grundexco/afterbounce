@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { exportHook, recordingFormat } from "../../lib/export-hook.js";
 
-export default function ExportPanel({ recipe, pausePreview }) {
+export default function ExportPanel({ recipe, dirty, pausePreview }) {
   const [format, setFormat] = useState(null);
-  const [progress, setProgress] = useState(null);
+  const [job, setJob] = useState(null);
   const [message, setMessage] = useState("");
-  const [download, setDownload] = useState("");
+  const [download, setDownload] = useState(null);
   const active = useRef(null);
   useEffect(() => {
     setFormat(recordingFormat());
@@ -21,26 +21,40 @@ export default function ExportPanel({ recipe, pausePreview }) {
   }, []);
   useEffect(
     () => () => {
-      if (download) URL.revokeObjectURL(download);
+      if (download) URL.revokeObjectURL(download.url);
     },
     [download],
   );
 
   async function record() {
-    if (!format || active.current) return;
+    if (!format || dirty || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     pausePreview();
     setMessage("");
-    setProgress(0);
+    const label = recipe.name + " · save " + recipe.revision;
+    setJob({ label, progress: 0 });
     try {
       const video = await exportHook(
         recipe,
         format,
         controller.signal,
-        setProgress,
+        (progress) => setJob({ label, progress }),
       );
-      if (!controller.signal.aborted) setDownload(URL.createObjectURL(video));
+      if (!controller.signal.aborted) {
+        const extension = video.type.includes("mp4") ? "mp4" : "webm";
+        const base =
+          recipe.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").trim() ||
+          "Afterbounce hook";
+        setDownload({
+          id: recipe.id,
+          revision: recipe.revision,
+          label,
+          extension,
+          filename: base + " - v" + recipe.revision + "." + extension,
+          url: URL.createObjectURL(video),
+        });
+      }
     } catch (error) {
       setMessage(
         controller.signal.aborted
@@ -49,26 +63,35 @@ export default function ExportPanel({ recipe, pausePreview }) {
       );
     } finally {
       active.current = null;
-      setProgress(null);
+      setJob(null);
     }
   }
-  const extension = format?.includes("mp4") ? "mp4" : "webm";
-  const filename =
-    recipe.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").trim() ||
-    "Afterbounce hook";
+
+  const currentReady =
+    download?.id === recipe.id && download.revision === recipe.revision;
   return (
     <section className="export-panel" aria-label="Video export">
-      {download ? (
-        <a
-          className="button secondary"
-          href={download}
-          download={filename + "." + extension}
-        >
-          Download {extension.toUpperCase()}
-        </a>
-      ) : progress !== null ? (
+      {download && (
+        <div>
+          <a
+            className="button secondary"
+            href={download.url}
+            download={download.filename}
+            aria-label={
+              "Download " +
+              download.extension.toUpperCase() +
+              " · " +
+              download.label
+            }
+          >
+            Download {download.extension.toUpperCase()}
+          </a>
+          <p>{download.label}</p>
+        </div>
+      )}
+      {job ? (
         <>
-          <progress aria-label="Video export" value={progress} max="100" />
+          <progress aria-label="Video export" value={job.progress} max="100" />
           <button
             className="text-button"
             onClick={() => active.current?.abort()}
@@ -77,23 +100,30 @@ export default function ExportPanel({ recipe, pausePreview }) {
           </button>
         </>
       ) : (
-        <button
-          className="button secondary"
-          disabled={!format}
-          onClick={record}
-        >
-          Export hook video
-        </button>
+        !currentReady && (
+          <button
+            className="button secondary"
+            disabled={!format || dirty}
+            onClick={record}
+          >
+            Export hook video
+          </button>
+        )
       )}
       <p role="status">
         {message ||
-          (download
-            ? "Your clip is ready."
-            : progress !== null
-              ? "Recording your hook. Keep this tab visible."
-              : format
-                ? `Video with audio · ${(recipe.end - recipe.start).toFixed(1)} seconds · ${extension.toUpperCase()}`
-                : "Video export needs a browser with media recording support.")}
+          (job
+            ? "Recording " + job.label + ". Keep this tab visible."
+            : dirty
+              ? "Save your changes to export the updated hook."
+              : currentReady
+                ? "Your clip is ready."
+                : format
+                  ? "Video with audio · " +
+                    (recipe.end - recipe.start).toFixed(1) +
+                    " seconds · " +
+                    (format.includes("mp4") ? "MP4" : "WebM")
+                  : "Video export needs a browser with media recording support.")}
       </p>
     </section>
   );
