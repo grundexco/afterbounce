@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
 import { preciseTime } from "../lib/hook-range";
 
@@ -85,6 +85,13 @@ const formatTime = (n) =>
 const date = (s) =>
   new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const swatches = ["copper", "sage", "violet", "gold", "blue"];
+function reviewMix(track) {
+  const current = track.versions.find((v) => v.id === track.current_version_id);
+  if (current?.comments.some((c) => !c.resolved)) return current;
+  return track.versions.find((v) => v.comments.some((c) => !c.resolved));
+}
+const collectionLabels = { all: "All tracks", shared: "Shared tracks", review: "Needs review" };
+
 function Cover({ track, small = false }) {
   const n =
     [...track.id].reduce((s, c) => s + c.charCodeAt(0), 0) % swatches.length;
@@ -169,6 +176,8 @@ export default function Workspace({ shareToken }) {
     [toast, setToast] = useState("");
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("all"),
+    [sort, setSort] = useState("recent"),
+    [tagFilter, setTagFilter] = useState(""),
     [modal, setModal] = useState(null);
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
@@ -338,15 +347,29 @@ export default function Workspace({ shareToken }) {
       setPosting(false);
     }
   }
-  const filtered = tracks.filter((t) => {
-    const v = t.versions.find((v) => v.id === t.current_version_id);
-    return (
-      (filter !== "shared" || !!t.share_token) &&
-      (t.title + " " + t.tags + " " + (v.bpm || "") + " " + v.musical_key)
-        .toLowerCase()
-        .includes(query.toLowerCase())
-    );
-  });
+  const filtered = useMemo(() => {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = tracks.filter((t) => {
+      const mix = t.versions.find((v) => v.id === t.current_version_id);
+      if (filter === "shared" && !t.share_token) return false;
+      if (filter === "review" && !reviewMix(t)) return false;
+      const tags = t.tags.split(",").map((tag) => tag.trim().toLowerCase());
+      if (tagFilter && !tags.includes(tagFilter.toLowerCase())) return false;
+      const metadata = [t.title, ...tags, mix?.bpm, mix?.bpm && "BPM", mix?.musical_key].join(" ").toLowerCase();
+      return words.every((word) => metadata.includes(word));
+    });
+    if (sort === "title") rows.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+    if (sort === "tempo") {
+      const tempo = (t) => t.versions.find((v) => v.id === t.current_version_id)?.bpm || Infinity;
+      rows.sort((a, b) => tempo(a) - tempo(b) || a.title.localeCompare(b.title));
+    }
+    return rows;
+  }, [tracks, filter, query, sort, tagFilter]);
+  const counts = useMemo(() => ({
+    all: tracks.length,
+    shared: tracks.filter((t) => t.share_token).length,
+    review: tracks.filter(reviewMix).length,
+  }), [tracks]);
   const visibleNotes = (version?.comments || []).filter(
     (c) => showResolved || !c.resolved,
   );
@@ -364,31 +387,21 @@ export default function Workspace({ shareToken }) {
             </span>
             afterbounce<span className="brand-dot">.</span>
           </a>
-          <div className="workspace-label">MICHAEL’S WORKSPACE</div>
-          <nav aria-label="Workspace">
-            <button
-              className={filter === "all" ? "nav-item active" : "nav-item"}
-              onClick={() => setFilter("all")}
-            >
-              <Icon name="library" />
-              Library<span>{tracks.length}</span>
-            </button>
-            <button
-              className={filter === "shared" ? "nav-item active" : "nav-item"}
-              onClick={() => setFilter("shared")}
-            >
-              <Icon name="link" />
-              Shared tracks
-              <span>{tracks.filter((t) => t.share_token).length}</span>
-            </button>
+          <div className="workspace-label">COLLECTION</div>
+          <nav aria-label="Library views">
+            {Object.entries(collectionLabels).map(([key, label]) => (
+              <button
+                key={key}
+                aria-pressed={filter === key}
+                title={label}
+                className={"nav-item" + (filter === key ? " active" : "")}
+                onClick={() => setFilter(key)}
+              >
+                <Icon name={key === "review" ? "chat" : key === "shared" ? "link" : "library"} />
+                {label}<span>{counts[key]}</span>
+              </button>
+            ))}
           </nav>
-          <div className="sidebar-note">
-            <div className="tiny-wave">▂ ▅ ▃ ▆ ▂ ▄</div>
-            <p>
-              Good ideas deserve
-              <br />a next version.
-            </p>
-          </div>
           <div className="local-status">
             <span />
             Local workspace<small>Saved on this Mac</small>
@@ -411,7 +424,7 @@ export default function Workspace({ shareToken }) {
             <div className="breadcrumb">
               Workspace <span>/</span>{" "}
               <strong>
-                {filter === "shared" ? "Shared tracks" : "Library"}
+                {collectionLabels[filter]}
               </strong>
             </div>
           )}
@@ -504,11 +517,25 @@ export default function Workspace({ shareToken }) {
                     </button>
                   )}
                 </div>
+                <div className="browse-controls">
+                  <label className="mobile-collection">
+                    <span>View</span>
+                    <select aria-label="Library view" value={filter} onChange={(event) => setFilter(event.target.value)}>
+                      {Object.entries(collectionLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Sort</span>
+                    <select aria-label="Sort tracks" value={sort} onChange={(event) => setSort(event.target.value)}>
+                      <option value="recent">Newest first</option>
+                      <option value="title">Title A–Z</option>
+                      <option value="tempo">Tempo ↑</option>
+                    </select>
+                  </label>
+                </div>
                 <div className="list-label">
-                  <span>
-                    {filtered.length} TRACK{filtered.length !== 1 ? "S" : ""}
-                  </span>
-                  <span>RECENTLY ADDED</span>
+                  <span role="status">{filtered.length} {filtered.length === 1 ? "TRACK" : "TRACKS"}</span>
+                  {tagFilter && <button className="clear-tag" onClick={() => setTagFilter("")} aria-label={"Remove tag filter " + tagFilter}>#{tagFilter} ×</button>}
                 </div>
                 <div className="track-list">
                   {filtered.map((t) => {
@@ -521,7 +548,8 @@ export default function Workspace({ shareToken }) {
                           "track-row " + (t.id === track.id ? "selected" : "")
                         }
                         key={t.id}
-                        onClick={() => choose(t)}
+                        aria-pressed={t.id === track.id}
+                        onClick={() => choose(t, filter === "review" ? reviewMix(t)?.id : undefined)}
                       >
                         <Cover track={t} small />
                         <div className="track-row-text">
@@ -546,13 +574,10 @@ export default function Workspace({ shareToken }) {
                 </div>
                 {!filtered.length && (
                   <p className="no-results">
-                    No tracks match. Try a title, tag, or tempo.
+                    {filter === "review" && !query && !tagFilter ? "No outstanding notes." : "No matching tracks."}
+                    <button onClick={() => { setQuery(""); setTagFilter(""); setFilter("all"); }}>Show all tracks</button>
                   </p>
                 )}
-                <div className="library-foot">
-                  <Icon name="clock" size={15} />
-                  <span>Your original mixes stay intact.</span>
-                </div>
               </section>
             )}
             <section className="detail" aria-label="Selected track">
@@ -574,7 +599,7 @@ export default function Workspace({ shareToken }) {
                       .map((t) => t.trim())
                       .filter(Boolean)
                       .map((t) => (
-                        <span key={t}>{t}</span>
+                        shared ? <span key={t}>{t}</span> : <button key={t} aria-label={"Filter library by tag " + t} aria-pressed={tagFilter === t} onClick={() => { setTagFilter(tagFilter === t ? "" : t); document.querySelector(".track-panel input")?.focus(); }}>#{t}</button>
                       ))}
                   </div>
                 </div>

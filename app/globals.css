@@ -1531,3 +1531,41 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+.browse-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 18px 8px;
+}
+.browse-controls label { display: flex; align-items: center; gap: 6px; }
+.browse-controls label > span { font-size: 11px; color: var(--muted); }
+.browse-controls select {
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel, #1c231e);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  min-height: 32px;
+  padding: 3px 6px;
+}
+.browse-controls .mobile-collection { display: none; }
+.list-label { align-items: center; color: #a0b3a5; min-height: 30px; }
+.clear-tag, .no-results button, .tags button {
+  font: inherit;
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.tags button { font-size: 12px; padding: 4px 2px; }
+.no-results button { display: block; margin: 8px auto; }
+.local-status { margin-top: auto; }
+@media (max-width: 760px) {
+  .browse-controls { justify-content: space-between; margin: 0 14px 4px; }
+  .browse-controls .mobile-collection { display: flex; }
+  .browse-controls select { min-height: 36px; }
+}
