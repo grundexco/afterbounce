@@ -1,0 +1,12 @@
+.local-profile-dialog {
+  width: min(390px, calc(100vw - 32px));
+}
+
+.local-profile-dialog .modal-actions {
+  justify-content: flex-end;
+}
+
+.local-profile-error {
+  margin: 0 0 14px;
+  color: #e8bcaa;
+}
