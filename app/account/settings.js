@@ -85,6 +85,7 @@ export default function Settings({ account, recovery }) {
             <label>
               New password
               <input
+                disabled={!ready || busy}
                 type="password"
                 name="password"
                 autoComplete="new-password"
@@ -97,6 +98,7 @@ export default function Settings({ account, recovery }) {
             <label>
               Confirm password
               <input
+                disabled={!ready || busy}
                 type="password"
                 name="repeat"
                 autoComplete="new-password"
@@ -108,6 +110,7 @@ export default function Settings({ account, recovery }) {
           <label>
             Producer name
             <input
+              disabled={!ready || busy}
               autoComplete="nickname"
               name="name"
               value={displayName}

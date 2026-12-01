@@ -111,6 +111,7 @@ export default function Credentials({ next, linkError }) {
         <label>
           Email
           <input
+            disabled={!ready || busy}
             type="email"
             name="email"
             autoComplete="email"
@@ -123,6 +124,7 @@ export default function Credentials({ next, linkError }) {
           <label>
             Password
             <input
+              disabled={!ready || busy}
               type="password"
               name="password"
               required
