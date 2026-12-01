@@ -5,6 +5,10 @@
   text-align: left;
 }
 
+.identity-menu.desktop {
+  margin-top: auto;
+}
+
 .identity-menu.mobile {
   display: none;
 }
@@ -170,10 +174,6 @@
 }
 
 @media (max-width: 1000px) {
-  .identity-menu.desktop {
-    margin-top: auto;
-  }
-
   .identity-trigger {
     justify-content: center;
     width: 44px;
