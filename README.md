@@ -1,53 +1,42 @@
 # Afterbounce
 
-A local producer library with listening links, timestamped feedback, mix history, and audio-reactive visualizer recipes. Built for Michael Grund’s MIS 325 project.
+A producer’s workspace for reviewing music as it changes. Share a listening room, collect feedback at a timestamp, compare two mixes at the same bar, and turn a hook into a video. Built for Michael Grund’s MIS 325 project.
 
-## Run locally
+## Try it
 
-Requires Node 24+ (tested on Node 25), npm, and FFmpeg/ffprobe on PATH.
+Open **/demo** to hear two original synthesized mixes of *Relay*. Switch from First mix to Bass lift during playback to hear the bass and percussion change. The demo works without an account.
 
-~~~sh
-npm install
+In the producer library, choose **Add track → Use demo beat** to try the complete workflow. **Upload revision → Use demo revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
+
+- Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag.
+- Share a track with a revocable link. Guests can listen and leave named notes without registering. Notes belong to the mix loaded in the player. Selecting a note seeks to that time.
+- Compare revisions at the same playback position. A new upload makes that mix current and preserves earlier versions, comments and visualizers.
+- Open **Make visualizer**, select a hook, and choose a style, palette, frame, intensity and optional title. Drag the waveform handles, edit exact times or start with a preset.
+- Save the visualizer, then choose **Export hook video**. Keep the tab visible while the browser records, then download the clip. A supported browser produces MP4 or WebM with the original hook audio. Reopen the recipe after uploading another revision to use the earlier audio and settings.
+
+## Development
+
+Use Node 24 and npm. Local music import and the tests require FFmpeg and ffprobe on PATH.
+
+```sh
+npm ci
+npm test
 npm run dev
-~~~
+```
 
-Open http://127.0.0.1:3250. The server binds only to this Mac. Run npm run build to check a production build; npm start serves that build locally. There is no deployment configuration or remote repository.
+The local workspace opens at http://127.0.0.1:3250. Without hosted settings it uses SQLite and immutable audio copies in the operating system’s private Afterbounce data directory (on macOS, `~/Library/Application Support/Afterbounce`). Import provenance stays there too. The hosted app reads from a separate Supabase project. Existing private music is never migrated automatically. Tempo and key are user-entered. Audio uploads support MP3, WAV, M4A, FLAC and OGG up to 50 MB and 10 minutes, subject to browser decoding support in hosted mode.
 
-## The core workflow
+## Connect a hosted project
 
-1. Add a track with MP3, WAV, M4A, FLAC, or OGG audio, up to 50 MB / 10 minutes.
-2. Search by title, comma-separated tags, BPM, or key. Tempo/key are user-entered; imports may use values in filenames. No automatic tempo/key analysis is claimed.
-3. Play the real audio and seek on its generated waveform.
-4. Share a track to create a local listening-room URL. It opens the current mix and supports older mixes.
-5. Leave a named note at a playback time. The note is permanently tied to the loaded version.
-6. Upload a revision. After successful validation and saving, it becomes current without replacing the earlier audio or notes.
-7. Resolve or reopen notes in the producer workspace. Enable explicit downloads or revoke the listening link in Share.
-8. Choose **Make visualizer** from the mix you are listening to. Drag a hook, enter exact times, or use the 15-second, 30-second, or full-mix presets.
-9. Preview Orbit, Ribbon, or Signal with four palettes, portrait/square/landscape frames, adjustable intensity, and optional titles. Playback uses the actual source audio; loop and scrub the selected hook.
-10. Name and save the visualizer. Upload a revision, then reopen the saved visualizer from the library: its hook and appearance still use the original mix. Saving a separate copy preserves the previous recipe.
+1. Create a dedicated Supabase project. Apply the versioned SQL in [supabase/migrations](supabase/migrations) in filename order. The migration creates the library tables, owner-read policies, guarded mutations and the private `afterbounce-audio` bucket.
+2. Enable email/password authentication in Supabase. Configure the site URL and allow the production auth callback, including return paths for confirmation and recovery. The app supports email confirmation and password reset. Configure mail delivery for public users.
+3. Import the GitHub repository into Vercel as a Next.js project, with `main` as the production branch. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and server-only `SUPABASE_SECRET_KEY` in production. The placeholder file [.env.example](.env.example) names the settings. Store live credentials in the provider settings or inject them locally from a private credential store.
+4. Deploy after setting the variables. Subsequent commits to the connected production branch trigger builds. Open the production URL in a signed-out session, play **/demo**, then test registration, login, uploading the demo, guest feedback and revocation using separate browser sessions.
 
-Saved recipes include the exact version ID, hook start/end, appearance, and revision counter. Concurrent edits cannot silently overwrite each other. Unsaved visualizer edits and unposted comments receive leave protection; invalid time entries remain editable until corrected. Keyboard controls and reduced-motion preferences are supported. This is a live preview and saved-settings workflow; it does not export video yet.
+In hosted mode, the browser sends audio directly to private Supabase Storage. The server verifies the producer before completing a revision. Playback uses time-limited signed URLs. Revoking a room blocks new requests immediately. An already issued audio URL can remain usable for up to ten minutes. The download toggle controls the explicit download action.
 
-The download toggle removes the download action and blocks its endpoint in the listening room. Playable browser audio can still be captured; the toggle is not DRM.
+## Verification and sources
 
-## Storage and boundaries
+Run `npm test` and `npm run build`. Automated checks cover library and revision integrity, concurrent saves, guest-link boundaries, direct-upload retry, authentication helpers, renderer behavior and exact hook ranges. GitHub runs the checks on pushes and pull requests. [Design references](DESIGN.md) · [Earlier local prototype review](REVIEW.md).
 
-The source folder contains no music, personal database, import paths, or credentials. Local data lives in ~/Library/Application Support/Afterbounce/:
-
-- library.sqlite: tracks, versions, comments, visualizer recipes, and share tokens.
-- media/: immutable audio copies identified by content hash.
-- imports.jsonl: source paths and import provenance.
-
-Original music files are unchanged. Waveforms/duration are measured with local FFmpeg; audio is never sent to an external analysis service. SQLite transactions serialize revisions and keep each current-version update atomic. The private storage directory can be overridden with AFTERBOUNCE_DATA_DIR, primarily for isolated tests.
-
-This is a single-owner local prototype: anyone using the Mac can open the producer workspace. Listening-room routes enforce token-to-track relationships, but they are not a substitute for production account security. Before any hosting, choose hosting-compatible database/private media storage, enforce owner authorization for private libraries, and review demo-media permissions. Supabase is one planned option, not a course requirement. Do not expose this development server to a network or deploy its local storage adapter.
-
-## Validation
-
-Run npm test. Tests use generated audio and an isolated temporary database. They check revision identity, old-player comments, failed-upload behavior, validation, cross-track share access, revocation, audio byte ranges, download controls, origin checks, multipart uploads, and note resolution. Visualizer checks cover exact source identity after a revision and process restart, stale-save conflicts, invalid settings, fractional audio endpoints, hook movement, and audio-driven renderer behavior. All 21 tests pass as of December 1, 2026. The production build validates the Next.js app. See [review evidence](REVIEW.md) for browser checks and five independent review perspectives, and [design rationale](DESIGN.md) for references.
-
-## Next
-
-Video export, automatic BPM/key estimation, and production authentication/storage remain later stages. No public repository, deployment, external audio upload, or coursework submission was performed. The local library → review → revision → saved visualizer loop is complete for this pass.
-
-Course sources: [revised guide](https://wsu.instructure.com/courses/1886734/files/156441279), [Stage 2 form](https://wsu.instructure.com/courses/1886734/files/156441281), and [project checklist](https://wsu.instructure.com/courses/1886734/files/156805042).
+Course references include [Kwon’s Git and GitHub walkthrough](https://wsu.instructure.com/courses/1886734/files/156805672), [Supabase and Vercel walkthrough, slides 25 and 36–43](https://wsu.instructure.com/courses/1886734/files/156864430), [revised guide](https://wsu.instructure.com/courses/1886734/files/156441279) and [Stage 2 form](https://wsu.instructure.com/courses/1886734/files/156441281).
