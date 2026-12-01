@@ -92,25 +92,32 @@ function reviewMix(track) {
   if (current?.comments.some((c) => !c.resolved)) return current;
   return track.versions.find((v) => v.comments.some((c) => !c.resolved));
 }
-const collectionLabels = { all: "All tracks", shared: "Shared tracks", review: "Needs review" };
+const collectionLabels = {
+  all: "All tracks",
+  shared: "Shared tracks",
+  review: "Needs review",
+};
 
 function Cover({ track, small = false }) {
   const canvas = useRef(null);
   // A track keeps its printed sleeve when its current mix changes.
   const original = track.versions.at(-1);
-  const seed = [...track.id].reduce((sum, char) => sum * 31 + char.charCodeAt(0) >>> 0, 0);
+  const seed = [...track.id].reduce(
+    (sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0,
+    0,
+  );
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     const peaks = original?.peaks;
     if (!ctx || !peaks?.length) return;
     ctx.clearRect(0, 0, 256, 256);
-    const phase = (seed % 360) * Math.PI / 180;
+    const phase = ((seed % 360) * Math.PI) / 180;
     const lines = 24;
     for (let line = 0; line < lines; line++) {
       const depth = line / lines;
       ctx.beginPath();
       for (let x = -4; x <= 260; x += 2) {
-        const sample = Math.floor(Math.max(0, x) / 256 * (peaks.length - 1));
+        const sample = Math.floor((Math.max(0, x) / 256) * (peaks.length - 1));
         const amplitude = peaks[(sample + line) % peaks.length];
         const ridge = Math.sin(x / 50 + phase + depth * 2);
         const y = 54 + line * 7 + ridge * (20 + 16 * depth) - amplitude * 22;
@@ -123,7 +130,12 @@ function Cover({ track, small = false }) {
     }
   }, [original?.peaks, seed]);
   return (
-    <div aria-hidden="true" className={"cover " + swatches[seed % swatches.length] + (small ? " small" : "")}>
+    <div
+      aria-hidden="true"
+      className={
+        "cover " + swatches[seed % swatches.length] + (small ? " small" : "")
+      }
+    >
       <canvas ref={canvas} width="256" height="256" />
     </div>
   );
@@ -183,9 +195,15 @@ function Modal({ title, onClose, children }) {
   );
 }
 
-export default function Workspace({ shareToken, hosted = false, account = null }) {
+export default function Workspace({
+  shareToken,
+  hosted = false,
+  account = null,
+}) {
   const shared = !!shareToken;
-  const displayName = hosted ? (account?.displayName || "Producer") : "Michael Grund";
+  const displayName = hosted
+    ? account?.displayName || "Producer"
+    : "Michael Grund";
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
     [versionId, setVersionId] = useState(null);
@@ -200,7 +218,9 @@ export default function Workspace({ shareToken, hosted = false, account = null }
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
     [volume, setVolume] = useState(0.75);
-  const [author, setAuthor] = useState(shared ? "" : hosted ? displayName : "Michael"),
+  const [author, setAuthor] = useState(
+      shared ? "" : hosted ? displayName.slice(0, 60) : "Michael",
+    ),
     [note, setNote] = useState(""),
     [noteTime, setNoteTime] = useState(null);
   const [posting, setPosting] = useState(false),
@@ -297,7 +317,8 @@ export default function Workspace({ shareToken, hosted = false, account = null }
   function choose(t, id, atPosition = null) {
     const nextVersion = id || t.current_version_id;
     if (track?.id === t.id && version?.id === nextVersion) return;
-    if (note && !window.confirm("Discard the unsent note and switch mixes?")) return;
+    if (note && !window.confirm("Discard the unsent note and switch mixes?"))
+      return;
     compareResume.current = atPosition;
     setSelected(t.id);
     setVersionId(nextVersion);
@@ -306,7 +327,7 @@ export default function Workspace({ shareToken, hosted = false, account = null }
   const compareTarget = track?.versions.find((v) =>
     version?.id === track.current_version_id
       ? v.id !== track.current_version_id
-      : v.id === track.current_version_id
+      : v.id === track.current_version_id,
   );
   function compareMix() {
     if (!compareTarget || !audio.current) return;
@@ -321,12 +342,16 @@ export default function Workspace({ shareToken, hosted = false, account = null }
     if (!resume || resume.id !== version.id) return;
     compareResume.current = null;
     const el = event.currentTarget;
-    const end = Math.min(version.duration, Number.isFinite(el.duration) ? el.duration : version.duration);
+    const end = Math.min(
+      version.duration,
+      Number.isFinite(el.duration) ? el.duration : version.duration,
+    );
     el.currentTime = Math.min(resume.time, end);
     setTime(el.currentTime);
     if (resume.playing && el.currentTime < end) {
       el.play().catch(() => {
-        if (audio.current === el) setToast("Mix switched. Press Play to resume.");
+        if (audio.current === el)
+          setToast("Mix switched. Press Play to resume.");
       });
     }
   }
@@ -411,21 +436,38 @@ export default function Workspace({ shareToken, hosted = false, account = null }
       if (filter === "review" && !reviewMix(t)) return false;
       const tags = t.tags.split(",").map((tag) => tag.trim().toLowerCase());
       if (tagFilter && !tags.includes(tagFilter.toLowerCase())) return false;
-      const metadata = [t.title, ...tags, mix?.bpm, mix?.bpm && "BPM", mix?.musical_key].join(" ").toLowerCase();
+      const metadata = [
+        t.title,
+        ...tags,
+        mix?.bpm,
+        mix?.bpm && "BPM",
+        mix?.musical_key,
+      ]
+        .join(" ")
+        .toLowerCase();
       return words.every((word) => metadata.includes(word));
     });
-    if (sort === "title") rows.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+    if (sort === "title")
+      rows.sort((a, b) =>
+        a.title.localeCompare(b.title, undefined, { numeric: true }),
+      );
     if (sort === "tempo") {
-      const tempo = (t) => t.versions.find((v) => v.id === t.current_version_id)?.bpm || Infinity;
-      rows.sort((a, b) => tempo(a) - tempo(b) || a.title.localeCompare(b.title));
+      const tempo = (t) =>
+        t.versions.find((v) => v.id === t.current_version_id)?.bpm || Infinity;
+      rows.sort(
+        (a, b) => tempo(a) - tempo(b) || a.title.localeCompare(b.title),
+      );
     }
     return rows;
   }, [tracks, filter, query, sort, tagFilter]);
-  const counts = useMemo(() => ({
-    all: tracks.length,
-    shared: tracks.filter((t) => t.share_token).length,
-    review: tracks.filter(reviewMix).length,
-  }), [tracks]);
+  const counts = useMemo(
+    () => ({
+      all: tracks.length,
+      shared: tracks.filter((t) => t.share_token).length,
+      review: tracks.filter(reviewMix).length,
+    }),
+    [tracks],
+  );
   const visibleNotes = (version?.comments || []).filter(
     (c) => showResolved || !c.resolved,
   );
@@ -453,8 +495,17 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                 className={"nav-item" + (filter === key ? " active" : "")}
                 onClick={() => setFilter(key)}
               >
-                <Icon name={key === "review" ? "chat" : key === "shared" ? "link" : "library"} />
-                {label}<span>{counts[key]}</span>
+                <Icon
+                  name={
+                    key === "review"
+                      ? "chat"
+                      : key === "shared"
+                        ? "link"
+                        : "library"
+                  }
+                />
+                {label}
+                <span>{counts[key]}</span>
               </button>
             ))}
           </nav>
@@ -464,9 +515,18 @@ export default function Workspace({ shareToken, hosted = false, account = null }
             <small>{hosted ? "Signed in" : "Saved on this Mac"}</small>
           </div>
           <div className="profile">
-            <span className="avatar" aria-hidden="true">{displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
+            <span className="avatar" aria-hidden="true">
+              {displayName
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase()}
+            </span>
             <div>
-              {displayName}<small>Producer</small>
+              {displayName}
+              <small>Producer</small>
             </div>
           </div>
         </aside>
@@ -480,20 +540,30 @@ export default function Workspace({ shareToken, hosted = false, account = null }
           ) : (
             <div className="breadcrumb">
               Workspace <span>/</span>{" "}
-              <strong>
-                {collectionLabels[filter]}
-              </strong>
+              <strong>{collectionLabels[filter]}</strong>
             </div>
           )}
           <div className="topbar-right">
-            {shared ? <span>{hosted ? "Shared listening room" : "Local listening room"}</span>
-              : hosted ? <AccountMenu account={account} /> : <span>On this Mac</span>}
+            {shared ? (
+              <span>
+                {hosted ? "Shared listening room" : "Local listening room"}
+              </span>
+            ) : hosted ? (
+              <AccountMenu account={account} />
+            ) : (
+              <span>On this Mac</span>
+            )}
           </div>
         </header>
         <div className="page-heading">
           <div>
             <h1>{shared ? "Listening room" : "Track library"}</h1>
-            {(!shared && !loading) && <p>{tracks.length} {tracks.length === 1 ? "track" : "tracks"} · {tracks.reduce((n, t) => n + t.versions.length, 0)} mixes</p>}
+            {!shared && !loading && (
+              <p>
+                {tracks.length} {tracks.length === 1 ? "track" : "tracks"} ·{" "}
+                {tracks.reduce((n, t) => n + t.versions.length, 0)} mixes
+              </p>
+            )}
           </div>
           {!shared && (
             <button
@@ -526,8 +596,14 @@ export default function Workspace({ shareToken, hosted = false, account = null }
         ) : !track ? (
           <div className="empty">
             <Icon name="library" size={42} />
-            <h2>{shared ? "Listening link unavailable" : "Add your first track"}</h2>
-            <p>{shared ? "Ask the producer for a current listening link." : "Upload an audio file to start its mix history."}</p>
+            <h2>
+              {shared ? "Listening link unavailable" : "Add your first track"}
+            </h2>
+            <p>
+              {shared
+                ? "Ask the producer for a current listening link."
+                : "Upload an audio file to start its mix history."}
+            </p>
             {!shared && (
               <button
                 className="button primary"
@@ -562,13 +638,25 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                 <div className="browse-controls">
                   <label className="mobile-collection">
                     <span>View</span>
-                    <select aria-label="Library view" value={filter} onChange={(event) => setFilter(event.target.value)}>
-                      {Object.entries(collectionLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    <select
+                      aria-label="Library view"
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                    >
+                      {Object.entries(collectionLabels).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
                     <span>Sort</span>
-                    <select aria-label="Sort tracks" value={sort} onChange={(event) => setSort(event.target.value)}>
+                    <select
+                      aria-label="Sort tracks"
+                      value={sort}
+                      onChange={(event) => setSort(event.target.value)}
+                    >
                       <option value="recent">Newest first</option>
                       <option value="title">Title A–Z</option>
                       <option value="tempo">Tempo ↑</option>
@@ -576,8 +664,19 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                   </label>
                 </div>
                 <div className="list-label">
-                  <span role="status">{filtered.length} {filtered.length === 1 ? "TRACK" : "TRACKS"}</span>
-                  {tagFilter && <button className="clear-tag" onClick={() => setTagFilter("")} aria-label={"Remove tag filter " + tagFilter}>#{tagFilter} ×</button>}
+                  <span role="status">
+                    {filtered.length}{" "}
+                    {filtered.length === 1 ? "TRACK" : "TRACKS"}
+                  </span>
+                  {tagFilter && (
+                    <button
+                      className="clear-tag"
+                      onClick={() => setTagFilter("")}
+                      aria-label={"Remove tag filter " + tagFilter}
+                    >
+                      #{tagFilter} ×
+                    </button>
+                  )}
                 </div>
                 <div className="track-list">
                   {filtered.map((t) => {
@@ -591,7 +690,12 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                         }
                         key={t.id}
                         aria-pressed={t.id === track.id}
-                        onClick={() => choose(t, filter === "review" ? reviewMix(t)?.id : undefined)}
+                        onClick={() =>
+                          choose(
+                            t,
+                            filter === "review" ? reviewMix(t)?.id : undefined,
+                          )
+                        }
                       >
                         <Cover track={t} small />
                         <div className="track-row-text">
@@ -616,8 +720,18 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                 </div>
                 {!filtered.length && (
                   <p className="no-results">
-                    {filter === "review" && !query && !tagFilter ? "No outstanding notes." : "No matching tracks."}
-                    <button onClick={() => { setQuery(""); setTagFilter(""); setFilter("all"); }}>Show all tracks</button>
+                    {filter === "review" && !query && !tagFilter
+                      ? "No outstanding notes."
+                      : "No matching tracks."}
+                    <button
+                      onClick={() => {
+                        setQuery("");
+                        setTagFilter("");
+                        setFilter("all");
+                      }}
+                    >
+                      Show all tracks
+                    </button>
                   </p>
                 )}
               </section>
@@ -626,9 +740,7 @@ export default function Workspace({ shareToken, hosted = false, account = null }
               <div className="track-intro">
                 <Cover track={track} />
                 <div className="track-title">
-                  <div className="eyebrow">
-                    {version?.label}
-                  </div>
+                  <div className="eyebrow">{version?.label}</div>
                   <h2>{track.title}</h2>
                   <div className="metadata">
                     {version?.bpm && <span>{version.bpm} BPM</span>}
@@ -640,9 +752,25 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                       .split(",")
                       .map((t) => t.trim())
                       .filter(Boolean)
-                      .map((t) => (
-                        shared ? <span key={t}>{t}</span> : <button key={t} aria-label={"Filter library by tag " + t} aria-pressed={tagFilter === t} onClick={() => { setTagFilter(tagFilter === t ? "" : t); document.querySelector(".track-panel input")?.focus(); }}>#{t}</button>
-                      ))}
+                      .map((t) =>
+                        shared ? (
+                          <span key={t}>{t}</span>
+                        ) : (
+                          <button
+                            key={t}
+                            aria-label={"Filter library by tag " + t}
+                            aria-pressed={tagFilter === t}
+                            onClick={() => {
+                              setTagFilter(tagFilter === t ? "" : t);
+                              document
+                                .querySelector(".track-panel input")
+                                ?.focus();
+                            }}
+                          >
+                            #{t}
+                          </button>
+                        ),
+                      )}
                   </div>
                 </div>
                 {!shared && (
@@ -696,7 +824,9 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                   </>
                 ) : (
                   <span className="review-hint">
-                    {hosted ? "Listen and leave a timestamped note" : "Local link · opens on this Mac"}
+                    {hosted
+                      ? "Listen and leave a timestamped note"
+                      : "Local link · opens on this Mac"}
                   </span>
                 )}
                 {(!shared || track.downloads) && (
@@ -775,7 +905,12 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                         {version.comments.map((c) => (
                           <button
                             title={c.author + ": " + c.body}
-                            aria-label={"Hear " + c.author + "’s note at " + formatTime(c.time)}
+                            aria-label={
+                              "Hear " +
+                              c.author +
+                              "’s note at " +
+                              formatTime(c.time)
+                            }
                             aria-pressed={activeNoteId === c.id}
                             key={c.id}
                             style={{
@@ -795,8 +930,15 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                     {activeNote && (
                       <div className="cue-readout" aria-label="Selected note">
                         <time>{formatTime(activeNote.time)}</time>
-                        <p><strong>{activeNote.author}</strong> {activeNote.body}</p>
-                        <button aria-label="Close selected note" onClick={() => setActiveNoteId(null)}><Icon name="close" size={15}/></button>
+                        <p>
+                          <strong>{activeNote.author}</strong> {activeNote.body}
+                        </p>
+                        <button
+                          aria-label="Close selected note"
+                          onClick={() => setActiveNoteId(null)}
+                        >
+                          <Icon name="close" size={15} />
+                        </button>
                       </div>
                     )}
                     <div className="transport">
@@ -838,8 +980,15 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                   {compareTarget && (
                     <div className="mix-compare">
                       <span>Compare at {formatTime(time)}</span>
-                      <button className="button secondary" onClick={compareMix}
-                        aria-label={"Compare with " + compareTarget.label + " at the current position"}>
+                      <button
+                        className="button secondary"
+                        onClick={compareMix}
+                        aria-label={
+                          "Compare with " +
+                          compareTarget.label +
+                          " at the current position"
+                        }
+                      >
                         ⇄ {compareTarget.label}
                       </button>
                     </div>
@@ -1110,7 +1259,9 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                 return;
               setBusy(true);
               try {
-                const t = hosted ? await uploadHostedAudio(form) : await api("upload", "POST", form);
+                const t = hosted
+                  ? await uploadHostedAudio(form)
+                  : await api("upload", "POST", form);
                 await refresh();
                 setSelected(t.id);
                 setVersionId(t.current_version_id);
@@ -1149,8 +1300,14 @@ export default function Workspace({ shareToken, hosted = false, account = null }
             stay available.
           </p>
           <div className="local-callout">
-            <strong>{hosted ? "Anyone with this link" : "Local listening link"}</strong>
-            <p>{hosted ? "Listeners can play these mixes and leave notes. Disable the link here to close the room." : "This listening room opens on this Mac."}</p>
+            <strong>
+              {hosted ? "Anyone with this link" : "Local listening link"}
+            </strong>
+            <p>
+              {hosted
+                ? "Listeners can play these mixes and leave notes. Disable the link here to close the room."
+                : "This listening room opens on this Mac."}
+            </p>
           </div>
           <label className="field">
             Listening link
@@ -1228,15 +1385,65 @@ export default function Workspace({ shareToken, hosted = false, account = null }
 
 function UploadForm({ track, onSave, busy }) {
   const [filename, setFilename] = useState(""),
-    [error, setError] = useState(""),
-    [title, setTitle] = useState("");
+    [demoFile, setDemoFile] = useState(null),
+    [preparingDemo, setPreparingDemo] = useState(false),
+    [error, setError] = useState("");
+  const editedFields = useRef(new Set());
+  const demoRequest = useRef(null);
+  useEffect(() => () => demoRequest.current?.abort(), []);
+
+  // Only replace generated suggestions. Any field the producer has edited belongs to them.
+  function suggestFields(form, suggestions) {
+    for (const [name, value] of Object.entries(suggestions)) {
+      const field = form.elements.namedItem(name);
+      if (field && !editedFields.current.has(name)) field.value = value;
+    }
+  }
+  async function chooseDemo(event) {
+    const form = event.currentTarget.form;
+    const request = new AbortController();
+    demoRequest.current = request;
+    setPreparingDemo(true);
+    setError("");
+    try {
+      const response = await fetch(
+        track ? "/demo/audio/revision" : "/demo/audio/original",
+        { signal: request.signal },
+      );
+      if (!response.ok)
+        throw new Error(
+          "The demo beat could not load. Try again or choose an audio file.",
+        );
+      const bytes = await response.blob();
+      if (request.signal.aborted) return;
+      const name = track ? "Relay-revision.wav" : "Relay-demo.wav";
+      const file = new File([bytes], name, { type: "audio/wav" });
+      form.elements.namedItem("file").value = "";
+      setDemoFile(file);
+      setFilename(name);
+      suggestFields(form, {
+        title: "Relay",
+        label: track ? "Bass lift" : "First mix",
+        bpm: "108",
+        musical_key: "F minor",
+      });
+    } catch (err) {
+      if (!request.signal.aborted) setError(err.message);
+    } finally {
+      if (!request.signal.aborted) setPreparingDemo(false);
+    }
+  }
   return (
     <form
+      onInput={(event) => editedFields.current.add(event.target.name)}
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy || preparingDemo) return;
         setError("");
         try {
-          await onSave(new FormData(e.currentTarget));
+          const form = new FormData(e.currentTarget);
+          if (demoFile) form.set("file", demoFile);
+          await onSave(form);
         } catch (err) {
           setError(err.message);
         }
@@ -1255,28 +1462,47 @@ function UploadForm({ track, onSave, busy }) {
         <strong>{filename || "Choose your audio file"}</strong>
         <span>MP3, WAV, M4A, FLAC, OGG · up to 50 MB / 10 minutes</span>
         <input
-          required
+          required={!demoFile}
+          disabled={busy}
           type="file"
           name="file"
           aria-label="Audio file"
           accept=".mp3,.wav,.m4a,.flac,.ogg"
           onChange={(e) => {
             const f = e.target.files[0];
-            setFilename(f?.name || "");
-            if (!title && f) setTitle(f.name.replace(/\.[^.]+$/, ""));
+            if (!f) return;
+            demoRequest.current?.abort();
+            setPreparingDemo(false);
+            setDemoFile(null);
+            setFilename(f.name);
+            suggestFields(e.currentTarget.form, {
+              title: f.name.replace(/\.[^.]+$/, ""),
+              label: "",
+              bpm: "",
+              musical_key: "",
+            });
           }}
         />
       </label>
+      <div className="demo-choice">
+        <button
+          type="button"
+          className="text-button"
+          onClick={chooseDemo}
+          disabled={busy || preparingDemo}
+        >
+          {preparingDemo
+            ? "Loading demo…"
+            : track
+              ? "Use demo revision"
+              : "Use demo beat"}
+        </button>
+        <span>Synthetic audio · Relay</span>
+      </div>
       {!track && (
         <label className="field">
           Track title
-          <input
-            name="title"
-            required
-            maxLength={200}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
+          <input name="title" required maxLength={200} autoComplete="off" />
         </label>
       )}
       <label className="field">
@@ -1314,16 +1540,13 @@ function UploadForm({ track, onSave, busy }) {
           />
         </label>
       )}
-      <p className="field-help">
-        Tempo and key are entered by you. Audio analysis is planned for a later
-        pass.
-      </p>
+      <p className="field-help">Tempo and key are optional.</p>
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <button className="button primary full" disabled={busy}>
+      <button className="button primary full" disabled={busy || preparingDemo}>
         {busy
           ? "Preparing audio and saving…"
           : track
