@@ -285,6 +285,13 @@ export default function Workspace({
       const params = new URLSearchParams(window.location.search);
       if (params.get("track")) setSelected(params.get("track"));
       if (params.get("mix")) setVersionId(params.get("mix"));
+      const start = params.get("start");
+      if (start === "upload" || start === "demo") {
+        setModal(start);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("start");
+        window.history.replaceState(window.history.state, "", url);
+      }
     }
   }, [shared]);
   useEffect(() => {
@@ -1282,7 +1289,7 @@ export default function Workspace({
           onClose={() => setModal(null)}
         />
       )}
-      {(modal === "upload" || modal === "revision") && (
+      {(modal === "upload" || modal === "demo" || modal === "revision") && (
         <Modal
           title={modal === "revision" ? "Add a new mix" : "Add a track"}
           onClose={() => {
@@ -1291,6 +1298,7 @@ export default function Workspace({
         >
           <UploadForm
             track={modal === "revision" ? track : null}
+            startWithDemo={modal === "demo"}
             busy={busy}
             onSave={async (form) => {
               if (
@@ -1426,58 +1434,68 @@ export default function Workspace({
   );
 }
 
-function UploadForm({ track, onSave, busy }) {
+function UploadForm({ track, onSave, busy, startWithDemo = false }) {
   const [filename, setFilename] = useState(""),
     [demoFile, setDemoFile] = useState(null),
     [preparingDemo, setPreparingDemo] = useState(false),
     [error, setError] = useState("");
   const editedFields = useRef(new Set());
   const demoRequest = useRef(null);
-  useEffect(() => () => demoRequest.current?.abort(), []);
+  const formRef = useRef(null);
+  const isRevision = Boolean(track);
 
   // Only replace generated suggestions. Any field the producer has edited belongs to them.
-  function suggestFields(form, suggestions) {
+  const suggestFields = useCallback((form, suggestions) => {
     for (const [name, value] of Object.entries(suggestions)) {
       const field = form.elements.namedItem(name);
       if (field && !editedFields.current.has(name)) field.value = value;
     }
-  }
-  async function chooseDemo(event) {
-    const form = event.currentTarget.form;
-    const request = new AbortController();
-    demoRequest.current = request;
-    setPreparingDemo(true);
-    setError("");
-    try {
-      const response = await fetch(
-        track ? "/demo/audio/revision" : "/demo/audio/original",
-        { signal: request.signal },
-      );
-      if (!response.ok)
-        throw new Error(
-          "The demo beat could not load. Try again or choose an audio file.",
+  }, []);
+  const chooseDemo = useCallback(
+    async (form) => {
+      const request = new AbortController();
+      demoRequest.current = request;
+      setPreparingDemo(true);
+      setError("");
+      try {
+        const response = await fetch(
+          isRevision ? "/demo/audio/revision" : "/demo/audio/original",
+          { signal: request.signal },
         );
-      const bytes = await response.blob();
-      if (request.signal.aborted) return;
-      const name = track ? "Relay-revision.wav" : "Relay-demo.wav";
-      const file = new File([bytes], name, { type: "audio/wav" });
-      form.elements.namedItem("file").value = "";
-      setDemoFile(file);
-      setFilename(name);
-      suggestFields(form, {
-        title: "Relay",
-        label: track ? "Bass lift" : "First mix",
-        bpm: "108",
-        musical_key: "F minor",
-      });
-    } catch (err) {
-      if (!request.signal.aborted) setError(err.message);
-    } finally {
-      if (!request.signal.aborted) setPreparingDemo(false);
-    }
-  }
+        if (!response.ok)
+          throw new Error(
+            "The demo beat could not load. Try again or choose an audio file.",
+          );
+        const bytes = await response.blob();
+        if (request.signal.aborted) return;
+        const name = isRevision ? "Relay-revision.wav" : "Relay-demo.wav";
+        const file = new File([bytes], name, { type: "audio/wav" });
+        form.elements.namedItem("file").value = "";
+        setDemoFile(file);
+        setFilename(name);
+        suggestFields(form, {
+          title: "Relay",
+          label: isRevision ? "Bass lift" : "First mix",
+          bpm: "108",
+          musical_key: "F minor",
+        });
+      } catch (err) {
+        if (!request.signal.aborted) setError(err.message);
+      } finally {
+        if (!request.signal.aborted) setPreparingDemo(false);
+      }
+    },
+    [isRevision, suggestFields],
+  );
+
+  useEffect(() => {
+    if (startWithDemo) chooseDemo(formRef.current);
+    return () => demoRequest.current?.abort();
+  }, [startWithDemo, chooseDemo]);
+
   return (
     <form
+      ref={formRef}
       onInput={(event) => editedFields.current.add(event.target.name)}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -1531,7 +1549,7 @@ function UploadForm({ track, onSave, busy }) {
         <button
           type="button"
           className="text-button"
-          onClick={chooseDemo}
+          onClick={(event) => chooseDemo(event.currentTarget.form)}
           disabled={busy || preparingDemo}
         >
           {preparingDemo
