@@ -1,0 +1,142 @@
+import * as store from "../../../lib/store.mjs";
+import { createReadStream, statSync } from "node:fs";
+import { Readable } from "node:stream";
+import path from "node:path";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function guard(req) {
+  const host = req.headers.get("host")?.split(":")[0];
+  if (!["localhost", "127.0.0.1"].includes(host))
+    throw new store.AppError(
+      "Afterbounce is running locally on this Mac.",
+      403,
+    );
+  const origin = req.headers.get("origin");
+  if (origin && new URL(origin).host !== req.headers.get("host"))
+    throw new store.AppError("Request origin not allowed.", 403);
+}
+const json = (data) =>
+  Response.json(data, { headers: { "Cache-Control": "no-store" } });
+async function handle(req, context) {
+  try {
+    guard(req);
+    const { path: p } = await context.params;
+    const method = req.method;
+    if (p[0] === "library" && method === "GET") return json(store.library());
+    if (p[0] === "tracks" && p.length === 2 && method === "GET")
+      return json(store.getTrack(p[1]));
+    if (p[0] === "tracks" && p.length === 2 && method === "PATCH")
+      return json(store.editTrack(p[1], await req.json()));
+    if (p[0] === "tracks" && p[2] === "share" && method === "POST")
+      return json(store.shareTrack(p[1], (await req.json()).enabled));
+    if (p[0] === "upload" && method === "POST") {
+      if (Number(req.headers.get("content-length")) > 51 * 1024 * 1024)
+        throw new store.AppError("Maximum file size is 50 MB.", 413);
+      const form = await req.formData(),
+        file = form.get("file");
+      if (!file || typeof file.arrayBuffer !== "function")
+        throw new store.AppError("Choose an audio file.");
+      const fields = Object.fromEntries(
+        [...form.entries()].filter(([key]) => key !== "file"),
+      );
+      return json(
+        store.addAudio({
+          ...fields,
+          filename: file.name,
+          bytes: Buffer.from(await file.arrayBuffer()),
+        }),
+      );
+    }
+    if (p[0] === "versions" && p.length === 2 && method === "PATCH") {
+      store.editVersion(p[1], await req.json());
+      return json({ ok: true });
+    }
+    if (p[0] === "versions" && p[2] === "comments" && method === "POST")
+      return json(store.commentOnVersion(p[1], await req.json()));
+    if (p[0] === "comments" && method === "PATCH") {
+      store.resolveComment(p[1], (await req.json()).resolved);
+      return json({ ok: true });
+    }
+    if (p[0] === "shared") {
+      if (p.length === 2 && method === "GET")
+        return json(store.getShared(p[1]));
+      if (p[2] === "comments" && method === "POST") {
+        const data = await req.json();
+        store.checkSharedVersion(p[1], data.version_id);
+        return json(store.commentOnVersion(data.version_id, data));
+      }
+    }
+    if (p[0] === "audio" && method === "GET") {
+      const url = new URL(req.url),
+        token = url.searchParams.get("share"),
+        download = url.searchParams.has("download");
+      if (token) {
+        const t = store.checkSharedVersion(token, p[1]);
+        if (download && !t.downloads)
+          throw new store.AppError(
+            "Downloads are disabled for this track.",
+            403,
+          );
+      }
+      const v = store.versionById(p[1]),
+        file = path.join(store.MEDIA_DIR, v.media_key),
+        size = statSync(file).size;
+      const headers = {
+        "Content-Type": v.mime,
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (download)
+        headers["Content-Disposition"] =
+          `attachment; filename*=UTF-8''${encodeURIComponent(v.filename)}`;
+      let start = 0,
+        end = size - 1,
+        status = 200;
+      const range = req.headers.get("range");
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!match || (!match[1] && !match[2]))
+          return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": `bytes */${size}` },
+          });
+        if (!match[1]) {
+          const suffix = Number(match[2]);
+          if (suffix <= 0) return new Response(null, { status: 416 });
+          start = Math.max(0, size - suffix);
+        } else {
+          start = Number(match[1]);
+          end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+        }
+        if (start >= size || start > end)
+          return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": `bytes */${size}` },
+          });
+        status = 206;
+        headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+      }
+      headers["Content-Length"] = String(end - start + 1);
+      return new Response(
+        Readable.toWeb(createReadStream(file, { start, end })),
+        { status, headers },
+      );
+    }
+    throw new store.AppError("Not found.", 404);
+  } catch (e) {
+    if (!e.status) console.error(e);
+    return jsonError(
+      e.status ? e.message : "Something went wrong. Please try again.",
+      e.status || 500,
+    );
+  }
+}
+function jsonError(error, status) {
+  return Response.json(
+    { error },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+export { handle as GET, handle as POST, handle as PATCH };

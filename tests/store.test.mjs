@@ -1,0 +1,206 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+const testDirectory = mkdtempSync(path.join(tmpdir(), "afterbounce-test-"));
+process.env.AFTERBOUNCE_DATA_DIR = testDirectory;
+const store = await import("../lib/store.mjs");
+const { GET, POST, PATCH } = await import("../app/api/[...path]/route.js");
+after(() => rmSync(testDirectory, { recursive: true, force: true }));
+function wav(frequency = 440) {
+  const rate = 8000,
+    samples = rate * 2,
+    bytes = Buffer.alloc(44 + samples * 2);
+  bytes.write("RIFF");
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes.write("WAVEfmt ", 8);
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(rate, 24);
+  bytes.writeUInt32LE(rate * 2, 28);
+  bytes.writeUInt16LE(2, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write("data", 36);
+  bytes.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++)
+    bytes.writeInt16LE(
+      Math.round(Math.sin((2 * Math.PI * frequency * i) / rate) * 9000),
+      44 + i * 2,
+    );
+  return bytes;
+}
+const make = (title = "Test track") =>
+  store.addAudio({ title, bytes: wav(), filename: "original.wav", bpm: 100 });
+const context = (p) => ({ params: Promise.resolve({ path: p.split("/") }) });
+const request = (p, options = {}) =>
+  new Request("http://localhost:3250/api/" + p, {
+    ...options,
+    headers: { host: "localhost:3250", ...options.headers },
+  });
+test("revision preserves immutable source, old comments, and a stable share link", () => {
+  const track = make(),
+    v1 = track.current_version_id;
+  const shared = store.shareTrack(track.id);
+  store.commentOnVersion(v1, {
+    author: "Artist",
+    body: "Change this intro",
+    time: 1,
+  });
+  const revised = store.addAudio({
+    trackId: track.id,
+    bytes: wav(880),
+    filename: "revision.wav",
+    label: "Short intro",
+  });
+  assert.notEqual(v1, revised.current_version_id);
+  assert.equal(revised.versions.length, 2);
+  assert.equal(revised.share_token, shared.share_token);
+  assert.equal(
+    revised.versions.find((v) => v.id === v1).comments[0].body,
+    "Change this intro",
+  );
+  store.commentOnVersion(v1, {
+    author: "Artist still listening",
+    body: "This is still about the original",
+    time: 0.5,
+  });
+  const reopened = store.getShared(shared.share_token);
+  assert.equal(reopened.current_version_id, revised.current_version_id);
+  assert.equal(reopened.versions.find((v) => v.id === v1).comments.length, 2);
+  assert.equal(reopened.versions[0].comments.length, 0);
+  assert.notEqual(
+    store.versionById(v1).media_key,
+    store.versionById(revised.current_version_id).media_key,
+  );
+});
+test("failed revision does not change the current mix", () => {
+  const track = make("Failure test");
+  assert.throws(() =>
+    store.addAudio({
+      trackId: track.id,
+      bytes: Buffer.from("bad audio"),
+      filename: "broken.wav",
+    }),
+  );
+  assert.equal(
+    store.getTrack(track.id).current_version_id,
+    track.current_version_id,
+  );
+  assert.equal(store.getTrack(track.id).versions.length, 1);
+});
+test("invalid timestamps and invalid metadata are rejected", () => {
+  const track = make("Validation");
+  for (const time of [-1, 3, "NaN"])
+    assert.throws(() =>
+      store.commentOnVersion(track.current_version_id, {
+        author: "A",
+        body: "B",
+        time,
+      }),
+    );
+  assert.throws(() =>
+    store.editVersion(track.current_version_id, { bpm: 400 }),
+  );
+  assert.throws(() => store.editTrack(track.id, { title: " " }));
+});
+test("shared comments must reference a mix belonging to that link", async () => {
+  const track = store.shareTrack(make("Shared track").id),
+    other = make("Other track");
+  const p = "shared/" + track.share_token + "/comments";
+  const response = await POST(
+    request(p, {
+      method: "POST",
+      body: JSON.stringify({
+        version_id: other.current_version_id,
+        author: "A",
+        body: "No access",
+        time: 1,
+      }),
+    }),
+    context(p),
+  );
+  assert.equal(response.status, 404);
+  assert.equal(store.getTrack(other.id).versions[0].comments.length, 0);
+  store.shareTrack(track.id, false);
+  assert.throws(() => store.getShared(track.share_token), /unavailable/);
+});
+test("audio supports ranges; explicit downloads respect share setting", async () => {
+  const track = store.shareTrack(make("Streaming").id),
+    p = "audio/" + track.current_version_id;
+  const range = await GET(
+    request(p + "?share=" + track.share_token, {
+      headers: { range: "bytes=0-43" },
+    }),
+    context(p),
+  );
+  assert.equal(range.status, 206);
+  assert.equal((await range.arrayBuffer()).byteLength, 44);
+  const suffix = await GET(
+    request(p, { headers: { range: "bytes=-20" } }),
+    context(p),
+  );
+  assert.equal(suffix.status, 206);
+  assert.equal((await suffix.arrayBuffer()).byteLength, 20);
+  const invalid = await GET(
+    request(p, { headers: { range: "bytes=999999-" } }),
+    context(p),
+  );
+  assert.equal(invalid.status, 416);
+  const download = await GET(
+    request(p + "?share=" + track.share_token + "&download=1"),
+    context(p),
+  );
+  assert.equal(download.status, 403);
+  store.editTrack(track.id, { downloads: true });
+  const enabled = await GET(
+    request(p + "?share=" + track.share_token + "&download=1"),
+    context(p),
+  );
+  assert.equal(enabled.status, 200);
+  await enabled.arrayBuffer();
+});
+test("cross-origin requests and non-local hosts are rejected", async () => {
+  const response = await GET(
+    request("library", { headers: { host: "outside.example" } }),
+    context("library"),
+  );
+  assert.equal(response.status, 403);
+  const foreign = await POST(
+    request("upload", {
+      method: "POST",
+      headers: { origin: "https://outside.example" },
+    }),
+    context("upload"),
+  );
+  assert.equal(foreign.status, 403);
+});
+test("multipart upload creates a playable track; metadata and resolution persist", async () => {
+  const form = new FormData();
+  form.set("file", new File([wav()], "upload.wav", { type: "audio/wav" }));
+  form.set("title", "Uploaded from form");
+  form.set("bpm", "120");
+  const response = await POST(
+    request("upload", { method: "POST", body: form }),
+    context("upload"),
+  );
+  assert.equal(response.status, 200);
+  const t = await response.json();
+  assert.equal(t.versions[0].peaks.length, 160);
+  const note = store.commentOnVersion(t.current_version_id, {
+    author: "Producer",
+    body: "Keep this",
+    time: 0,
+  });
+  await PATCH(
+    request("comments/" + note.id, {
+      method: "PATCH",
+      body: JSON.stringify({ resolved: true }),
+    }),
+    context("comments/" + note.id),
+  );
+  assert.equal(store.getTrack(t.id).versions[0].comments[0].resolved, 1);
+  store.editVersion(t.current_version_id, { bpm: 121, musical_key: "C minor" });
+  assert.equal(store.getTrack(t.id).versions[0].bpm, 121);
+});

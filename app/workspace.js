@@ -1,0 +1,1202 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+
+function Icon({ name, size = 20 }) {
+  const paths = {
+    play: <path d="m9 5 11 7-11 7Z" />,
+    pause: (
+      <>
+        <path d="M8 5v14M16 5v14" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
+    search: (
+      <>
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m16 16 4 4" />
+      </>
+    ),
+    library: (
+      <>
+        <rect x="4" y="4" width="5" height="16" rx="1" />
+        <path d="M13 4v16M18 4l3 16" />
+      </>
+    ),
+    link: (
+      <>
+        <path
+          d="m10 14 4-4M8 16l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"
+          transform="translate(0 0) scale(.95)"
+        />
+      </>
+    ),
+    upload: (
+      <>
+        <path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4" />
+      </>
+    ),
+    chat: (
+      <path d="M20 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3Z" />
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    check: <path d="m5 12 4 4L19 6" />,
+    close: <path d="m6 6 12 12M6 18 18 6" />,
+    download: <path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4" />,
+    edit: (
+      <>
+        <path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5" />
+      </>
+    ),
+    volume: (
+      <>
+        <path d="m3 9 5 0 5-5v16l-5-5H3Z" />
+        <path d="M17 8a7 7 0 0 1 0 8" />
+      </>
+    ),
+    back: <path d="m13 6-6 6 6 6M7 12h13" />,
+  };
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={name === "play" ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name] || paths.library}
+    </svg>
+  );
+}
+const formatTime = (n) =>
+  Math.floor((n || 0) / 60) +
+  ":" +
+  String(Math.floor((n || 0) % 60)).padStart(2, "0");
+const date = (s) =>
+  new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const swatches = ["copper", "sage", "violet", "gold", "blue"];
+function Cover({ track, small = false }) {
+  const n =
+    [...track.id].reduce((s, c) => s + c.charCodeAt(0), 0) % swatches.length;
+  return (
+    <div
+      aria-hidden="true"
+      className={"cover " + swatches[n] + (small ? " small" : "")}
+    >
+      <div className="cover-rings" />
+      <span>
+        {track.title
+          .split(" ")
+          .map((x) => x[0])
+          .slice(0, 2)
+          .join("")}
+      </span>
+    </div>
+  );
+}
+async function api(url, method = "GET", data) {
+  const r = await fetch("/api/" + url, {
+    method,
+    headers:
+      data instanceof FormData
+        ? {}
+        : data
+          ? { "Content-Type": "application/json" }
+          : {},
+    body:
+      data instanceof FormData ? data : data ? JSON.stringify(data) : undefined,
+    cache: "no-store",
+  });
+  const result = await r.json();
+  if (!r.ok) throw new Error(result.error || "Please try again.");
+  return result;
+}
+
+function Modal({ title, onClose, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    const el = ref.current,
+      previous = document.activeElement;
+    el.showModal();
+    return () => {
+      el.close();
+      previous?.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      <div className="modal-head">
+        <h2>{title}</h2>
+        <button
+          className="icon-button"
+          aria-label="Close dialog"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+
+export default function Workspace({ shareToken }) {
+  const shared = !!shareToken;
+  const [tracks, setTracks] = useState([]),
+    [selected, setSelected] = useState(null),
+    [versionId, setVersionId] = useState(null);
+  const [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [toast, setToast] = useState("");
+  const [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [modal, setModal] = useState(null);
+  const [time, setTime] = useState(0),
+    [playing, setPlaying] = useState(false),
+    [volume, setVolume] = useState(0.75);
+  const [author, setAuthor] = useState(shared ? "" : "Michael"),
+    [note, setNote] = useState(""),
+    [noteTime, setNoteTime] = useState(null);
+  const [posting, setPosting] = useState(false),
+    [showResolved, setShowResolved] = useState(false),
+    [busy, setBusy] = useState(false);
+  const audio = useRef(null);
+  const track = tracks.find((t) => t.id === selected) || tracks[0];
+  const version =
+    track?.versions.find((v) => v.id === versionId) ||
+    track?.versions.find((v) => v.id === track.current_version_id);
+  const refresh = async () => {
+    const data = shared
+      ? [await api("shared/" + shareToken)]
+      : await api("library");
+    setTracks(data);
+    setLoading(false);
+    return data;
+  };
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const data = shared
+          ? [await api("shared/" + shareToken)]
+          : await api("library");
+        if (active) {
+          setTracks(data);
+          setLoading(false);
+          setError("");
+        }
+      } catch (e) {
+        if (active) {
+          setError(e.message);
+          setLoading(false);
+        }
+      }
+    };
+    poll();
+    const id = setInterval(poll, 5000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [shareToken, shared]);
+  useEffect(() => {
+    if (track && !versionId) setVersionId(track.current_version_id);
+  }, [track, versionId]);
+  useEffect(() => {
+    setTime(0);
+    setPlaying(false);
+    setNote("");
+    setNoteTime(null);
+    setShowResolved(false);
+  }, [version?.id]);
+  useEffect(() => {
+    if (audio.current) audio.current.volume = volume;
+  }, [volume, version?.id]);
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => setToast(""), 4500);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
+  function choose(t, id) {
+    if (note && !window.confirm("Discard the unsent note and switch mixes?"))
+      return;
+    setSelected(t.id);
+    setVersionId(id || t.current_version_id);
+    setError("");
+  }
+  async function action(fn) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function seek(t) {
+    if (audio.current) {
+      audio.current.currentTime = t;
+      setTime(t);
+    }
+  }
+  async function togglePlay() {
+    try {
+      if (audio.current.paused) await audio.current.play();
+      else audio.current.pause();
+    } catch {
+      setError(
+        "Playback could not start. Reload this mix or try another audio export.",
+      );
+    }
+  }
+  function audioUrl(v, download = false) {
+    return (
+      "/api/audio/" +
+      v.id +
+      "?" +
+      (shared ? "share=" + encodeURIComponent(shareToken) + "&" : "") +
+      (download ? "download=1" : "")
+    );
+  }
+  async function postNote(e) {
+    e.preventDefault();
+    const id = version.id,
+      capturedTime = noteTime ?? time,
+      body = note;
+    setPosting(true);
+    setError("");
+    try {
+      await api(
+        shared
+          ? "shared/" + shareToken + "/comments"
+          : "versions/" + id + "/comments",
+        "POST",
+        { version_id: id, author, body, time: capturedTime },
+      );
+      setNote("");
+      setNoteTime(null);
+      await refresh();
+      setToast("Note saved to " + version.label + ".");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPosting(false);
+    }
+  }
+  const filtered = tracks.filter((t) => {
+    const v = t.versions.find((v) => v.id === t.current_version_id);
+    return (
+      (filter !== "shared" || !!t.share_token) &&
+      (t.title + " " + t.tags + " " + (v.bpm || "") + " " + v.musical_key)
+        .toLowerCase()
+        .includes(query.toLowerCase())
+    );
+  });
+  const visibleNotes = (version?.comments || []).filter(
+    (c) => showResolved || !c.resolved,
+  );
+
+  return (
+    <div className={"shell " + (shared ? "shared-shell" : "")}>
+      {!shared && (
+        <aside className="sidebar">
+          <a className="brand" href="/">
+            <span className="brand-mark">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            afterbounce<span className="brand-dot">.</span>
+          </a>
+          <div className="workspace-label">MICHAEL’S WORKSPACE</div>
+          <nav aria-label="Workspace">
+            <button
+              className={filter === "all" ? "nav-item active" : "nav-item"}
+              onClick={() => setFilter("all")}
+            >
+              <Icon name="library" />
+              Library<span>{tracks.length}</span>
+            </button>
+            <button
+              className={filter === "shared" ? "nav-item active" : "nav-item"}
+              onClick={() => setFilter("shared")}
+            >
+              <Icon name="link" />
+              Shared tracks
+              <span>{tracks.filter((t) => t.share_token).length}</span>
+            </button>
+          </nav>
+          <div className="sidebar-note">
+            <div className="tiny-wave">▂ ▅ ▃ ▆ ▂ ▄</div>
+            <p>
+              Good ideas deserve
+              <br />a next version.
+            </p>
+          </div>
+          <div className="local-status">
+            <span />
+            Local workspace<small>Saved on this Mac</small>
+          </div>
+          <div className="profile">
+            <span className="avatar">MG</span>
+            <div>
+              Michael Grund<small>Producer</small>
+            </div>
+          </div>
+        </aside>
+      )}
+      <main>
+        <header className="topbar">
+          {shared ? (
+            <a className="brand" href="/">
+              afterbounce<span className="brand-dot">.</span>
+            </a>
+          ) : (
+            <div className="breadcrumb">
+              Workspace <span>/</span>{" "}
+              <strong>
+                {filter === "shared" ? "Shared tracks" : "Library"}
+              </strong>
+            </div>
+          )}
+          <div className="topbar-right">
+            {shared
+              ? "A listening room for this track"
+              : "From the first bounce to the next take."}
+            <span className="local-label">LOCAL</span>
+          </div>
+        </header>
+        <div className="page-heading">
+          <div>
+            <div className="eyebrow">
+              {shared ? "SHARED LISTENING ROOM" : "YOUR WORK IN PROGRESS"}
+            </div>
+            <h1>
+              {shared
+                ? "Listen. Leave a note."
+                : filter === "shared"
+                  ? "Shared tracks"
+                  : "Your library"}
+            </h1>
+            <p>
+              {shared
+                ? "Every note stays with the mix you heard."
+                : "Find the right beat. Keep the conversation with the mix."}
+            </p>
+          </div>
+          {!shared && (
+            <button
+              className="button primary"
+              onClick={() => setModal("upload")}
+            >
+              <Icon name="plus" />
+              Add track
+            </button>
+          )}
+        </div>
+        {error && (
+          <div role="alert" className="alert">
+            {error}
+            <button
+              aria-label="Dismiss error"
+              className="icon-button"
+              onClick={() => setError("")}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        )}
+        {loading ? (
+          <div className="skeleton" aria-label="Loading library">
+            <div />
+            <div />
+            <div />
+          </div>
+        ) : !track ? (
+          <div className="empty">
+            <Icon name="library" size={42} />
+            <h2>Your next session starts here.</h2>
+            <p>Add an audio file to start a track and its first mix.</p>
+            {!shared && (
+              <button
+                className="button primary"
+                onClick={() => setModal("upload")}
+              >
+                Add your first track
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="workspace-grid">
+            {!shared && (
+              <section className="track-panel" aria-label="Track library">
+                <div className="search">
+                  <Icon name="search" size={18} />
+                  <input
+                    aria-label="Search library"
+                    placeholder="Search tracks, tags, BPM…"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {query && (
+                    <button
+                      className="icon-button"
+                      aria-label="Clear search"
+                      onClick={() => setQuery("")}
+                    >
+                      <Icon name="close" size={15} />
+                    </button>
+                  )}
+                </div>
+                <div className="list-label">
+                  <span>
+                    {filtered.length} TRACK{filtered.length !== 1 ? "S" : ""}
+                  </span>
+                  <span>RECENTLY ADDED</span>
+                </div>
+                <div className="track-list">
+                  {filtered.map((t) => {
+                    const v = t.versions.find(
+                      (v) => v.id === t.current_version_id,
+                    );
+                    return (
+                      <button
+                        className={
+                          "track-row " + (t.id === track.id ? "selected" : "")
+                        }
+                        key={t.id}
+                        onClick={() => choose(t)}
+                      >
+                        <Cover track={t} small />
+                        <div className="track-row-text">
+                          <strong>{t.title}</strong>
+                          <span>
+                            {v.bpm ? v.bpm + " BPM" : "Tempo unset"}
+                            <b>·</b>
+                            {formatTime(v.duration)}
+                            <b>·</b>
+                            {t.versions.length} mix
+                            {t.versions.length > 1 ? "es" : ""}
+                          </span>
+                        </div>
+                        {t.share_token ? (
+                          <Icon name="link" size={15} />
+                        ) : (
+                          <span className="row-dot" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!filtered.length && (
+                  <p className="no-results">
+                    No tracks match. Try a title, tag, or tempo.
+                  </p>
+                )}
+                <div className="library-foot">
+                  <Icon name="clock" size={15} />
+                  <span>Your original mixes stay intact.</span>
+                </div>
+              </section>
+            )}
+            <section className="detail" aria-label="Selected track">
+              <div className="track-intro">
+                <Cover track={track} />
+                <div className="track-title">
+                  <div className="eyebrow">
+                    {shared ? "SHARED TRACK" : "TRACK WORKSPACE"}
+                  </div>
+                  <h2>{track.title}</h2>
+                  <div className="metadata">
+                    <span>{version?.bpm ? version.bpm + " BPM" : "BPM —"}</span>
+                    <span>{version?.musical_key || "Key —"}</span>
+                    <span>{formatTime(version?.duration)}</span>
+                  </div>
+                  <div className="tags">
+                    {track.tags
+                      .split(",")
+                      .map((t) => t.trim())
+                      .filter(Boolean)
+                      .map((t) => (
+                        <span key={t}>{t}</span>
+                      ))}
+                  </div>
+                </div>
+                {!shared && (
+                  <button
+                    className="icon-button edit-button"
+                    title="Edit track details"
+                    aria-label="Edit track details"
+                    onClick={() => setModal("edit")}
+                  >
+                    <Icon name="edit" size={18} />
+                  </button>
+                )}
+              </div>
+              <div className="track-actions">
+                {!shared ? (
+                  <>
+                    <button
+                      className="button primary share-button"
+                      onClick={() =>
+                        action(async () => {
+                          if (!track.share_token)
+                            await api("tracks/" + track.id + "/share", "POST", {
+                              enabled: true,
+                            });
+                          setModal("share");
+                        })
+                      }
+                    >
+                      <Icon name="link" size={17} />
+                      Share track
+                    </button>
+                    <button
+                      className="button secondary"
+                      onClick={() => setModal("revision")}
+                    >
+                      <Icon name="upload" size={17} />
+                      Upload revision
+                    </button>
+                  </>
+                ) : (
+                  <span className="review-hint">
+                    Local preview · this link opens on this Mac
+                  </span>
+                )}
+                {(!shared || track.downloads) && (
+                  <a
+                    className="button quiet download-button"
+                    href={audioUrl(version, true)}
+                  >
+                    <Icon name="download" size={17} />
+                    Download {version.label}
+                  </a>
+                )}
+              </div>
+              {version && (
+                <>
+                  <div className="player">
+                    <div className="player-header">
+                      <span>
+                        <span className="status-dot" />
+                        {version.label}
+                      </span>
+                      <span>
+                        {version.id === track.current_version_id
+                          ? "CURRENT MIX"
+                          : "EARLIER MIX"}
+                      </span>
+                    </div>
+                    <audio
+                      key={version.id}
+                      ref={audio}
+                      src={audioUrl(version)}
+                      preload="metadata"
+                      onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+                      onPlay={() => setPlaying(true)}
+                      onPause={() => setPlaying(false)}
+                      onEnded={() => setPlaying(false)}
+                      onError={() =>
+                        setError(
+                          "This mix could not load. Please reload or select another mix.",
+                        )
+                      }
+                    />
+                    <div className="waveform">
+                      <svg
+                        viewBox="0 0 800 100"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        {version.peaks.map((p, i) => (
+                          <rect
+                            key={i}
+                            x={i * 5}
+                            y={50 - Math.max(3, p * 44)}
+                            width="3"
+                            height={Math.max(6, p * 88)}
+                            rx="1.5"
+                            fill={
+                              i / 160 <= time / version.duration
+                                ? "#b2d8c6"
+                                : "#4a5a52"
+                            }
+                          />
+                        ))}
+                      </svg>
+                      <input
+                        type="range"
+                        min="0"
+                        max={version.duration}
+                        step=".1"
+                        value={Math.min(time, version.duration)}
+                        aria-label="Playback position"
+                        onChange={(e) => seek(Number(e.target.value))}
+                      />
+                      <div className="wave-markers">
+                        {version.comments.map((c) => (
+                          <button
+                            title={c.author + ": " + c.body}
+                            aria-label={"Jump to note at " + formatTime(c.time)}
+                            key={c.id}
+                            style={{
+                              left:
+                                Math.min(
+                                  98,
+                                  (c.time / version.duration) * 100,
+                                ) + "%",
+                            }}
+                            onClick={() => seek(c.time)}
+                          >
+                            <span />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="transport">
+                      <button
+                        className="play-button"
+                        aria-label={playing ? "Pause" : "Play"}
+                        onClick={togglePlay}
+                      >
+                        <Icon name={playing ? "pause" : "play"} size={20} />
+                      </button>
+                      <span className="time">
+                        {formatTime(time)}{" "}
+                        <span>/ {formatTime(version.duration)}</span>
+                      </span>
+                      <button
+                        className="button note-at-time"
+                        onClick={() => {
+                          setNoteTime(time);
+                          document.getElementById("note-body")?.focus();
+                        }}
+                      >
+                        <Icon name="chat" size={16} />
+                        Note at {formatTime(time)}
+                      </button>
+                      <label className="volume">
+                        <Icon name="volume" size={16} />
+                        <input
+                          aria-label="Volume"
+                          type="range"
+                          min="0"
+                          max="1"
+                          step=".05"
+                          value={volume}
+                          onChange={(e) => setVolume(Number(e.target.value))}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  {version.id !== track.current_version_id && (
+                    <div className="version-banner">
+                      You’re listening to an earlier mix. Its notes stay here.
+                      <button
+                        onClick={() => choose(track, track.current_version_id)}
+                      >
+                        Open current mix
+                      </button>
+                    </div>
+                  )}
+                  <div className="version-strip">
+                    <span className="section-label">MIX HISTORY</span>
+                    <div>
+                      {track.versions.map((v) => (
+                        <button
+                          className={
+                            "version-tab " +
+                            (version.id === v.id ? "active" : "")
+                          }
+                          key={v.id}
+                          onClick={() => choose(track, v.id)}
+                        >
+                          {v.label}
+                          {v.id === track.current_version_id && (
+                            <span className="current-dot" />
+                          )}
+                          <small>
+                            {v.comments.length} note
+                            {v.comments.length !== 1 ? "s" : ""}
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <section className="notes">
+                    <div className="notes-heading">
+                      <h3>
+                        Conversation <span>{version.comments.length}</span>
+                      </h3>
+                      <label className="show-resolved">
+                        <input
+                          type="checkbox"
+                          checked={showResolved}
+                          onChange={(e) => setShowResolved(e.target.checked)}
+                        />
+                        Show resolved
+                      </label>
+                    </div>
+                    <p className="notes-caption">
+                      Notes on <strong>{version.label}</strong> · click a
+                      timestamp to hear the moment.
+                    </p>
+                    {visibleNotes.length ? (
+                      <div className="comment-list">
+                        {visibleNotes.map((c) => (
+                          <article
+                            key={c.id}
+                            className={
+                              "comment " + (c.resolved ? "resolved" : "")
+                            }
+                          >
+                            <div className="avatar comment-avatar">
+                              {c.author.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="comment-content">
+                              <div className="comment-meta">
+                                <strong>{c.author}</strong>
+                                <button
+                                  className="timestamp"
+                                  onClick={() => seek(c.time)}
+                                >
+                                  {formatTime(c.time)}
+                                </button>
+                                <span>{date(c.created_at)}</span>
+                              </div>
+                              <p>{c.body}</p>
+                              {!!c.resolved && (
+                                <small className="resolved-label">
+                                  Resolved
+                                </small>
+                              )}
+                            </div>
+                            {!shared && (
+                              <button
+                                className={
+                                  "icon-button resolve " +
+                                  (c.resolved ? "is-resolved" : "")
+                                }
+                                aria-label={
+                                  c.resolved ? "Reopen note" : "Resolve note"
+                                }
+                                title={
+                                  c.resolved ? "Reopen note" : "Resolve note"
+                                }
+                                disabled={busy}
+                                onClick={() =>
+                                  action(() =>
+                                    api("comments/" + c.id, "PATCH", {
+                                      resolved: !c.resolved,
+                                    }),
+                                  )
+                                }
+                              >
+                                <Icon name="check" size={17} />
+                              </button>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="empty-notes">
+                        <Icon name="chat" size={23} />
+                        <div>
+                          <strong>
+                            {version.comments.length
+                              ? "All caught up."
+                              : "Start the conversation."}
+                          </strong>
+                          <p>
+                            {version.comments.length
+                              ? "The notes on this mix are resolved."
+                              : "Play the mix, find a moment, and leave a note."}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    <form className="composer" onSubmit={postNote}>
+                      <div className="composer-top">
+                        <label>
+                          <span>Your name</span>
+                          <input
+                            required
+                            maxLength={60}
+                            aria-label="Your name"
+                            placeholder="Name"
+                            value={author}
+                            onChange={(e) => setAuthor(e.target.value)}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="timestamp"
+                          title="Use current playback time"
+                          onClick={() => setNoteTime(time)}
+                        >
+                          <Icon name="clock" size={14} />
+                          {formatTime(noteTime ?? time)}
+                        </button>
+                        <span className="composer-mix">{version.label}</span>
+                      </div>
+                      <textarea
+                        id="note-body"
+                        aria-label="Comment"
+                        required
+                        maxLength={2000}
+                        placeholder="What’s working? What needs another take?"
+                        value={note}
+                        onFocus={() => {
+                          if (noteTime === null) setNoteTime(time);
+                        }}
+                        onChange={(e) => setNote(e.target.value)}
+                      />
+                      <div className="composer-bottom">
+                        <span>Saved with this exact mix.</span>
+                        <button
+                          className="button primary"
+                          disabled={posting || !note.trim() || !author.trim()}
+                        >
+                          {posting ? "Saving…" : "Post note"}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                </>
+              )}
+            </section>
+          </div>
+        )}
+        <footer>
+          <span>Made for MIS325.</span>
+          <span>Afterbounce · A little continuity for your next session.</span>
+        </footer>
+      </main>
+      {toast && (
+        <div className="toast" role="status">
+          <Icon name="check" size={17} />
+          {toast}
+        </div>
+      )}
+      {(modal === "upload" || modal === "revision") && (
+        <Modal
+          title={modal === "revision" ? "Add a new mix" : "Add a track"}
+          onClose={() => {
+            if (!busy) setModal(null);
+          }}
+        >
+          <UploadForm
+            track={modal === "revision" ? track : null}
+            busy={busy}
+            onSave={async (form) => {
+              setBusy(true);
+              try {
+                const t = await api("upload", "POST", form);
+                await refresh();
+                setSelected(t.id);
+                setVersionId(t.current_version_id);
+                setModal(null);
+                setToast(
+                  modal === "revision"
+                    ? "New mix saved. Earlier mixes and notes are intact."
+                    : "Track added to your library.",
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </Modal>
+      )}
+      {modal === "edit" && (
+        <Modal title="Track details" onClose={() => setModal(null)}>
+          <EditForm
+            track={track}
+            version={version}
+            onSave={async (values) => {
+              await api("tracks/" + track.id, "PATCH", values);
+              await api("versions/" + version.id, "PATCH", values);
+              await refresh();
+              setModal(null);
+              setToast("Track details saved.");
+            }}
+          />
+        </Modal>
+      )}
+      {modal === "share" && track && (
+        <Modal title="One link. Every mix." onClose={() => setModal(null)}>
+          <p className="modal-description">
+            The link opens your latest mix. Earlier versions and their notes
+            stay available.
+          </p>
+          <div className="local-callout">
+            <strong>Local listening link</strong>
+            <p>
+              This preview opens on this Mac. It isn’t an internet link yet.
+            </p>
+          </div>
+          <label className="field">
+            Listening link
+            <input
+              readOnly
+              value={
+                typeof window !== "undefined"
+                  ? window.location.origin + "/share/" + track.share_token
+                  : ""
+              }
+            />
+          </label>
+          <div className="modal-actions">
+            <button
+              className="button primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    window.location.origin + "/share/" + track.share_token,
+                  );
+                  setToast("Local listening link copied.");
+                } catch {
+                  setToast("Select and copy the link above.");
+                }
+              }}
+            >
+              Copy link
+            </button>
+            <a
+              className="button secondary"
+              href={"/share/" + track.share_token}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open listening room
+            </a>
+          </div>
+          <label className="download-setting">
+            <input
+              type="checkbox"
+              checked={track.downloads}
+              onChange={(e) =>
+                action(() =>
+                  api("tracks/" + track.id, "PATCH", {
+                    downloads: e.target.checked,
+                  }),
+                )
+              }
+            />
+            <div>
+              Allow file downloads
+              <small>Listeners can download the mix they’re hearing.</small>
+            </div>
+          </label>
+          <button
+            className="text-button danger"
+            disabled={busy}
+            onClick={() =>
+              action(async () => {
+                await api("tracks/" + track.id + "/share", "POST", {
+                  enabled: false,
+                });
+                setModal(null);
+                setToast("Listening link disabled.");
+              })
+            }
+          >
+            Disable this listening link
+          </button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function UploadForm({ track, onSave, busy }) {
+  const [filename, setFilename] = useState(""),
+    [error, setError] = useState(""),
+    [title, setTitle] = useState("");
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError("");
+        try {
+          await onSave(new FormData(e.currentTarget));
+        } catch (err) {
+          setError(err.message);
+        }
+      }}
+    >
+      <p className="modal-description">
+        {track
+          ? "Add a revision to " +
+            track.title +
+            ". The listening link stays the same, and earlier notes keep their original mix."
+          : "A track is the home for your audio, revisions, and feedback."}
+      </p>
+      {track && <input type="hidden" name="trackId" value={track.id} />}
+      <label className="upload-zone">
+        <Icon name="upload" size={26} />
+        <strong>{filename || "Choose your audio file"}</strong>
+        <span>MP3, WAV, M4A, FLAC, OGG · up to 50 MB / 10 minutes</span>
+        <input
+          required
+          type="file"
+          name="file"
+          aria-label="Audio file"
+          accept=".mp3,.wav,.m4a,.flac,.ogg"
+          onChange={(e) => {
+            const f = e.target.files[0];
+            setFilename(f?.name || "");
+            if (!title && f) setTitle(f.name.replace(/\.[^.]+$/, ""));
+          }}
+        />
+      </label>
+      {!track && (
+        <label className="field">
+          Track title
+          <input
+            name="title"
+            required
+            maxLength={200}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+      )}
+      <label className="field">
+        Mix name
+        <input
+          name="label"
+          maxLength={100}
+          placeholder={track ? "Mix " + (track.versions.length + 1) : "Mix 1"}
+        />
+      </label>
+      <div className="form-row">
+        <label className="field">
+          BPM
+          <input
+            type="number"
+            name="bpm"
+            min="20"
+            max="300"
+            step=".1"
+            placeholder="Optional"
+          />
+        </label>
+        <label className="field">
+          Key
+          <input name="musical_key" maxLength={16} placeholder="e.g. F minor" />
+        </label>
+      </div>
+      {!track && (
+        <label className="field">
+          Tags
+          <input
+            name="tags"
+            placeholder="synth, late night, mellow"
+            maxLength={300}
+          />
+        </label>
+      )}
+      <p className="field-help">
+        Tempo and key are entered by you. Audio analysis is planned for a later
+        pass.
+      </p>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="button primary full" disabled={busy}>
+        {busy
+          ? "Preparing audio and saving…"
+          : track
+            ? "Save new mix"
+            : "Add to library"}
+      </button>
+    </form>
+  );
+}
+function EditForm({ track, version, onSave }) {
+  const [error, setError] = useState(""),
+    [saving, setSaving] = useState(false);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.currentTarget));
+        setSaving(true);
+        try {
+          await onSave(data);
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setSaving(false);
+        }
+      }}
+    >
+      <label className="field">
+        Track title
+        <input
+          name="title"
+          required
+          defaultValue={track.title}
+          maxLength={200}
+        />
+      </label>
+      <label className="field">
+        Tags
+        <input name="tags" defaultValue={track.tags} maxLength={300} />
+      </label>
+      <p className="modal-description">Musical details for {version.label}</p>
+      <div className="form-row">
+        <label className="field">
+          BPM
+          <input
+            name="bpm"
+            type="number"
+            min="20"
+            max="300"
+            step=".1"
+            defaultValue={version.bpm || ""}
+          />
+        </label>
+        <label className="field">
+          Key
+          <input
+            name="musical_key"
+            maxLength={16}
+            defaultValue={version.musical_key}
+          />
+        </label>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button disabled={saving} className="button primary full">
+        {saving ? "Saving…" : "Save details"}
+      </button>
+    </form>
+  );
+}

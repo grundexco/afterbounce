@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.DS_Store
+*.sqlite*
+*.db*
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.ogg
+*.mp4
+*.webm
+private/
+coverage/
