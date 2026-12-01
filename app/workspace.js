@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
+import { uploadHostedAudio } from "../lib/hosted-upload";
 import { preciseTime } from "../lib/hook-range";
 
 function Icon({ name, size = 20 }) {
@@ -1109,7 +1110,7 @@ export default function Workspace({ shareToken, hosted = false, account = null }
                 return;
               setBusy(true);
               try {
-                const t = await api("upload", "POST", form);
+                const t = hosted ? await uploadHostedAudio(form) : await api("upload", "POST", form);
                 await refresh();
                 setSelected(t.id);
                 setVersionId(t.current_version_id);
