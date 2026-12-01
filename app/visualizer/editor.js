@@ -300,14 +300,15 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
     let active = true;
     async function load() {
       try {
-        const all = await request("library"),
-          owner = all.find((t) => t.versions.some((v) => v.id === versionId));
-        if (!owner)
+        const owner = await request(
+          "versions/" + encodeURIComponent(versionId) + "/track",
+        );
+        const mix = owner.versions.find((v) => v.id === versionId);
+        if (!mix)
           throw new Error(
             "This source mix could not be found. Return to your library to choose another mix.",
           );
-        const mix = owner.versions.find((v) => v.id === versionId),
-          params = new URLSearchParams(location.search),
+        const params = new URLSearchParams(location.search),
           recipeId = params.get("recipe");
         let initial,
           record = null;

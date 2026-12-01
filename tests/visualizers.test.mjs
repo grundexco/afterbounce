@@ -67,7 +67,7 @@ const request = (p, options = {}) =>
     headers: { host: "localhost:3250", ...options.headers },
   });
 
-test("saved visualizer reopens on its exact mix after a revision and a process restart", () => {
+test("saved visualizer reopens on its exact mix after a revision and a process restart", async () => {
   const track = make(),
     original = track.current_version_id;
   const sourceKey = store.versionById(original).media_key;
@@ -79,6 +79,10 @@ test("saved visualizer reopens on its exact mix after a revision and a process r
     label: "New mix",
   });
   assert.notEqual(revised.current_version_id, original);
+  const sourcePath = "versions/" + original + "/track";
+  const source = await GET(request(sourcePath), context(sourcePath));
+  assert.equal(source.status, 200);
+  assert.deepEqual(await source.json(), revised);
   assert.deepEqual(
     revised.versions.find((v) => v.id === original).visualizers,
     [saved],

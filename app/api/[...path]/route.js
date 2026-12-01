@@ -52,6 +52,13 @@ async function handle(req, context) {
         }),
       );
     }
+    if (
+      p[0] === "versions" &&
+      p.length === 3 &&
+      p[2] === "track" &&
+      method === "GET"
+    )
+      return json(store.getTrack(store.versionById(p[1]).track_id));
     if (p[0] === "versions" && p.length === 2 && method === "PATCH") {
       store.editVersion(p[1], await req.json());
       return json({ ok: true });
