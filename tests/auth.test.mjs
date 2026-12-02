@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   authDestination,
+  confirmationDestination,
   onboardingPath,
   workspaceDestination,
   workspacePath,
@@ -81,4 +82,21 @@ test("explicit welcome replay survives sign-in with a safe return destination", 
   assert.equal(authDestination("//example.com/onboarding?replay=1"), "/");
   assert.equal(authDestination("/onboarding"), "/");
   assert.equal(authDestination("/account?reset=1"), "/account?reset=1");
+});
+
+test("cross-device confirmations return to the original same-site workspace location", () => {
+  const origin = "https://afterbounce.example";
+  const next = "/?track=abc&mix=rev2";
+  const callback = new URL("/auth/callback", origin);
+  callback.searchParams.set("next", next);
+  assert.equal(confirmationDestination(callback.href, origin), next);
+  for (const value of [
+    null,
+    "broken",
+    "https://other.example/auth/callback?next=/profile",
+    origin + "/other?next=/account",
+    origin + "/auth/callback?next=//other.example",
+  ]) {
+    assert.equal(confirmationDestination(value, origin), "/");
+  }
 });

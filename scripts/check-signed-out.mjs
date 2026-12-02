@@ -31,6 +31,11 @@ for (const [input] of form.matchAll(/<input\b[^>]*>/gi)) {
 assert.match(form, /^<form\b[^>]*method="post"/i);
 assert.match(form, /<button\b[^>]*\bdisabled\b[^>]*>Sign in<\/button>/i);
 
+const confirmation = await markup("/auth/confirm");
+assert.match(confirmation, /<h1[^>]*>Confirm your email<\/h1>/i);
+assert.match(confirmation, /<button\b[^>]*\bdisabled\b[^>]*>Confirm and open workspace<\/button>/i);
+assert.match(await markup("/login?mode=resend"), /Send confirmation link<\/button>/i);
+
 const recovery = await markup("/auth/recover");
 assert.match(recovery, /<h1[^>]*>Reset your password<\/h1>/i);
 assert.match(recovery, /<button\b[^>]*\bdisabled\b[^>]*>Continue to new password<\/button>/i);

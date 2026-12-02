@@ -10,6 +10,8 @@ import "./welcome.css";
 function returnLabel(destination) {
   if (destination.startsWith("/visualizer/"))
     return "Continue to your visualizer";
+  if (destination.startsWith("/profile")) return "Continue to your profile";
+  if (destination.startsWith("/settings/")) return "Continue to settings";
   if (destination.startsWith("/account")) return "Continue to your account";
   if (destination === "/") return "Go to library";
   return destination.includes("track=")

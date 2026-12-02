@@ -14,6 +14,11 @@ const views = {
     description: "Keep your mixes, feedback, and visualizers together.",
     action: "Create account",
   },
+  resend: {
+    title: "Request a new confirmation",
+    description: "Enter the email address you used for your producer account.",
+    action: "Send confirmation link",
+  },
   recover: {
     title: "Reset your password",
     description: "We’ll email you a link to choose a new password.",
@@ -42,6 +47,7 @@ export default function Credentials({
       : "",
   );
   const view = views[mode];
+  const usePassword = mode === "register" || mode === "signin";
   function switchMode(target) {
     setMode(target);
     setError("");
@@ -59,7 +65,17 @@ export default function Credentials({
     const callback = new URL("/auth/callback", window.location.origin);
     callback.searchParams.set("next", next);
     try {
-      if (mode === "recover") {
+      if (mode === "resend") {
+        const { error } = await auth.resend({
+          type: "signup",
+          email: address,
+          options: { emailRedirectTo: callback.href },
+        });
+        if (error) throw error;
+        setMessage(
+          "If this account is awaiting confirmation and can receive mail, check your inbox for a fresh link.",
+        );
+      } else if (mode === "recover") {
         callback.searchParams.set("flow", "recovery");
         const { error } = await auth.resetPasswordForEmail(address, {
           redirectTo: callback.href,
@@ -82,7 +98,7 @@ export default function Credentials({
         else {
           switchMode("signin");
           setMessage(
-            "Check your inbox and open the confirmation link in this browser. Already confirmed? Sign in below.",
+            "Check your inbox to confirm your email. Already confirmed? Sign in below.",
           );
         }
       } else {
@@ -107,12 +123,12 @@ export default function Credentials({
       {!publicEmailEnabled && mode !== "signin" && (
         <aside className="auth-access">
           <strong>
-            {mode === "register" ? "Team registration" : "Team email recovery"}
+            {mode === "recover" ? "Team email recovery" : "Team registration"}
           </strong>
           <p>
-            {mode === "register"
-              ? "Confirmation emails currently go to project team members only."
-              : "Reset emails currently go to project team members only."}{" "}
+            {mode === "recover"
+              ? "Reset emails currently go to project team members only."
+              : "Confirmation emails currently go to project team members only."}{" "}
             Everyone can import their own audio and save mixes in the{" "}
             <a href="/try">guest workspace</a>.
           </p>
@@ -141,7 +157,7 @@ export default function Credentials({
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        {mode !== "recover" && (
+        {usePassword && (
           <label>
             Password
             <input
@@ -167,6 +183,15 @@ export default function Credentials({
         </button>
       </form>
       <div className="auth-actions">
+        {mode === "signin" && (message || linkError || error) && (
+          <button
+            className="auth-inline"
+            disabled={!ready || busy}
+            onClick={() => switchMode("resend")}
+          >
+            Request a new confirmation
+          </button>
+        )}
         <button
           className="auth-inline"
           disabled={!ready || busy}

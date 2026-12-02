@@ -16,7 +16,11 @@ export default async function LoginPage({ searchParams }) {
         <Credentials
           next={authDestination(query.next)}
           publicEmailEnabled={process.env.AFTERBOUNCE_PUBLIC_EMAIL === "1"}
-          initialMode={["register", "recover"].includes(query.mode) ? query.mode : "signin"}
+          initialMode={
+            ["register", "recover", "resend"].includes(query.mode)
+              ? query.mode
+              : "signin"
+          }
           linkError={query.error === "link"}
         />
       ) : (

@@ -1,6 +1,6 @@
 import { hasPublicConfig } from "../../../lib/supabase/config.js";
 import AuthShell from "../../login/auth-shell";
-import RecoveryLink from "./recovery-link";
+import EmailLink from "../email-link";
 
 export const metadata = {
   title: "Reset password — Afterbounce",
@@ -12,7 +12,7 @@ export default function RecoverPage() {
   return (
     <AuthShell>
       {hasPublicConfig() ? (
-        <RecoveryLink />
+        <EmailLink kind="recovery" />
       ) : (
         <>
           <h1>Account recovery is unavailable</h1>
