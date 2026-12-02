@@ -11,7 +11,8 @@ In the [producer workspace](https://afterbounce.vercel.app/), confirm your email
 In the producer library, choose **Add tracks → Use sample audio** to try the complete workflow. **Upload revision → Use sample revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
 
 - Drop one or more audio files onto a project’s empty library or existing track list. Open a track to see its mix history, notes and saved visualizers.
-- Customize the producer profile from the name menu. Publishing is opt-in. A featured mix uses an active share link. Settings includes Account, Appearance and Subscription.
+- Open **Profile** from your name menu to choose a photo and banner. Preview the crop, then save. Public profiles show the saved artwork when published. Unpublishing closes both image URLs. Guests can save a profile on this device. A featured mix needs an active listening link.
+- In **Settings → Appearance**, choose Light, Dark, or System. Your accent palette and reduced-motion preference are separate. System follows your device as it changes.
 - Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag. Returning from a mix or the visualizer restores your search in that tab.
 - Share a track with a revocable link. Guests can listen and leave named notes without registering. Notes belong to the mix loaded in the player. Selecting its timestamp or waveform marker plays that moment. Opening the same room after a revision loads the latest mix.
 - On a track with three or more mixes, choose the comparison mix and use **Switch** to audition the pair at the same playback position. A new upload makes that mix current and preserves earlier versions, comments and visualizers.
