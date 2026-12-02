@@ -260,6 +260,13 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
 export default function VisualizerEditor({ versionId, hosted = false, guest = false }) {
   const request = guest ? guestApi : networkRequest;
   const libraryPath = guest ? "/try" : "/";
+  const [contextQuery, setContextQuery] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const scope = new URLSearchParams();
+    for (const name of ["project","view"]) if (params.get(name)) scope.set(name, params.get(name));
+    setContextQuery(scope.toString());
+  }, []);
   const [track, setTrack] = useState(null),
     [draft, setDraft] = useState(null),
     [saved, setSaved] = useState(null),
@@ -554,7 +561,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       window.history.replaceState(
         null,
         "",
-        location.pathname + "?recipe=" + result.id,
+        location.pathname + "?recipe=" + result.id + (contextQuery ? "&" + contextQuery : ""),
       );
     } catch (e) {
       setError(e.message);
@@ -573,11 +580,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     }
     leaving.current = true;
   }
-  const libraryHref = track ? libraryPath + "?track=" + track.id + "&mix=" + versionId : libraryPath;
+  const backQuery = new URLSearchParams(contextQuery);
+  if (track) { backQuery.set("track", track.id); backQuery.set("mix", versionId); }
+  const libraryHref = libraryPath + (backQuery.size ? "?" + backQuery : "");
   if (loading)
     return (
       <main className="studio-state">
-        <a href={libraryPath}>Afterbounce</a>
+        <a href={libraryHref}>Afterbounce</a>
         <div className="studio-loading" />
         <p>Opening your mix…</p>
       </main>
@@ -587,7 +596,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       <main className="studio-state">
         <h1>Unable to open visualizer</h1>
         <p role="alert">{error}</p>
-        <a href={libraryPath} className="button primary">
+        <a href={libraryHref} className="button primary">
           Return to library
         </a>
         <footer>Made for MIS325.</footer>

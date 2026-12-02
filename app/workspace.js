@@ -461,6 +461,12 @@ export default function Workspace({
     writeLocation(folder, view, null, null);
     return true;
   }
+  function studioLink(id, params) {
+    const query = new URLSearchParams(params);
+    if (projectId) query.set("project", projectId);
+    if (filter !== "all") query.set("view", filter);
+    return studioPath + id + "?" + query;
+  }
   function startImport(files = []) {
     setInitialFiles(files);
     setModal("upload");
@@ -1140,7 +1146,7 @@ export default function Workspace({
                       <a
                         className="button secondary"
                         href={
-                          studioPath + version.id + "?start=" + time.toFixed(2)
+                          studioLink(version.id, {start: time.toFixed(2)})
                         }
                         onClick={guardLeave}
                       >
@@ -1368,10 +1374,7 @@ export default function Workspace({
                           <a
                             onClick={guardLeave}
                             href={
-                              studioPath +
-                              version.id +
-                              "?start=" +
-                              time.toFixed(2)
+                              studioLink(version.id, {start: time.toFixed(2)})
                             }
                           >
                             Create from this mix
@@ -1385,7 +1388,7 @@ export default function Workspace({
                                 className="saved-visualizer"
                                 onClick={guardLeave}
                                 href={
-                                  studioPath + v.id + "?recipe=" + recipe.id
+                                  studioLink(v.id, {recipe: recipe.id})
                                 }
                               >
                                 <span>{recipe.settings.aspect}</span>
