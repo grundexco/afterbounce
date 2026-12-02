@@ -98,7 +98,9 @@ export default function Credentials({
         else {
           switchMode("signin");
           setMessage(
-            "Check your inbox to confirm your email. Already confirmed? Sign in below.",
+            publicEmailEnabled
+              ? "Check your inbox to confirm your email. Already confirmed? Sign in below."
+              : "Check your inbox and open the confirmation link in this browser. Already confirmed? Sign in below.",
           );
         }
       } else {
