@@ -613,19 +613,28 @@ export default function Workspace({
   }
   function selectNote(comment) {
     setActiveNoteId(comment.id);
+    const el = audio.current;
+    if (!el) return;
     seek(comment.time);
+    if (el.paused) startPlayback(el);
   }
   const activeNote = version?.comments.find((c) => c.id === activeNoteId);
 
-  async function togglePlay() {
+  async function startPlayback(el) {
     try {
-      if (audio.current.paused) await audio.current.play();
-      else audio.current.pause();
-    } catch {
-      setError(
-        "Playback could not start. Reload this mix or try another audio export.",
-      );
+      await el.play();
+    } catch (err) {
+      if (audio.current === el && err?.name !== "AbortError")
+        setError(
+          "Playback could not start. Reload this mix or try another audio export.",
+        );
     }
+  }
+  function togglePlay() {
+    const el = audio.current;
+    if (!el) return;
+    if (el.paused) startPlayback(el);
+    else el.pause();
   }
   function audioUrl(v, download = false) {
     if (guest) return guestSource?.url;
