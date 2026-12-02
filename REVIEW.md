@@ -1,5 +1,21 @@
 # Afterbounce verification
 
+## Light mode, first-share links and producer workflows — December 2, 2026
+
+The first-share release passed all 53 automated tests, the production build and the signed-out route checks. Browser checks used generated recordings and disposable accounts and sessions. [Live app](https://afterbounce.vercel.app) · [First-share fix](https://github.com/grundexco/afterbounce/commit/14dfbc0)
+
+| Workflow | Where checked | What passed |
+| --- | --- | --- |
+| Guest entry and settings | Production and CI | Home and `/try` opened a guest library. Guest profile, three settings pages and guest Studio loaded. Private Studio and onboarding redirected to login. The private library and projects APIs returned 401. Missing guest tracks, projects and Studio sessions led back to the library. |
+| Library and uploads | Production guest | Multiple WAVs dropped into a populated project survived reload. A PDF was rejected. Five synthetic recordings across WAV, MP3, M4A, FLAC and Ogg scanned at 120 BPM, and manual title/mood edits persisted. Search, sort, project context and keyboard focus survived Studio and browser history. |
+| Comparison, notes and export | Production guest | Swapped nonadjacent mixes at 4.3 seconds. A shorter mix stopped at its endpoint. An earlier note and visualizer reopened on their source mix. Full-mix audition kept the hook intact. A downloaded H.264/AAC MP4 measured 2.009 s and matched the original 440 Hz hook in all seven sample windows. A separate local check cancelled and retried an export using the WebM fallback (VP9/Opus). |
+| Appearance and mobile | Production guest, 320–1280 px | Light, dark and system appearance persisted across reload and synchronized between tabs. Explicit overrides survived OS changes. The menu, upload queue and mix room fit the tested widths. Sampled text on opaque surfaces met 4.5:1 for normal text and 3:1 for large text in the checked states. |
+| Producer and listener | Production, separate browser sessions | A newly provisioned producer signed in, set a name and completed onboarding. The first share URL worked while the library refresh was deliberately held. The producer enabled downloads. A signed-out listener posted at 0:02, reopened the stable link on the latest revision, and played the note on its original. The producer reopened the original recipe, moved the track between projects, retried an upload without duplication, revoked the room and signed out. Temporary audio and accounts were removed. |
+| Public artist artwork | Production, two disposable producers | Owner-specific image storage kept accounts isolated. The published profile, avatar and banner loaded independently. The image responses used `no-store`; both image URLs returned 404 after the producer unpublished the profile. |
+| Password recovery | Production, fresh browser session | Previewing a provider-issued recovery link caused zero verification requests. A user click redeemed it. Mismatched passwords showed validation, the new password worked, the old one failed and reusing the spent link showed recovery guidance. |
+
+The release check used a provider-issued recovery token in a link built from the repository’s email template. External inbox delivery and the new sender templates still depend on sender DNS. Phone results above used Chromium viewport emulation. Native iOS and Android devices were outside this pass. [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46997932893)
+
 ## Comparing revisions, auditioning hooks and choosing a look — December 1, 2026
 
 All 49 automated tests and the production build passed. The signed-out checks cover both the home page and the guest library. Browser tests used synthetic audio. [Application commit](https://github.com/grundexco/afterbounce/commit/4e8353e) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46830822389)
