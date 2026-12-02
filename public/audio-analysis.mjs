@@ -34,6 +34,16 @@ function tempoFromEnvelope(envelope, framesPerSecond) {
     if (!best || scores[lag] > scores[best] * 1.1) best = lag;
   }
   if (!best) return null;
+  // A beat and every other beat often correlate almost equally well. Recover
+  // the subdivision only when its own onset peak strongly supports that pulse.
+  const half = Math.round(best / 2);
+  if (
+    half >= low &&
+    scores[half] >= 0.82 * scores[best] &&
+    scores[half] >= scores[half - 1] &&
+    scores[half] >= scores[half + 1]
+  )
+    best = half;
   const curvature = scores[best - 1] - 2 * scores[best] + scores[best + 1];
   const offset = curvature
     ? (scores[best - 1] - scores[best + 1]) / (2 * curvature)

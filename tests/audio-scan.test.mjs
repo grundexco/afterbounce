@@ -32,6 +32,18 @@ test("analyzes the active stereo channel and distinguishes pulse, sustained harm
   assert.equal(tonal.musical_key, "C major");
   assert.equal(tonal.bpm, null);
   assert.equal(tonal.mood, "Bright");
+  const articulated = Float32Array.from(
+    chord,
+    (sample, i) => sample * (0.18 + 0.82 * Math.exp(-((i / rate) % 0.5) * 12)),
+  );
+  const groove = analyzeSamples([articulated], rate);
+  assert.equal(groove.bpm, 120);
+  assert.equal(groove.musical_key, "C major");
+  assert.equal(groove.mood, "Bright");
+  const slow = synth(
+    (t) => Math.exp(-((t % 1) * 44)) * Math.sin(2 * Math.PI * 65 * t),
+  );
+  assert.equal(analyzeSamples([slow], rate).bpm, 60);
   const silence = analyzeSamples([quiet], rate);
   assert.deepEqual(silence, {
     peaks: Array(160).fill(0),
