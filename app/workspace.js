@@ -249,7 +249,8 @@ export default function Workspace({
       : localProfile.name;
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
-    [versionId, setVersionId] = useState(null);
+    [versionId, setVersionId] = useState(null),
+    [comparisonId, setComparisonId] = useState(null);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [syncError, setSyncError] = useState(""),
@@ -559,23 +560,27 @@ export default function Workspace({
       return;
     if (browsing) focusDestination.current = {};
     compareResume.current = atPosition;
+    setComparisonId(atPosition ? version.id : null);
     setBrowsing(false);
     writeLocation(projectId, filter, t.id, nextVersion, !browsing);
     setSelected(t.id);
     setVersionId(nextVersion);
     setError("");
   }
-  const compareTarget = track?.versions.find((v) =>
-    version?.id === track.current_version_id
-      ? v.id !== track.current_version_id
-      : v.id === track.current_version_id,
-  );
+  const otherMixes = track?.versions.filter((v) => v.id !== version?.id) || [];
+  const compareTarget =
+    otherMixes.find((v) => v.id === comparisonId) ||
+    otherMixes.find((v) => v.id === track.current_version_id) ||
+    otherMixes[0];
   function compareMix() {
     if (!compareTarget || !audio.current) return;
+    // A second swap can happen before the incoming audio has loaded.
+    const pending =
+      compareResume.current?.id === version.id ? compareResume.current : null;
     choose(track, compareTarget.id, {
       id: compareTarget.id,
-      time: audio.current.currentTime,
-      playing: !audio.current.paused,
+      time: pending?.time ?? audio.current.currentTime,
+      playing: pending?.playing ?? !audio.current.paused,
     });
   }
   function restoreComparison(event) {
@@ -1428,6 +1433,23 @@ export default function Workspace({
                     {compareTarget && (
                       <div className="mix-compare">
                         <span>Compare at {formatTime(time)}</span>
+                        {otherMixes.length > 1 && (
+                          <select
+                            aria-label="Comparison mix"
+                            value={compareTarget.id}
+                            onChange={(e) => setComparisonId(e.target.value)}
+                          >
+                            {track.versions.map((v, index) => {
+                              if (v.id === version.id) return null;
+                              const number = "Mix " + (track.versions.length - index);
+                              return (
+                                <option key={v.id} value={v.id}>
+                                  {v.label === number ? number : v.label + " · " + number}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        )}
                         <button
                           className="button secondary"
                           onClick={compareMix}
@@ -1437,7 +1459,10 @@ export default function Workspace({
                             " at the current position"
                           }
                         >
-                          ⇄ {compareTarget.label}
+                          ⇄{" "}
+                          {otherMixes.length > 1
+                            ? "Switch"
+                            : compareTarget.label}
                         </button>
                       </div>
                     )}

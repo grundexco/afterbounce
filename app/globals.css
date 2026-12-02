@@ -1627,6 +1627,7 @@ dialog::backdrop {
 .mix-compare {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid var(--line);
@@ -1637,12 +1638,37 @@ dialog::backdrop {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.mix-compare select {
+  flex: 1 1 7rem;
+  min-width: 0;
+  max-width: 16rem;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
 .mix-compare button {
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;
   min-height: 34px;
   padding: 6px 10px;
+}
+
+@media (max-width: 460px) {
+  .mix-compare:has(select) > span {
+    flex-basis: 100%;
+  }
+  .mix-compare select {
+    max-width: none;
+    margin-left: 0;
+  }
 }
 
 .demo-choice {
