@@ -49,3 +49,10 @@ We inspected the public surfaces below and used the behavior visible to a listen
 Afterbounce gives each track a sleeve drawn from its first mix’s amplitude peaks. A stable color and line pattern identify that track throughout its revisions. The library puts work queues in the side navigation and keeps the waveform, time-stamped notes, version selector and visualizer together in the selected track. The account control and library filters remain available on narrow screens.
 
 A producer can load the synthetic Relay beat into the regular track form and its alternate mix into the revision form. Each choice fills unedited metadata and leaves the file and fields available for review before saving. Browser verification on a disposable library confirmed that loading the demo preserved a typed title, filled the tempo, key and mix name, and completed the ordinary upload. The same check opened an unresolved note on the first mix and switched to the current revision at the note’s eight-second position.
+
+
+## Project navigation and guest imports
+
+On December 1 we opened a musician’s public [untitled] project, peeled its cover and inspected the 120-track list. The artwork kept its identity while the interaction moved from the project to numbered track rows. Afterbounce uses each project’s earliest track sleeve on both the library shelf and the project header. Opening a row moves into a dedicated mix room. Returning from the visualizer restores the project and source mix. [Public reference project](https://untitled.stream/library/project/OGGMvXpn-UuViTAY_KdaG)
+
+The guest import surface uses original sleeve artwork, a full-width audio drop target and short hover feedback. Desktop and phone checks led to a vertical ledger on narrow screens and explicit keyboard focus when drilling into a mix and returning. [Taste Skill](https://www.tasteskill.dev/)

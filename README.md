@@ -8,8 +8,10 @@ Open the [guest workspace](https://afterbounce.vercel.app/try) and add your own 
 
 In the [producer workspace](https://afterbounce.vercel.app/), confirm your email after signup, choose your producer name, then upload a mix, try *Relay*, or open your library. Returning producers can click their name at the bottom left and choose **Getting started** to revisit the welcome. On phones, tap the avatar in the header. The hosted project currently uses Supabase’s built-in sender, which delivers confirmation emails to project team members. The guest workspace and shared listening links are available without signup. [Supabase email delivery](https://supabase.com/docs/guides/auth/auth-smtp)
 
-In the producer library, choose **Add track → Use demo beat** to try the complete workflow. **Upload revision → Use demo revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
+In the producer library, choose **Add tracks → Use sample audio** to try the complete workflow. **Upload revision → Use sample revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
 
+- Create a project and add tracks by dropping audio into its library. Open a track to see its mix history, notes and saved visualizers.
+- Customize the producer profile from the name menu. Publishing is opt-in. A featured mix uses an active share link. Settings includes Account, Appearance and Subscription.
 - Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag.
 - Share a track with a revocable link. Guests can listen and leave named notes without registering. Notes belong to the mix loaded in the player. Selecting a note seeks to that time.
 - Compare revisions at the same playback position. A new upload makes that mix current and preserves earlier versions, comments and visualizers.
@@ -26,12 +28,12 @@ npm test
 npm run dev
 ```
 
-The local workspace opens at http://127.0.0.1:3250. Without hosted settings it uses SQLite and immutable audio copies in the operating system’s private Afterbounce data directory (on macOS, `~/Library/Application Support/Afterbounce`). Import provenance stays there too. The hosted app reads from a separate Supabase project. Existing private music is never migrated automatically. Tempo and key are user-entered. Audio uploads support MP3, WAV, M4A, FLAC and OGG up to 50 MB and 10 minutes, subject to browser decoding support in hosted mode.
+The local workspace opens at http://127.0.0.1:3250. Without hosted settings it uses SQLite and immutable audio copies in the operating system’s private Afterbounce data directory (on macOS, `~/Library/Application Support/Afterbounce`). Import provenance stays there too. The hosted app reads from a separate Supabase project. Existing private music is never migrated automatically. Import scans run in the browser. The title comes from supported file tags or the filename. The scanner reads tagged tempo, key and mood where available and estimates missing musical details from the signal. Producers can correct the suggestions before saving. Audio uploads support MP3, WAV, M4A, FLAC and OGG up to 50 MB and 10 minutes, subject to browser decoding support in hosted mode.
 
 ## Connect a hosted project
 
 1. Create a dedicated Supabase project. Apply the versioned SQL in [supabase/migrations](supabase/migrations) in filename order. The migration creates the library tables, owner-read policies, guarded mutations and the private `afterbounce-audio` bucket.
-2. Enable email/password authentication in Supabase. Configure the site URL and allow the production auth callback, including return paths for confirmation and recovery. The app supports email confirmation and password reset. Configure mail delivery for public users.
+2. Enable email/password authentication in Supabase. Configure the site URL and allow the production auth callback, including return paths for confirmation and recovery. The app supports email confirmation and password reset. Keep the default guest-first registration notice until a custom sender has been configured and tested with an external address. Then set AFTERBOUNCE_PUBLIC_EMAIL=1 in Vercel.
 3. Import the GitHub repository into Vercel as a Next.js project, with `main` as the production branch. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and server-only `SUPABASE_SECRET_KEY` in production. The placeholder file [.env.example](.env.example) names the settings. Store live credentials in the provider settings or inject them locally from a private credential store.
 4. Deploy after setting the variables. Subsequent commits to the connected production branch trigger builds. Open the production URL in a signed-out session, import audio in **/try**, reload it, then test registration, login, account upload, shared feedback and link revocation in separate browser sessions.
 
