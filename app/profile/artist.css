@@ -137,3 +137,71 @@ html[data-mode="light"] .artist-feature:is(:hover, :focus-visible) strong {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+.artist-banner-image,
+.artist-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.artist-avatar {
+  position: relative;
+  overflow: hidden;
+}
+.artist-avatar:has(img) {
+  border-color: var(--surface);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 22%);
+}
+.public-artist .artist-avatar {
+  width: 64px;
+  height: 64px;
+}
+.pref-artwork .artwork-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  border-top: 1px solid var(--line);
+}
+.artwork-name {
+  font-weight: 550;
+}
+.artwork-actions {
+  display: flex;
+  gap: 12px;
+}
+.artwork-picker,
+.artwork-remove {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mint);
+  cursor: pointer;
+  font: inherit;
+}
+.artwork-picker {
+  position: relative;
+}
+.artwork-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.artwork-picker:has(:focus-visible) {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.artwork-remove {
+  color: var(--muted);
+}
+.artwork-picker:hover,
+.artwork-remove:hover {
+  text-decoration: underline;
+}

@@ -21,12 +21,29 @@ async function browserCheck() {
     guestRequest: api,
     guestAudio,
   } = await import("/lib/guest-library.mjs");
+  const { prepareProfileImage } = await import("/lib/profile-image-client.mjs");
+  const { clearGuestProfile, guestProfileKey, blankProfile, profileValues } =
+    await import("/lib/producer-profile.mjs");
   const audio = new File(["guest audio fixture"], "Relay.wav", {
     type: "audio/wav",
   });
   const scan = { duration: 10, peaks: Array(160).fill(0.6) };
   const fixture = sessionStorage.getItem("fixture");
   if (!fixture) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const picture = await new Promise((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    const profile = blankProfile("Relay artist");
+    for (const field of ["avatar_image", "banner_image"]) {
+      profile[field] = await prepareProfileImage(picture, field);
+    }
+    localStorage.setItem(
+      guestProfileKey,
+      JSON.stringify(profileValues(profile)),
+    );
     const project = await api("projects", "POST", { name: "Sessions" });
     const track = await storeGuestMix(
       audio,
@@ -66,6 +83,20 @@ async function browserCheck() {
     location.reload();
     return;
   }
+  const profile = JSON.parse(localStorage.getItem(guestProfileKey));
+  for (const [field, width, height] of [
+    ["avatar_image", 384, 384],
+    ["banner_image", 1200, 400],
+  ]) {
+    const img = new Image();
+    img.src = profile[field];
+    await img.decode();
+    if (img.naturalWidth !== width || img.naturalHeight !== height)
+      throw Error("Wrong crop for " + field);
+  }
+  clearGuestProfile(localStorage);
+  if (localStorage.getItem(guestProfileKey))
+    throw Error("Guest artwork retained");
   const { first, noteId, recipeId, projectId } = JSON.parse(fixture);
   const [track] = await api("library");
   if (
@@ -116,7 +147,7 @@ async function browserCheck() {
 }
 
 test(
-  "guest audio, source-specific edits and project membership persist across a browser reload",
+  "guest audio, source-specific edits, projects and profile artwork survive a browser reload",
   {
     skip:
       !executable && "Set AFTERBOUNCE_TEST_CHROME to run the IndexedDB checks.",
@@ -129,6 +160,9 @@ test(
     const report = Promise.withResolvers();
     const allowed = new Set([
       "/lib/guest-library.mjs",
+      "/lib/producer-profile.mjs",
+      "/lib/profile-image.mjs",
+      "/lib/profile-image-client.mjs",
       "/lib/hosted-validation.mjs",
       "/lib/recipe-validation.mjs",
     ]);

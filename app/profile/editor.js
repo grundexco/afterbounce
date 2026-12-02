@@ -10,6 +10,8 @@ import {
 } from "../../lib/producer-profile.mjs";
 import { saveProfile } from "./save";
 import ArtistCard from "./artist-card";
+import ArtworkFields from "./artwork-fields";
+import { prepareProfileImage } from "../../lib/profile-image-client.mjs";
 import "./artist.css";
 
 export default function ProfileEditor({
@@ -27,9 +29,21 @@ export default function ProfileEditor({
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [preparing, setPreparing] = useState("");
+  const [imageError, setImageError] = useState("");
+  const imageJob = useRef(null);
   const saving = useRef(false);
   const guestEpoch = useRef(null);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const dirty = Object.keys(draft).some(
+    (field) => draft[field] !== saved[field],
+  );
+
+  useEffect(
+    () => () => {
+      imageJob.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (local) {
@@ -67,6 +81,9 @@ export default function ProfileEditor({
   }, [local, mode, storageKey]);
 
   function resetGuestDraft() {
+    imageJob.current = null;
+    setPreparing("");
+    setImageError("");
     const empty = blankProfile();
     setDraft(empty);
     setSaved(empty);
@@ -112,9 +129,27 @@ export default function ProfileEditor({
     setDraft((current) => ({ ...current, [field]: value }));
     setResult(null);
   }
+  async function chooseImage(field, file) {
+    const job = {};
+    imageJob.current = job;
+    setImageError("");
+    setPreparing(field);
+    try {
+      const image = await prepareProfileImage(file, field);
+      if (imageJob.current === job) set(field, image);
+    } catch (error) {
+      if (imageJob.current === job)
+        setImageError(error.message || "This image couldn’t be prepared.");
+    } finally {
+      if (imageJob.current === job) {
+        imageJob.current = null;
+        setPreparing("");
+      }
+    }
+  }
   async function save(event) {
     event.preventDefault();
-    if (saving.current || !ready) return;
+    if (saving.current || imageJob.current || !ready) return;
     saving.current = true;
     setBusy(true);
     setResult(null);
@@ -249,6 +284,16 @@ export default function ProfileEditor({
                 onChange={(e) => set("website", e.target.value)}
               />
             </label>
+            <ArtworkFields
+              draft={draft}
+              preparing={preparing}
+              error={imageError}
+              onChoose={chooseImage}
+              onRemove={(field) => {
+                setImageError("");
+                set(field, null);
+              }}
+            />
             <fieldset className="pref-group">
               <legend>Sleeve color</legend>
               <div className="pref-sleeves">
@@ -315,7 +360,7 @@ export default function ProfileEditor({
             <button
               type="submit"
               className="button primary"
-              disabled={busy || (!dirty && !!saved.revision)}
+              disabled={busy || !!preparing || (!dirty && !!saved.revision)}
             >
               {busy ? "Saving…" : local ? "Save preview" : "Save profile"}
             </button>

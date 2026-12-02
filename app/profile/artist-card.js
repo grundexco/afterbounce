@@ -19,7 +19,17 @@ export default function ArtistCard({ profile, featured, preview = false }) {
     >
       <div className="artist-cover" aria-hidden="true">
         <div className="artist-grooves" />
-        <span>{initials}</span>
+        {profile.banner_image && (
+          <img
+            className="artist-banner-image"
+            src={profile.banner_image}
+            alt=""
+          />
+        )}
+        <span className="artist-avatar">
+          {initials}
+          {profile.avatar_image && <img src={profile.avatar_image} alt="" />}
+        </span>
       </div>
       <div className="artist-copy">
         {profile.handle && (
