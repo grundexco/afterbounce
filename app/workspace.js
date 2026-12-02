@@ -21,6 +21,13 @@ import { guestApi, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
 import UploadForm from "./upload/upload-form";
 import { splitMood, withMood } from "../lib/audio-metadata.mjs";
 import { uploadHostedAudio } from "../lib/hosted-upload";
+import {
+  defaultView,
+  readLibraryView,
+  rememberLibraryView,
+  clearLibraryViews,
+} from "../lib/library-view.mjs";
+import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
 
 function Icon({ name, size = 20 }) {
@@ -244,10 +251,10 @@ export default function Workspace({
     [error, setError] = useState(""),
     [syncError, setSyncError] = useState(""),
     [toast, setToast] = useState("");
-  const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState("all"),
-    [sort, setSort] = useState("recent"),
-    [tagFilter, setTagFilter] = useState(""),
+  const owner = guest ? "guest" : account?.id || "local";
+  const [options, setOptions] = useState(defaultView);
+  const { query, sort, tagFilter } = options;
+  const [filter, setFilter] = useState("all"),
     [modal, setModal] = useState(null);
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
@@ -352,12 +359,13 @@ export default function Workspace({
         activeLocation.current = window.location.href;
         if (event) setModal(null);
         const search = new URLSearchParams(window.location.search);
-        setProjectId(search.get("project") || "");
-        setFilter(
-          Object.hasOwn(collectionLabels, search.get("view"))
-            ? search.get("view")
-            : "all",
-        );
+        const folder = search.get("project") || "";
+        const view = Object.hasOwn(collectionLabels, search.get("view"))
+          ? search.get("view")
+          : "all";
+        setProjectId(folder);
+        setFilter(view);
+        setOptions(readLibraryView(owner, folder, view));
         setSelected(search.get("track"));
         setVersionId(search.get("mix"));
         setBrowsing(!search.get("track"));
@@ -371,9 +379,19 @@ export default function Workspace({
         url.searchParams.delete("start");
         window.history.replaceState(window.history.state, "", url);
       }
-      return () => window.removeEventListener("popstate", readLocation);
+      function guestCleared(event) {
+        if (guest && (event.key === guestResetKey || event.key === null)) {
+          clearLibraryViews(owner);
+          setOptions(defaultView);
+        }
+      }
+      window.addEventListener("storage", guestCleared);
+      return () => {
+        window.removeEventListener("popstate", readLocation);
+        window.removeEventListener("storage", guestCleared);
+      };
     }
-  }, [shared]);
+  }, [shared, owner, guest]);
   useEffect(() => {
     let active = true;
     let timer;
@@ -475,7 +493,12 @@ export default function Workspace({
     });
     return () => cancelAnimationFrame(frame);
   }, [browsing, projectId, selected, loading, modal, filter]);
-  function openCollection(folder = "", view = "all") {
+  function adjustView(changes) {
+    const next = { ...options, ...changes };
+    setOptions(next);
+    rememberLibraryView(owner, projectId, filter, next);
+  }
+  function openCollection(folder = "", view = "all", nextOptions) {
     if (note && !window.confirm("Discard the unsent note and leave this mix?"))
       return false;
     focusDestination.current = {
@@ -487,8 +510,10 @@ export default function Workspace({
     setFilter(view);
     setSelected(null);
     setVersionId(null);
-    setQuery("");
-    setTagFilter("");
+    const sameParent = !browsing && folder === projectId && view === filter;
+    const restored = nextOptions || (sameParent ? options : defaultView);
+    setOptions(restored);
+    rememberLibraryView(owner, folder, view, restored);
     setNote("");
     setError("");
     setPlaying(false);
@@ -701,6 +726,7 @@ export default function Workspace({
         return;
       try {
         await api("library", "DELETE");
+        clearLibraryViews(owner);
         audio.current?.pause();
         leavingNotes.current = true;
         window.location.replace("/try");
@@ -714,6 +740,7 @@ export default function Workspace({
     allowSignOut: () =>
       !note || window.confirm("Sign out and discard your unsent note?"),
     onSignedOut: () => {
+      clearLibraryViews(owner);
       leavingNotes.current = true;
     },
   };
@@ -795,6 +822,17 @@ export default function Workspace({
               <button onClick={() => openCollection()}>
                 {guest ? "Guest library" : "Library"}
               </button>
+              {!browsing && !currentProject && filter !== "all" && (
+                <>
+                  <span>/</span>
+                  <button
+                    className="crumb-project"
+                    onClick={() => openCollection("", filter)}
+                  >
+                    {collectionLabels[filter]}
+                  </button>
+                </>
+              )}
               {currentProject && (
                 <>
                   <span>/</span>
@@ -986,13 +1024,13 @@ export default function Workspace({
                       aria-label="Search library"
                       placeholder="Search tracks, tags, BPM…"
                       value={query}
-                      onChange={(e) => setQuery(e.target.value)}
+                      onChange={(e) => adjustView({ query: e.target.value })}
                     />
                     {query && (
                       <button
                         className="icon-button"
                         aria-label="Clear search"
-                        onClick={() => setQuery("")}
+                        onClick={() => adjustView({ query: "" })}
                       >
                         <Icon name="close" size={15} />
                       </button>
@@ -1011,7 +1049,9 @@ export default function Workspace({
                     <select
                       aria-label="Sort tracks"
                       value={sort}
-                      onChange={(event) => setSort(event.target.value)}
+                      onChange={(event) =>
+                        adjustView({ sort: event.target.value })
+                      }
                     >
                       <option value="recent">Newest first</option>
                       <option value="title">Title A–Z</option>
@@ -1027,7 +1067,7 @@ export default function Workspace({
                   {tagFilter && (
                     <button
                       className="clear-tag"
-                      onClick={() => setTagFilter("")}
+                      onClick={() => adjustView({ tagFilter: "" })}
                       aria-label={"Remove tag filter " + tagFilter}
                     >
                       #{tagFilter} ×
@@ -1150,8 +1190,11 @@ export default function Workspace({
                               aria-label={"Filter library by tag " + t}
                               aria-pressed={tagFilter === t}
                               onClick={() => {
-                                if (openCollection(projectId, filter))
-                                  setTagFilter(t);
+                                openCollection(projectId, filter, {
+                                  ...options,
+                                  query: "",
+                                  tagFilter: t,
+                                });
                               }}
                             >
                               #{t}
