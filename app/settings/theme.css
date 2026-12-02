@@ -1,0 +1,68 @@
+html[data-theme="graphite"] {
+  --bg: #141518;
+  --surface: #1b1d22;
+  --panel: #22252b;
+  --line: #373a42;
+  --muted: #a4a8b2;
+  --text: #f1f1f4;
+  --mint: #cad2e6;
+  --darkmint: #303642;
+}
+html[data-theme="amber"] {
+  --bg: #1a1714;
+  --surface: #221e19;
+  --panel: #29241d;
+  --line: #423a30;
+  --muted: #b7ab9c;
+  --text: #f1eae1;
+  --mint: #e8c58a;
+  --darkmint: #403420;
+}
+html:is([data-theme="amber"], [data-theme="graphite"])
+  :is(
+    .sidebar,
+    .auth-shell,
+    .auth-form input,
+    .identity-panel,
+    .track-panel,
+    .player,
+    dialog,
+    .pref-field input,
+    .pref-field textarea,
+    .pref-field select
+  ) {
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+html:is([data-theme="amber"], [data-theme="graphite"])
+  :is(.nav-item.active, .track-row.selected, .identity-avatar) {
+  background-color: var(--darkmint);
+  color: var(--mint);
+}
+html:is([data-theme="amber"], [data-theme="graphite"])
+  :is(.button.primary, .auth-action) {
+  background-color: var(--mint);
+  color: var(--bg);
+}
+html:is([data-theme="amber"], [data-theme="graphite"])
+  :is(.button.secondary, .search, .version-strip) {
+  background-color: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+html:is([data-theme="amber"], [data-theme="graphite"])
+  :is(.player-header, .workspace-label, .track-row-text span) {
+  color: var(--muted);
+}
+html:is([data-theme="amber"], [data-theme="graphite"]) ::selection {
+  background: var(--darkmint);
+  color: var(--text);
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

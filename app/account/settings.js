@@ -52,16 +52,13 @@ export default function Settings({ account, recovery }) {
       );
       if (editingPassword) {
         setEditingPassword(false);
-        window.history.replaceState(null, "", "/account");
+        window.history.replaceState(null, "", "/settings/account");
       }
     });
   }
 
   return (
     <>
-      <a className="auth-inline" href="/">
-        ← Library
-      </a>
       <h1>{editingPassword ? "Set a new password" : "Account"}</h1>
       <p className="auth-lede">{account.email}</p>
       {error && (
@@ -140,6 +137,8 @@ export default function Settings({ account, recovery }) {
           disabled={!ready || busy}
           onClick={() => {
             setEditingPassword(!editingPassword);
+            if (editingPassword)
+              window.history.replaceState(null, "", "/settings/account");
             setMessage("");
             setError("");
           }}

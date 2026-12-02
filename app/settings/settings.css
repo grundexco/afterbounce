@@ -261,3 +261,121 @@
     display: block;
   }
 }
+
+.settings-account-panel {
+  max-width: 470px;
+}
+.settings-account-panel .auth-form input {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.settings-account-panel .auth-lede {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.palette-picker {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  max-width: 610px;
+}
+.palette-picker legend {
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+}
+.palette-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 14px);
+}
+.palette-choice {
+  overflow: hidden;
+  cursor: pointer;
+  border-radius: 7px;
+  display: grid;
+  border: 1px solid var(--line);
+}
+.palette-choice:has(:checked) {
+  border-color: var(--mint);
+}
+.palette-choice:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.palette-choice > span:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 4px;
+  font-size: 0.84rem;
+}
+.palette-choice input {
+  accent-color: var(--mint);
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+.palette-sample {
+  background: #223126;
+  color: #b2d8c6;
+  min-height: 67px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.palette-graphite .palette-sample {
+  background: #252a33;
+  color: #cad2e6;
+}
+.palette-amber .palette-sample {
+  background: #393025;
+  color: #e8c58a;
+}
+.palette-sample i {
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.palette-sample i:nth-child(2n) {
+  height: 21px;
+}
+.palette-sample i:nth-child(3n) {
+  height: 30px;
+}
+.appearance-motion {
+  max-width: 610px;
+  margin-top: 25px;
+}
+.plan-details {
+  margin: 0 0 20px;
+  max-width: 570px;
+  font-size: 0.95rem;
+}
+.plan-details > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.plan-details > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.plan-details dt {
+  color: var(--muted);
+}
+.plan-details dd {
+  margin: 0;
+}
+.guest-profile-link {
+  margin-top: 12px;
+}
+.guest-profile-link a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

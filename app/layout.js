@@ -1,4 +1,7 @@
 import "./globals.css";
+import "./settings/theme.css";
+import { initialAppearanceScript } from "../lib/appearance.mjs";
+import ThemeSync from "./settings/theme-sync";
 export const metadata = {
   title: "Afterbounce — Pick up where you left off",
   description:
@@ -6,8 +9,14 @@ export const metadata = {
 };
 export default function Layout({ children }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: initialAppearanceScript }} />
+      </head>
+      <body>
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }
