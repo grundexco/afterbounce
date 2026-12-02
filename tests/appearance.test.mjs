@@ -25,6 +25,30 @@ test("saved palettes apply at first paint and validate stored values", () => {
     assert.equal(root.dataset.theme, appearance(prefs).palette);
   }
 });
+test("new and legacy preferences stay dark while system mode follows the device before hydration", () => {
+  const cases = [
+    [null, true, "dark"],
+    [{ palette: "amber", motion: "reduce" }, true, "dark"],
+    [{ mode: "invalid" }, true, "dark"],
+    [{ mode: "light" }, false, "light"],
+    [{ mode: "dark" }, true, "dark"],
+    [{ mode: "system" }, true, "light"],
+    [{ mode: "system" }, false, "dark"],
+  ];
+  for (const [preferences, deviceLight, expected] of cases) {
+    const root = { dataset: {} };
+    runInNewContext(initialAppearanceScript, {
+      localStorage: { getItem: () => JSON.stringify(preferences) },
+      matchMedia: () => ({ matches: deviceLight }),
+      document: { documentElement: root },
+    });
+    const afterHydration = { dataset: {} };
+    applyAppearance(preferences, afterHydration, deviceLight);
+    assert.equal(root.dataset.mode, expected);
+    assert.deepEqual(root.dataset, afterHydration.dataset);
+  }
+});
+
 test("profile and recognized settings routes survive a sign-in round trip", () => {
   for (const path of [
     "/profile",

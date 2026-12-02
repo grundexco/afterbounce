@@ -5,6 +5,7 @@ import {
   appearance,
   appearanceKey,
   applyAppearance,
+  lightMediaQuery,
   palettes,
 } from "../../lib/appearance.mjs";
 
@@ -35,7 +36,7 @@ export default function Appearance() {
   function save(next) {
     const valid = appearance(next);
     setValue(valid);
-    applyAppearance(valid, document.documentElement);
+    applyAppearance(valid, document.documentElement, window.matchMedia(lightMediaQuery).matches);
     try {
       localStorage.setItem(appearanceKey, JSON.stringify(valid));
       setNotice("Appearance saved on this browser.");
@@ -51,6 +52,24 @@ export default function Appearance() {
       <p className="pref-lede">
         Set the color and motion of your workspace on this device.
       </p>
+      <fieldset className="mode-picker" disabled={!ready}>
+        <legend>Color mode</legend>
+        <div className="mode-options">
+          {["Light", "Dark", "System"].map((name) => (
+            <label key={name}>
+              <input
+                type="radio"
+                name="mode"
+                value={name.toLowerCase()}
+                checked={value.mode === name.toLowerCase()}
+                onChange={(event) => save({ ...value, mode: event.target.value })}
+              />
+              <span>{name}</span>
+            </label>
+          ))}
+        </div>
+        <p>System follows your device’s light or dark setting.</p>
+      </fieldset>
       <fieldset className="palette-picker" disabled={!ready}>
         <legend>Studio palette</legend>
         <div className="palette-options">
