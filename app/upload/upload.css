@@ -258,3 +258,15 @@ dialog:has(.audio-import) {
     transition: none;
   }
 }
+
+html[data-mode="light"] .import-drop {
+  border-color: var(--control-line);
+}
+
+html[data-mode="light"] .import-drop:is(:hover, .is-over, :focus-within) {
+  border-color: var(--import-accent);
+}
+
+html[data-mode="light"] .import-error {
+  border-color: var(--error-ink);
+}

@@ -1338,8 +1338,8 @@ export default function Workspace({
                               rx="1.5"
                               fill={
                                 i / 160 <= time / version.duration
-                                  ? "#b2d8c6"
-                                  : "#4a5a52"
+                                  ? "var(--wave-played, #b2d8c6)"
+                                  : "var(--wave-unplayed, #4a5a52)"
                               }
                             />
                           ))}

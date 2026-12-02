@@ -10,3 +10,7 @@
   margin: 0 0 14px;
   color: #e8bcaa;
 }
+
+html[data-mode="light"] .local-profile-error {
+  color: var(--error-ink);
+}

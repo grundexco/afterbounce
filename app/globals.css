@@ -1690,3 +1690,142 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Paper surfaces, readable secondary text and a distinct played waveform. */
+html[data-mode="light"] {
+  --control-line: color-mix(in srgb, var(--muted) 65%, var(--line));
+  --wave-played: var(--mint);
+  --wave-unplayed: color-mix(in srgb, var(--muted) 80%, var(--surface));
+  --note-marker: #985021;
+  --warning-ink: #77401e;
+  --warning-surface: #f8e8d4;
+  --error-ink: #923d2e;
+
+  & ::selection {
+    color: var(--text);
+    background: var(--darkmint);
+  }
+
+  & .sidebar,
+  & .skeleton > div {
+    background: var(--panel);
+  }
+
+  & :is(.workspace-label, .sidebar-note, .nav-item span, .topbar-right,
+    .breadcrumb, .breadcrumb span, .local-label, .button.quiet, .icon-button,
+    .list-label, .track-row, .track-row-text > span, .track-row-text b, .library-foot,
+    .metadata, .time span, .volume, .section-label,
+    .version-tab small, .notes h3 span, .show-resolved, .notes-caption,
+    .empty-notes, .empty-notes p, .comment-meta > span, .composer-top label > span,
+    .composer-mix, .composer-bottom > span, .field-help, .upload-zone span,
+    .local-callout p, .empty, .no-results, .modal-description, .review-hint) {
+    color: var(--muted);
+  }
+
+  & :is(.breadcrumb strong, .track-row-text strong, .local-status, .time, .player-header,
+    .empty-notes strong, .notes-caption strong, .comment-meta strong, .comment-content p,
+    .field, .local-callout strong, .empty h2) {
+    color: var(--text);
+  }
+
+  & :is(.tiny-wave, .eyebrow, .note-at-time, .resolved-label) {
+    color: var(--mint);
+  }
+
+  & :is(.nav-item.active, .track-row.selected, .version-tab.active, .timestamp,
+    .avatar, .tags span) {
+    color: var(--mint);
+    background: var(--darkmint);
+  }
+
+  & :is(.local-status > span, .status-dot, .row-dot, .current-dot) {
+    background: var(--mint);
+  }
+
+  & :is(.button.primary, .play-button, .toast) {
+    background: var(--mint);
+    color: var(--on-accent);
+  }
+
+  & :is(.button.primary, .play-button):hover {
+    background: color-mix(in srgb, var(--mint) 80%, #101711);
+  }
+
+  & :is(.button.secondary, .version-tab, .field input, .search, .composer, dialog) {
+    background: var(--surface);
+    border-color: var(--control-line);
+    color: var(--text);
+  }
+
+  & :is(.button.secondary:hover, .button.quiet:hover, .icon-button:hover, .track-row:hover) {
+    background: var(--panel);
+    color: var(--text);
+  }
+
+  & .nav-item:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  & :is(.note-at-time:hover, .timestamp:hover) {
+    color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 18%, var(--surface));
+  }
+
+  & :is(.local-label, .comment, .download-setting, .empty) {
+    border-color: var(--line);
+  }
+
+  & .shared-shell .workspace-grid {
+    background: var(--surface);
+  }
+
+  & .player {
+    border-color: var(--line);
+    background: color-mix(in srgb, var(--darkmint) 60%, var(--surface));
+  }
+
+  & .metadata > span + span::before,
+  & .player-header > span:last-child { color: var(--muted); }
+  & .wave-markers span { background: var(--note-marker); }
+  & .wave-markers button[aria-pressed="true"] span { outline-color: var(--note-marker); }
+  & .cue-readout time { color: var(--note-marker); }
+
+  & .version-tab.active {
+    background: var(--darkmint);
+    border-color: var(--mint);
+    color: var(--mint);
+  }
+
+  & :is(.version-banner, .alert) {
+    color: var(--warning-ink);
+    background: var(--warning-surface);
+    border-color: #ba9673;
+  }
+  & .version-banner button { color: inherit; }
+
+  & .comment.resolved { opacity: 1; }
+  & .comment.resolved .comment-content p { color: var(--muted); }
+
+  & .composer textarea::placeholder,
+  & .search input::placeholder,
+  & .field input::placeholder {
+    color: var(--muted);
+  }
+  & :is(.composer, .search):focus-within {
+    outline: 2px solid var(--mint);
+    outline-offset: 2px;
+  }
+
+  & :is(.upload-zone, .local-callout) {
+    background: var(--darkmint);
+    border-color: var(--control-line);
+    color: var(--text);
+  }
+
+  & :is(.danger, .form-error) { color: var(--error-ink); }
+  & .shell footer { color: var(--muted); }
+  & dialog { box-shadow: 0 20px 64px #28352b30; }
+  & dialog::backdrop { background: #202b2480; }
+  & .toast { box-shadow: 0 5px 20px #1e32282b; }
+}

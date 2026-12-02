@@ -204,3 +204,15 @@
     min-height: 44px;
   }
 }
+
+html[data-mode="light"] .identity-panel {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 12px 36px #26342c24, 0 2px 7px #26342c10;
+}
+
+html[data-mode="light"] .identity-avatar { border-color: var(--control-line); }
+html[data-mode="light"] .identity-group::before { background: var(--line); }
+html[data-mode="light"] .identity-item svg { color: var(--muted); }
+html[data-mode="light"] .identity-item:is(:hover, :focus-visible) { background: var(--panel); }
+html[data-mode="light"] .identity-error { color: var(--error-ink); }
