@@ -22,6 +22,12 @@ function MenuIcon({ name }) {
         <path d="M3 5.5c3.3-1.3 6.2-1 9 1 2.8-2 5.7-2.3 9-1v13c-3.3-1.3-6.2-1-9 1-2.8-2-5.7-2.3-9-1zM12 7v12" />
       </>
     ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="m10 3 4 0 .6 2.1 2 .9 1.9-.9 2.2 3.8-1.7 1.6v2.8l1.7 1.5-2.2 3.8-2-.8-2 .9L14 21h-4l-.5-2.3-2-.8-2 .8-2.2-3.8L5 13.3v-2.7L3.3 9l2.2-3.8 2 .8 2-.9Z" />
+      </>
+    ),
     demo: (
       <>
         <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
@@ -56,7 +62,9 @@ export default function AccountMenu({
   position,
   account,
   name,
-  onProfile,
+  guest,
+  canSignIn,
+  onClearGuest,
   onShared,
   onNavigate,
   allowSignOut,
@@ -175,7 +183,13 @@ export default function AccountMenu({
         {avatar}
         <span className="identity-label">
           <strong>{name}</strong>
-          <small>{account ? "Producer" : "Local workspace"}</small>
+          <small>
+            {account
+              ? "Producer"
+              : guest
+                ? "Guest workspace"
+                : "Local workspace"}
+          </small>
         </span>
         <svg
           className="identity-chevron"
@@ -199,7 +213,10 @@ export default function AccountMenu({
             {avatar}
             <span className="identity-label">
               <strong>{name}</strong>
-              <small>{account?.email || "On this Mac"}</small>
+              <small>
+                {account?.email ||
+                  (guest ? "Saved in this browser" : "On this Mac")}
+              </small>
             </span>
           </div>
           <div
@@ -210,43 +227,70 @@ export default function AccountMenu({
             onKeyDown={menuKeys}
           >
             <div className="identity-group" role="none">
-              {account ? (
-                <a {...item} href="/account" onClick={onNavigate}>
+              {
+                <a
+                  {...item}
+                  href={guest ? "/profile?guest=1" : "/profile"}
+                  onClick={onNavigate}
+                >
                   <MenuIcon name="profile" />
-                  <span>Profile &amp; account</span>
+                  <span>Producer profile</span>
                 </a>
-              ) : (
+              }
+              {guest && canSignIn && (
+                <a {...item} href="/login?mode=register" onClick={onNavigate}>
+                  <MenuIcon name="profile" />
+                  <span>Create an account</span>
+                </a>
+              )}
+              <a
+                {...item}
+                href={
+                  guest ? "/settings/appearance?guest=1" : "/settings/account"
+                }
+                onClick={onNavigate}
+              >
+                <MenuIcon name="settings" />
+                <span>Settings</span>
+              </a>
+              {!guest && (
                 <button
                   {...item}
                   onClick={() => {
                     close();
-                    onProfile();
+                    onShared();
                   }}
                 >
-                  <MenuIcon name="profile" />
-                  <span>Edit profile</span>
+                  <MenuIcon name="shared" />
+                  <span>Shared tracks</span>
                 </button>
               )}
-              <button
-                {...item}
-                onClick={() => {
-                  close();
-                  onShared();
-                }}
-              >
-                <MenuIcon name="shared" />
-                <span>Shared tracks</span>
-              </button>
             </div>
             <div className="identity-group" role="none">
-              <a {...item} href="/onboarding?replay=1" onClick={onNavigate}>
-                <MenuIcon name="guide" />
-                <span>Getting started</span>
-              </a>
-              <a {...item} href="/demo" onClick={onNavigate}>
-                <MenuIcon name="demo" />
-                <span>Listening demo</span>
-              </a>
+              {!guest && (
+                <a {...item} href="/onboarding?replay=1" onClick={onNavigate}>
+                  <MenuIcon name="guide" />
+                  <span>Getting started</span>
+                </a>
+              )}
+              {guest && canSignIn && (
+                <a {...item} href="/login" onClick={onNavigate}>
+                  <MenuIcon name="logout" />
+                  <span>Sign in</span>
+                </a>
+              )}
+              {guest && (
+                <button
+                  {...item}
+                  onClick={() => {
+                    close();
+                    onClearGuest();
+                  }}
+                >
+                  <MenuIcon name="demo" />
+                  <span>Clear guest workspace</span>
+                </button>
+              )}
               {account && (
                 <button {...item} disabled={busy} onClick={signOut}>
                   <MenuIcon name="logout" />

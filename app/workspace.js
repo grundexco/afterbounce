@@ -1,8 +1,21 @@
 "use client";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
-import LocalProfile, { useLocalProducerName } from "./local-profile";
+import {
+  FolderIcon,
+  ImportSurface,
+  ProjectForm,
+  ProjectShelf,
+} from "./library/project-browser";
+import { useLocalProducerName } from "./local-profile";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
 import UploadForm from "./upload/upload-form";
 import { splitMood, withMood } from "../lib/audio-metadata.mjs";
@@ -220,7 +233,9 @@ export default function Workspace({
   const localProfile = useLocalProducerName(!hosted && !shared && !guest);
   const displayName = hosted
     ? account?.displayName || "Producer"
-    : guest ? "Guest producer" : localProfile.name;
+    : guest
+      ? "Guest producer"
+      : localProfile.name;
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
     [versionId, setVersionId] = useState(null);
@@ -259,7 +274,26 @@ export default function Workspace({
     leavingNotes = useRef(false),
     noteScope = useRef(null),
     compareResume = useRef(null);
-  const track = tracks.find((t) => t.id === selected) || tracks[0];
+  const activeLocation = useRef("");
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectId] = useState("");
+  const [browsing, setBrowsing] = useState(true);
+  const [initialFiles, setInitialFiles] = useState([]);
+  const currentProject = projects.find((p) => p.id === projectId);
+  const projectTracks = useMemo(
+    () =>
+      projectId
+        ? tracks.filter((t) => currentProject?.track_ids.includes(t.id))
+        : tracks,
+    [tracks, projectId, currentProject],
+  );
+  const track = shared
+    ? tracks[0]
+    : browsing
+      ? null
+      : tracks.find((t) => t.id === selected);
+  const filedUnder =
+    track && projects.find((p) => p.track_ids.includes(track.id));
   const version =
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
@@ -268,11 +302,12 @@ export default function Workspace({
   const refresh = useCallback(async () => {
     const sequence = ++loadSequence.current;
     try {
-      const data = shared
-        ? [await api("shared/" + shareToken)]
-        : await api("library");
+      const [data, folders] = shared
+        ? [[await api("shared/" + shareToken)], []]
+        : await Promise.all([api("library"), api("projects")]);
       if (sequence === loadSequence.current) {
         setTracks(data);
+        setProjects(folders);
         setSyncError("");
       }
       return data;
@@ -282,6 +317,7 @@ export default function Workspace({
         if ([401, 403, 404].includes(err.status)) {
           audio.current?.pause();
           setTracks([]);
+          setProjects([]);
           setModal(null);
         }
       }
@@ -293,8 +329,30 @@ export default function Workspace({
   useEffect(() => {
     if (!shared) {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("track")) setSelected(params.get("track"));
-      if (params.get("mix")) setVersionId(params.get("mix"));
+      const readLocation = (event) => {
+        if (
+          event &&
+          noteScope.current?.body &&
+          !window.confirm("Discard the unsent note and leave this mix?")
+        ) {
+          window.history.pushState(null, "", activeLocation.current);
+          return;
+        }
+        activeLocation.current = window.location.href;
+        setModal(null);
+        const search = new URLSearchParams(window.location.search);
+        setProjectId(search.get("project") || "");
+        setFilter(
+          Object.hasOwn(collectionLabels, search.get("view"))
+            ? search.get("view")
+            : "all",
+        );
+        setSelected(search.get("track"));
+        setVersionId(search.get("mix"));
+        setBrowsing(!search.get("track"));
+      };
+      readLocation();
+      window.addEventListener("popstate", readLocation);
       const start = params.get("start");
       if (start === "upload" || start === "demo") {
         setModal(start);
@@ -302,6 +360,7 @@ export default function Workspace({
         url.searchParams.delete("start");
         window.history.replaceState(window.history.state, "", url);
       }
+      return () => window.removeEventListener("popstate", readLocation);
     }
   }, [shared]);
   useEffect(() => {
@@ -370,12 +429,68 @@ export default function Workspace({
     }
     leavingNotes.current = true;
   }
+  function writeLocation(folder, view, item, mix, replace = false) {
+    if (shared) return;
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries({
+      project: folder,
+      view: view === "all" ? "" : view,
+      track: item,
+      mix,
+    })) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== window.location.href)
+      window.history[replace ? "replaceState" : "pushState"](null, "", url);
+    activeLocation.current = url.href;
+  }
+  function openCollection(folder = "", view = "all") {
+    if (note && !window.confirm("Discard the unsent note and leave this mix?"))
+      return false;
+    setBrowsing(true);
+    setProjectId(folder);
+    setFilter(view);
+    setSelected(null);
+    setVersionId(null);
+    setQuery("");
+    setTagFilter("");
+    setNote("");
+    setError("");
+    setPlaying(false);
+    writeLocation(folder, view, null, null);
+    return true;
+  }
+  function startImport(files = []) {
+    setInitialFiles(files);
+    setModal("upload");
+  }
+  function revealUpload(saved) {
+    setBrowsing(false);
+    if (modal !== "revision" && projectId)
+      setProjects((folders) =>
+        folders.map((p) =>
+          p.id === projectId && !p.track_ids.includes(saved.id)
+            ? { ...p, track_ids: [...p.track_ids, saved.id] }
+            : p,
+        ),
+      );
+    writeLocation(
+      projectId,
+      filter,
+      saved.id,
+      saved.current_version_id,
+      !browsing,
+    );
+  }
   function choose(t, id, atPosition = null) {
     const nextVersion = id || t.current_version_id;
     if (track?.id === t.id && version?.id === nextVersion) return;
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
     compareResume.current = atPosition;
+    setBrowsing(false);
+    writeLocation(projectId, filter, t.id, nextVersion, !browsing);
     setSelected(t.id);
     setVersionId(nextVersion);
     setError("");
@@ -487,7 +602,7 @@ export default function Workspace({
   }
   const filtered = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const rows = tracks.filter((t) => {
+    const rows = projectTracks.filter((t) => {
       const mix = t.versions.find((v) => v.id === t.current_version_id);
       if (filter === "shared" && !t.share_token) return false;
       if (filter === "review" && !reviewMix(t)) return false;
@@ -516,7 +631,7 @@ export default function Workspace({
       );
     }
     return rows;
-  }, [tracks, filter, query, sort, tagFilter]);
+  }, [projectTracks, filter, query, sort, tagFilter]);
   const counts = useMemo(
     () => ({
       all: tracks.length,
@@ -525,7 +640,7 @@ export default function Workspace({
     }),
     [tracks],
   );
-  const mixCount = tracks.reduce((n, t) => n + t.versions.length, 0);
+  const mixCount = projectTracks.reduce((n, t) => n + t.versions.length, 0);
   const visibleNotes = (version?.comments || []).filter(
     (c) => showResolved || !c.resolved,
   );
@@ -535,7 +650,13 @@ export default function Workspace({
     guest,
     canSignIn,
     onClearGuest: async () => {
-      if (!guest || !window.confirm("Clear this guest workspace? All tracks, audio, revisions, notes, projects and visualizers saved in this browser will be deleted.")) return;
+      if (
+        !guest ||
+        !window.confirm(
+          "Clear this guest workspace? All tracks, audio, revisions, notes, projects and visualizers saved in this browser will be deleted.",
+        )
+      )
+        return;
       try {
         await api("library", "DELETE");
         audio.current?.pause();
@@ -546,12 +667,7 @@ export default function Workspace({
       }
     },
     account: hosted ? account : null,
-    onProfile: () => setModal("profile"),
-    onShared: () => {
-      setFilter("shared");
-      setQuery("");
-      setTagFilter("");
-    },
+    onShared: () => openCollection("", "shared"),
     onNavigate: guardLeave,
     allowSignOut: () =>
       !note || window.confirm("Sign out and discard your unsent note?"),
@@ -563,7 +679,7 @@ export default function Workspace({
     <div className={"shell " + (shared ? "shared-shell" : "")}>
       {!shared && (
         <aside className="sidebar">
-          <a className="brand" href="/">
+          <a className="brand" href={guest ? "/try" : "/"} onClick={guardLeave}>
             <span className="brand-mark">
               <i />
               <i />
@@ -574,28 +690,55 @@ export default function Workspace({
           </a>
           <div className="workspace-label">COLLECTION</div>
           <nav aria-label="Library views">
-            {Object.entries(collectionLabels).map(([key, label]) => (
-              <button
-                key={key}
-                aria-pressed={filter === key}
-                title={label}
-                className={"nav-item" + (filter === key ? " active" : "")}
-                onClick={() => setFilter(key)}
-              >
-                <Icon
-                  name={
-                    key === "review"
-                      ? "chat"
-                      : key === "shared"
-                        ? "link"
-                        : "library"
+            {Object.entries(collectionLabels)
+              .filter(([key]) => !guest || key !== "shared")
+              .map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={!projectId && filter === key}
+                  title={label}
+                  className={
+                    "nav-item" + (!projectId && filter === key ? " active" : "")
                   }
-                />
-                {label}
-                <span>{counts[key]}</span>
+                  onClick={() => openCollection("", key)}
+                >
+                  <Icon
+                    name={
+                      key === "review"
+                        ? "chat"
+                        : key === "shared"
+                          ? "link"
+                          : "library"
+                    }
+                  />
+                  {label}
+                  <span>{counts[key]}</span>
+                </button>
+              ))}
+          </nav>
+          <section className="project-nav" aria-label="Project navigation">
+            <header>
+              Projects
+              <button
+                title="New project"
+                aria-label="New project"
+                onClick={() => setModal("new-project")}
+              >
+                +
+              </button>
+            </header>
+            {projects.map((p) => (
+              <button
+                key={p.id}
+                className={"nav-item" + (projectId === p.id ? " active" : "")}
+                onClick={() => openCollection(p.id)}
+                aria-pressed={projectId === p.id}
+              >
+                <FolderIcon />
+                <b>{p.name}</b>
               </button>
             ))}
-          </nav>
+          </section>
           <AccountMenu position="desktop" {...identity} />
         </aside>
       )}
@@ -606,12 +749,34 @@ export default function Workspace({
               afterbounce<span className="brand-dot">.</span>
             </a>
           ) : (
-            <div className="breadcrumb">
-              Workspace <span>/</span>{" "}
-              <strong>{collectionLabels[filter]}</strong>
-            </div>
+            <nav className="breadcrumb" aria-label="Breadcrumb">
+              <button onClick={() => openCollection()}>
+                {guest ? "Guest library" : "Library"}
+              </button>
+              {currentProject && (
+                <>
+                  <span>/</span>
+                  <button
+                    className="crumb-project"
+                    onClick={() => openCollection(projectId)}
+                  >
+                    {currentProject.name}
+                  </button>
+                </>
+              )}
+              <span>/</span>
+              <strong>
+                {track?.title ||
+                  (currentProject ? "Tracks" : collectionLabels[filter])}
+              </strong>
+            </nav>
           )}
           <div className="topbar-right">
+            {guest && canSignIn && (
+              <a className="guest-login" href="/login" onClick={guardLeave}>
+                Sign in
+              </a>
+            )}
             {shared ? (
               <span>
                 {hosted ? "Shared listening room" : "Local listening room"}
@@ -621,26 +786,88 @@ export default function Workspace({
             )}
           </div>
         </header>
-        <div className="page-heading">
-          <div>
-            <h1>{shared ? "Listening room" : "Track library"}</h1>
-            {!shared && !loading && (
-              <p>
-                {tracks.length} {tracks.length === 1 ? "track" : "tracks"} ·{" "}
-                {mixCount} {mixCount === 1 ? "mix" : "mixes"}
-              </p>
+        {(!track || shared) && (
+          <div className="page-heading">
+            <div>
+              <h1>
+                {shared
+                  ? "Listening room"
+                  : currentProject?.name ||
+                    (filter === "all"
+                      ? "Your library"
+                      : collectionLabels[filter])}
+              </h1>
+              {!shared && !loading && (
+                <p>
+                  {filter === "all" ? projectTracks.length : counts[filter]}{" "}
+                  {(filter === "all"
+                    ? projectTracks.length
+                    : counts[filter]) === 1
+                    ? "track"
+                    : "tracks"}
+                  {filter === "all" &&
+                    ` · ${mixCount} ${mixCount === 1 ? "mix" : "mixes"}`}
+                </p>
+              )}
+            </div>
+            {!shared && (
+              <div className="project-heading-actions">
+                {currentProject && (
+                  <button
+                    className="text-action"
+                    onClick={() => setModal("rename-project")}
+                  >
+                    Rename project
+                  </button>
+                )}
+                <button
+                  className="button primary"
+                  onClick={() => startImport()}
+                >
+                  <Icon name="plus" />
+                  Add tracks
+                </button>
+              </div>
             )}
           </div>
-          {!shared && (
-            <button
-              className="button primary"
-              onClick={() => setModal("upload")}
+        )}
+        {!shared && browsing && (
+          <div className="project-mobile">
+            <select
+              aria-label="Browse library or project"
+              value={projectId || filter}
+              onChange={(e) =>
+                Object.hasOwn(collectionLabels, e.target.value)
+                  ? openCollection("", e.target.value)
+                  : openCollection(e.target.value)
+              }
             >
-              <Icon name="plus" />
-              Add track
-            </button>
-          )}
-        </div>
+              {Object.entries(collectionLabels)
+                .filter(([key]) => !guest || key !== "shared")
+                .map(([key, name]) => (
+                  <option key={key} value={key}>
+                    {name}
+                  </option>
+                ))}
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {!loading && !shared && browsing && !projectId && filter === "all" && (
+          <ProjectShelf
+            renderSleeve={(p) => {
+              const first = tracks.find((t) => p.track_ids.includes(t.id));
+              return first ? <Cover track={first} small /> : null;
+            }}
+            projects={projects}
+            onOpen={openCollection}
+            onNew={() => setModal("new-project")}
+          />
+        )}
         {(error || syncError) && (
           <div role="alert" className="alert">
             {error || syncError}
@@ -662,63 +889,65 @@ export default function Workspace({
             <div />
             <div />
           </div>
-        ) : !track ? (
+        ) : !track && (shared || !browsing) ? (
           <div className="empty">
-            <Icon name="library" size={42} />
             <h2>
-              {shared ? "Listening link unavailable" : "Add your first track"}
+              {shared ? "Listening link unavailable" : "Track unavailable"}
             </h2>
-            <p>
-              {shared
-                ? "Ask the producer for a current listening link."
-                : "Upload an audio file to start its mix history."}
-            </p>
-            {!shared && (
-              <button
-                className="button primary"
-                onClick={() => setModal("upload")}
-              >
-                Add your first track
+            {shared ? (
+              <p>Ask the producer for a current listening link.</p>
+            ) : (
+              <button className="text-action" onClick={() => openCollection()}>
+                Return to library
               </button>
             )}
           </div>
+        ) : browsing && projectId && !currentProject ? (
+          <div className="empty">
+            <h2>Project unavailable</h2>
+            <button className="text-action" onClick={() => openCollection()}>
+              Return to library
+            </button>
+          </div>
+        ) : browsing && !shared && !projectTracks.length && filter === "all" ? (
+          <ImportSurface
+            guest={guest}
+            project={currentProject}
+            onImport={startImport}
+            hasTracks={!!currentProject && !!tracks.length}
+            onExisting={() => setModal("add-existing")}
+          />
         ) : (
-          <div className="workspace-grid">
-            {!shared && (
+          <div
+            className={
+              "workspace-grid " +
+              (shared ? "" : browsing ? "library-index" : "mix-room")
+            }
+          >
+            {!shared && browsing && (
               <section className="track-panel" aria-label="Track library">
-                <div className="search">
-                  <Icon name="search" size={18} />
-                  <input
-                    aria-label="Search library"
-                    placeholder="Search tracks, tags, BPM…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  {query && (
-                    <button
-                      className="icon-button"
-                      aria-label="Clear search"
-                      onClick={() => setQuery("")}
-                    >
-                      <Icon name="close" size={15} />
-                    </button>
-                  )}
+                <div className="list-heading">
+                  <h2>Tracks</h2>
+                  <div className="search">
+                    <Icon name="search" size={18} />
+                    <input
+                      aria-label="Search library"
+                      placeholder="Search tracks, tags, BPM…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                    {query && (
+                      <button
+                        className="icon-button"
+                        aria-label="Clear search"
+                        onClick={() => setQuery("")}
+                      >
+                        <Icon name="close" size={15} />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="browse-controls">
-                  <label className="mobile-collection">
-                    <span>View</span>
-                    <select
-                      aria-label="Library view"
-                      value={filter}
-                      onChange={(event) => setFilter(event.target.value)}
-                    >
-                      {Object.entries(collectionLabels).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   <label>
                     <span>Sort</span>
                     <select
@@ -748,17 +977,16 @@ export default function Workspace({
                   )}
                 </div>
                 <div className="track-list">
-                  {filtered.map((t) => {
+                  {filtered.map((t, index) => {
                     const v = t.versions.find(
                       (v) => v.id === t.current_version_id,
                     );
                     return (
                       <button
                         className={
-                          "track-row " + (t.id === track.id ? "selected" : "")
+                          "track-row " + (t.id === track?.id ? "selected" : "")
                         }
                         key={t.id}
-                        aria-pressed={t.id === track.id}
                         onClick={() =>
                           choose(
                             t,
@@ -766,22 +994,39 @@ export default function Workspace({
                           )
                         }
                       >
+                        <span className="track-index" aria-hidden="true">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
                         <Cover track={t} small />
                         <div className="track-row-text">
                           <strong>{t.title}</strong>
                           <span>
                             {v.bpm ? v.bpm + " BPM" : "Tempo unset"}
                             <b>·</b>
+                            {v.musical_key && (
+                              <>
+                                {v.musical_key}
+                                <b>·</b>
+                              </>
+                            )}
                             {formatTime(v.duration)}
                             <b>·</b>
                             {t.versions.length} mix
                             {t.versions.length > 1 ? "es" : ""}
                           </span>
                         </div>
+                        <span className="ledger-project">
+                          {
+                            projects.find((p) => p.track_ids.includes(t.id))
+                              ?.name
+                          }
+                        </span>
                         {t.share_token ? (
                           <Icon name="link" size={15} />
                         ) : (
-                          <span className="row-dot" />
+                          <span className="open-cue" aria-hidden="true">
+                            ›
+                          </span>
                         )}
                       </button>
                     );
@@ -794,9 +1039,7 @@ export default function Workspace({
                       : "No matching tracks."}
                     <button
                       onClick={() => {
-                        setQuery("");
-                        setTagFilter("");
-                        setFilter("all");
+                        openCollection();
                       }}
                     >
                       Show all tracks
@@ -805,497 +1048,516 @@ export default function Workspace({
                 )}
               </section>
             )}
-            <section className="detail" aria-label="Selected track">
-              <div className="track-intro">
-                <Cover track={track} />
-                <div className="track-title">
-                  <div className="eyebrow">{version?.label}</div>
-                  <h2>{track.title}</h2>
-                  <div className="metadata">
-                    {version?.bpm && <span>{version.bpm} BPM</span>}
-                    {version?.musical_key && <span>{version.musical_key}</span>}
-                    <span>{formatTime(version?.duration)}</span>
-                  </div>
-                  <div className="tags">
-                    {track.tags
-                      .split(",")
-                      .map((t) => t.trim())
-                      .filter(Boolean)
-                      .map((t) =>
-                        shared ? (
-                          <span key={t}>{t}</span>
-                        ) : (
-                          <button
-                            key={t}
-                            aria-label={"Filter library by tag " + t}
-                            aria-pressed={tagFilter === t}
-                            onClick={() => {
-                              setTagFilter(tagFilter === t ? "" : t);
-                              document
-                                .querySelector(".track-panel input")
-                                ?.focus();
-                            }}
-                          >
-                            #{t}
-                          </button>
-                        ),
-                      )}
-                  </div>
-                </div>
-                {!shared && (
-                  <button
-                    className="icon-button edit-button"
-                    title="Edit track details"
-                    aria-label="Edit track details"
-                    onClick={() => setModal("edit")}
-                  >
-                    <Icon name="edit" size={18} />
-                  </button>
-                )}
-              </div>
-              <div className="track-actions">
-                {!shared ? (
-                  <>
-                    <button
-                      className="button primary share-button"
-                      onClick={() =>
-                        guest ? setModal("guest-share") : action(async () => {
-                          if (!track.share_token)
-                            await api("tracks/" + track.id + "/share", "POST", {
-                              enabled: true,
-                            });
-                          setModal("share");
-                        })
-                      }
-                    >
-                      <Icon name="link" size={17} />
-                      Share track
-                    </button>
-                    <button
-                      className="button secondary"
-                      onClick={() => setModal("revision")}
-                    >
-                      <Icon name="upload" size={17} />
-                      Upload revision
-                    </button>
-                    <a
-                      className="button secondary"
-                      href={
-                        studioPath +
-                        version.id +
-                        "?start=" +
-                        time.toFixed(2)
-                      }
-                      onClick={guardLeave}
-                    >
-                      Make visualizer
-                    </a>
-                  </>
-                ) : (
-                  <span className="review-hint">
-                    {hosted
-                      ? "Listen and leave a timestamped note"
-                      : "Local link · opens on this Mac"}
-                  </span>
-                )}
-                {(!shared || track.downloads) && (
-                  <a
-                    className="button quiet download-button"
-                    href={audioUrl(version, true)}
-                    download={guest ? version.filename : undefined}
-                  >
-                    <Icon name="download" size={17} />
-                    Download {version.label}
-                  </a>
-                )}
-              </div>
-              {version && (
-                <>
-                  <div className="player">
-                    <div className="player-header">
-                      <span>
-                        <span className="status-dot" />
-                        {version.label}
-                      </span>
-                      <span>
-                        {version.id === track.current_version_id
-                          ? "CURRENT MIX"
-                          : "EARLIER MIX"}
-                      </span>
-                    </div>
-                    <audio
-                      key={version.id}
-                      ref={audio}
-                      crossOrigin="anonymous"
-                      src={audioUrl(version)}
-                      preload="metadata"
-                      onLoadedMetadata={restoreComparison}
-                      onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-                      onPlay={() => setPlaying(true)}
-                      onPause={() => setPlaying(false)}
-                      onEnded={() => setPlaying(false)}
-                      onError={() =>
-                        setError(
-                          "This mix could not load. Please reload or select another mix.",
-                        )
-                      }
-                    />
-                    <div className="waveform">
-                      <svg
-                        viewBox="0 0 800 100"
-                        preserveAspectRatio="none"
-                        aria-hidden="true"
+            {(shared || !browsing) && track && (
+              <section className="detail" aria-label="Selected track">
+                <div className="track-intro">
+                  <Cover track={track} />
+                  <div className="track-title">
+                    <div className="eyebrow">{version?.label}</div>
+                    {!shared && (
+                      <button
+                        className="track-folder"
+                        onClick={() => setModal("file-track")}
                       >
-                        {version.peaks.map((p, i) => (
-                          <rect
-                            key={i}
-                            x={i * 5}
-                            y={50 - Math.max(3, p * 44)}
-                            width="3"
-                            height={Math.max(6, p * 88)}
-                            rx="1.5"
-                            fill={
-                              i / 160 <= time / version.duration
-                                ? "#b2d8c6"
-                                : "#4a5a52"
-                            }
-                          />
-                        ))}
-                      </svg>
-                      <input
-                        type="range"
-                        min="0"
-                        max={version.duration}
-                        step=".1"
-                        value={Math.min(time, version.duration)}
-                        aria-label="Playback position"
-                        onChange={(e) => seek(Number(e.target.value))}
-                      />
-                      <div className="wave-markers">
-                        {version.comments.map((c) => (
-                          <button
-                            title={c.author + ": " + c.body}
-                            aria-label={
-                              "Hear " +
-                              c.author +
-                              "’s note at " +
-                              formatTime(c.time)
-                            }
-                            aria-pressed={activeNoteId === c.id}
-                            key={c.id}
-                            style={{
-                              left:
-                                Math.min(
-                                  98,
-                                  (c.time / version.duration) * 100,
-                                ) + "%",
-                            }}
-                            onClick={() => selectNote(c)}
-                          >
-                            <span />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {activeNote && (
-                      <div className="cue-readout" aria-label="Selected note">
-                        <time>{formatTime(activeNote.time)}</time>
-                        <p>
-                          <strong>{activeNote.author}</strong> {activeNote.body}
-                        </p>
-                        <button
-                          aria-label="Close selected note"
-                          onClick={() => setActiveNoteId(null)}
-                        >
-                          <Icon name="close" size={15} />
-                        </button>
-                      </div>
+                        <FolderIcon size={14} />
+                        {filedUnder?.name || "Move to project"}
+                      </button>
                     )}
-                    <div className="transport">
-                      <button
-                        className="play-button"
-                        aria-label={playing ? "Pause" : "Play"}
-                        onClick={togglePlay}
-                      >
-                        <Icon name={playing ? "pause" : "play"} size={20} />
-                      </button>
-                      <span className="time">
-                        {formatTime(time)}{" "}
-                        <span>/ {formatTime(version.duration)}</span>
-                      </span>
-                      <button
-                        className="button note-at-time"
-                        onClick={() => {
-                          setNoteTime(time);
-                          document.getElementById("note-body")?.focus();
-                        }}
-                      >
-                        <Icon name="chat" size={16} />
-                        Note at {formatTime(time)}
-                      </button>
-                      <label className="volume">
-                        <Icon name="volume" size={16} />
-                        <input
-                          aria-label="Volume"
-                          type="range"
-                          min="0"
-                          max="1"
-                          step=".05"
-                          value={volume}
-                          onChange={(e) => setVolume(Number(e.target.value))}
-                        />
-                      </label>
+                    <h2>{track.title}</h2>
+                    <div className="metadata">
+                      {version?.bpm && <span>{version.bpm} BPM</span>}
+                      {version?.musical_key && (
+                        <span>{version.musical_key}</span>
+                      )}
+                      <span>{formatTime(version?.duration)}</span>
                     </div>
-                  </div>
-                  {compareTarget && (
-                    <div className="mix-compare">
-                      <span>Compare at {formatTime(time)}</span>
-                      <button
-                        className="button secondary"
-                        onClick={compareMix}
-                        aria-label={
-                          "Compare with " +
-                          compareTarget.label +
-                          " at the current position"
-                        }
-                      >
-                        ⇄ {compareTarget.label}
-                      </button>
-                    </div>
-                  )}
-                  {version.id !== track.current_version_id && (
-                    <div className="version-banner">
-                      You’re listening to an earlier mix. Its notes stay here.
-                      <button
-                        onClick={() => choose(track, track.current_version_id)}
-                      >
-                        Open current mix
-                      </button>
-                    </div>
-                  )}
-                  <div className="version-strip">
-                    <span className="section-label">MIX HISTORY</span>
-                    <div>
-                      {track.versions.map((v) => (
-                        <button
-                          className={
-                            "version-tab " +
-                            (version.id === v.id ? "active" : "")
-                          }
-                          key={v.id}
-                          onClick={() => choose(track, v.id)}
-                        >
-                          {v.label}
-                          {v.id === track.current_version_id && (
-                            <span className="current-dot" />
-                          )}
-                          <small>
-                            {v.comments.length} note
-                            {v.comments.length !== 1 ? "s" : ""}
-                          </small>
-                        </button>
-                      ))}
+                    <div className="tags">
+                      {track.tags
+                        .split(",")
+                        .map((t) => t.trim())
+                        .filter(Boolean)
+                        .map((t) =>
+                          shared ? (
+                            <span key={t}>{t}</span>
+                          ) : (
+                            <button
+                              key={t}
+                              aria-label={"Filter library by tag " + t}
+                              aria-pressed={tagFilter === t}
+                              onClick={() => {
+                                if (openCollection(projectId, filter))
+                                  setTagFilter(t);
+                              }}
+                            >
+                              #{t}
+                            </button>
+                          ),
+                        )}
                     </div>
                   </div>
                   {!shared && (
-                    <section
-                      className="saved-visualizers"
-                      aria-label="Saved visualizers"
+                    <button
+                      className="icon-button edit-button"
+                      title="Edit track details"
+                      aria-label="Edit track details"
+                      onClick={() => setModal("edit")}
                     >
-                      <header>
-                        <h3>Visualizers</h3>
-                        <a
-                          onClick={guardLeave}
-                          href={
-                            studioPath +
-                            version.id +
-                            "?start=" +
-                            time.toFixed(2)
-                          }
-                        >
-                          Create from this mix
-                        </a>
-                      </header>
-                      {track.versions.some((v) => v.visualizers?.length) ? (
-                        track.versions.flatMap((v) =>
-                          (v.visualizers || []).map((recipe) => (
-                            <a
-                              key={recipe.id}
-                              className="saved-visualizer"
-                              onClick={guardLeave}
-                              href={
-                                studioPath + v.id + "?recipe=" + recipe.id
-                              }
-                            >
-                              <span>{recipe.settings.aspect}</span>
-                              <div>
-                                <strong>{recipe.name}</strong>
-                                <small>
-                                  {v.label}
-                                  {v.id !== track.current_version_id
-                                    ? " · Earlier mix"
-                                    : ""}{" "}
-                                  · {preciseTime(recipe.start)}–
-                                  {preciseTime(recipe.end)} ·{" "}
-                                  {recipe.settings.style === "bars"
-                                    ? "Signal"
-                                    : recipe.settings.style}
-                                </small>
-                              </div>
-                              <span>Open →</span>
-                            </a>
-                          )),
-                        )
-                      ) : (
-                        <p className="visualizer-empty">
-                          Choose a hook and give it a visual. Saved settings
-                          stay with the mix you used.
-                        </p>
-                      )}
-                    </section>
+                      <Icon name="edit" size={18} />
+                    </button>
                   )}
-                  <section className="notes">
-                    <div className="notes-heading">
-                      <h3>
-                        Conversation <span>{version.comments.length}</span>
-                      </h3>
-                      <label className="show-resolved">
-                        <input
-                          type="checkbox"
-                          checked={showResolved}
-                          onChange={(e) => setShowResolved(e.target.checked)}
-                        />
-                        Show resolved
-                      </label>
-                    </div>
-                    <p className="notes-caption">
-                      Notes on <strong>{version.label}</strong> · click a
-                      timestamp to hear the moment.
-                    </p>
-                    {visibleNotes.length ? (
-                      <div className="comment-list">
-                        {visibleNotes.map((c) => (
-                          <article
-                            key={c.id}
-                            className={
-                              "comment " + (c.resolved ? "resolved" : "")
-                            }
-                          >
-                            <div className="avatar comment-avatar">
-                              {c.author.slice(0, 2).toUpperCase()}
-                            </div>
-                            <div className="comment-content">
-                              <div className="comment-meta">
-                                <strong>{c.author}</strong>
-                                <button
-                                  className="timestamp"
-                                  onClick={() => selectNote(c)}
-                                >
-                                  {formatTime(c.time)}
-                                </button>
-                                <span>{date(c.created_at)}</span>
-                              </div>
-                              <p>{c.body}</p>
-                              {!!c.resolved && (
-                                <small className="resolved-label">
-                                  Resolved
-                                </small>
-                              )}
-                            </div>
-                            {!shared && (
-                              <button
-                                className={
-                                  "icon-button resolve " +
-                                  (c.resolved ? "is-resolved" : "")
-                                }
-                                aria-label={
-                                  c.resolved ? "Reopen note" : "Resolve note"
-                                }
-                                title={
-                                  c.resolved ? "Reopen note" : "Resolve note"
-                                }
-                                disabled={busy}
-                                onClick={() =>
-                                  action(() =>
-                                    api("comments/" + c.id, "PATCH", {
-                                      resolved: !c.resolved,
-                                    }),
-                                  )
-                                }
-                              >
-                                <Icon name="check" size={17} />
-                              </button>
-                            )}
-                          </article>
-                        ))}
+                </div>
+                <div className="track-actions">
+                  {!shared ? (
+                    <>
+                      <button
+                        className="button primary share-button"
+                        onClick={() =>
+                          guest
+                            ? setModal("guest-share")
+                            : action(async () => {
+                                if (!track.share_token)
+                                  await api(
+                                    "tracks/" + track.id + "/share",
+                                    "POST",
+                                    {
+                                      enabled: true,
+                                    },
+                                  );
+                                setModal("share");
+                              })
+                        }
+                      >
+                        <Icon name="link" size={17} />
+                        Share track
+                      </button>
+                      <button
+                        className="button secondary"
+                        onClick={() => setModal("revision")}
+                      >
+                        <Icon name="upload" size={17} />
+                        Upload revision
+                      </button>
+                      <a
+                        className="button secondary"
+                        href={
+                          studioPath + version.id + "?start=" + time.toFixed(2)
+                        }
+                        onClick={guardLeave}
+                      >
+                        Make visualizer
+                      </a>
+                    </>
+                  ) : (
+                    <span className="review-hint">
+                      {hosted
+                        ? "Listen and leave a timestamped note"
+                        : "Local link · opens on this Mac"}
+                    </span>
+                  )}
+                  {(!shared || track.downloads) && (
+                    <a
+                      className="button quiet download-button"
+                      href={audioUrl(version, true)}
+                      download={guest ? version.filename : undefined}
+                    >
+                      <Icon name="download" size={17} />
+                      Download {version.label}
+                    </a>
+                  )}
+                </div>
+                {version && (
+                  <>
+                    <div className="player">
+                      <div className="player-header">
+                        <span>
+                          <span className="status-dot" />
+                          {version.label}
+                        </span>
+                        <span>
+                          {version.id === track.current_version_id
+                            ? "CURRENT MIX"
+                            : "EARLIER MIX"}
+                        </span>
                       </div>
-                    ) : (
-                      <div className="empty-notes">
-                        <Icon name="chat" size={23} />
-                        <div>
-                          <strong>
-                            {version.comments.length
-                              ? "No open notes"
-                              : "No notes on this mix"}
-                          </strong>
-                          <p>
-                            {version.comments.length
-                              ? "The notes on this mix are resolved."
-                              : "Use Note at while listening to attach feedback to a time."}
-                          </p>
+                      <audio
+                        key={version.id}
+                        ref={audio}
+                        crossOrigin="anonymous"
+                        src={audioUrl(version)}
+                        preload="metadata"
+                        onLoadedMetadata={restoreComparison}
+                        onTimeUpdate={(e) =>
+                          setTime(e.currentTarget.currentTime)
+                        }
+                        onPlay={() => setPlaying(true)}
+                        onPause={() => setPlaying(false)}
+                        onEnded={() => setPlaying(false)}
+                        onError={() =>
+                          setError(
+                            "This mix could not load. Please reload or select another mix.",
+                          )
+                        }
+                      />
+                      <div className="waveform">
+                        <svg
+                          viewBox="0 0 800 100"
+                          preserveAspectRatio="none"
+                          aria-hidden="true"
+                        >
+                          {version.peaks.map((p, i) => (
+                            <rect
+                              key={i}
+                              x={i * 5}
+                              y={50 - Math.max(3, p * 44)}
+                              width="3"
+                              height={Math.max(6, p * 88)}
+                              rx="1.5"
+                              fill={
+                                i / 160 <= time / version.duration
+                                  ? "#b2d8c6"
+                                  : "#4a5a52"
+                              }
+                            />
+                          ))}
+                        </svg>
+                        <input
+                          type="range"
+                          min="0"
+                          max={version.duration}
+                          step=".1"
+                          value={Math.min(time, version.duration)}
+                          aria-label="Playback position"
+                          onChange={(e) => seek(Number(e.target.value))}
+                        />
+                        <div className="wave-markers">
+                          {version.comments.map((c) => (
+                            <button
+                              title={c.author + ": " + c.body}
+                              aria-label={
+                                "Hear " +
+                                c.author +
+                                "’s note at " +
+                                formatTime(c.time)
+                              }
+                              aria-pressed={activeNoteId === c.id}
+                              key={c.id}
+                              style={{
+                                left:
+                                  Math.min(
+                                    98,
+                                    (c.time / version.duration) * 100,
+                                  ) + "%",
+                              }}
+                              onClick={() => selectNote(c)}
+                            >
+                              <span />
+                            </button>
+                          ))}
                         </div>
                       </div>
-                    )}
-                    <form className="composer" onSubmit={postNote}>
-                      <div className="composer-top">
-                        <label>
-                          <span>Your name</span>
+                      {activeNote && (
+                        <div className="cue-readout" aria-label="Selected note">
+                          <time>{formatTime(activeNote.time)}</time>
+                          <p>
+                            <strong>{activeNote.author}</strong>{" "}
+                            {activeNote.body}
+                          </p>
+                          <button
+                            aria-label="Close selected note"
+                            onClick={() => setActiveNoteId(null)}
+                          >
+                            <Icon name="close" size={15} />
+                          </button>
+                        </div>
+                      )}
+                      <div className="transport">
+                        <button
+                          className="play-button"
+                          aria-label={playing ? "Pause" : "Play"}
+                          onClick={togglePlay}
+                        >
+                          <Icon name={playing ? "pause" : "play"} size={20} />
+                        </button>
+                        <span className="time">
+                          {formatTime(time)}{" "}
+                          <span>/ {formatTime(version.duration)}</span>
+                        </span>
+                        <button
+                          className="button note-at-time"
+                          onClick={() => {
+                            setNoteTime(time);
+                            document.getElementById("note-body")?.focus();
+                          }}
+                        >
+                          <Icon name="chat" size={16} />
+                          Note at {formatTime(time)}
+                        </button>
+                        <label className="volume">
+                          <Icon name="volume" size={16} />
                           <input
-                            required
-                            maxLength={60}
-                            aria-label="Your name"
-                            placeholder="Name"
-                            value={author}
-                            onChange={(e) => setAuthor(e.target.value)}
+                            aria-label="Volume"
+                            type="range"
+                            min="0"
+                            max="1"
+                            step=".05"
+                            value={volume}
+                            onChange={(e) => setVolume(Number(e.target.value))}
                           />
                         </label>
-                        <button
-                          type="button"
-                          className="timestamp"
-                          title="Use current playback time"
-                          onClick={() => setNoteTime(time)}
-                        >
-                          <Icon name="clock" size={14} />
-                          {formatTime(noteTime ?? time)}
-                        </button>
-                        <span className="composer-mix">{version.label}</span>
                       </div>
-                      <textarea
-                        id="note-body"
-                        aria-label="Comment"
-                        required
-                        maxLength={2000}
-                        placeholder="What’s working? What needs another take?"
-                        value={note}
-                        onFocus={() => {
-                          if (noteTime === null) setNoteTime(time);
-                        }}
-                        onChange={(e) => setNote(e.target.value)}
-                      />
-                      <div className="composer-bottom">
-                        <span>Saved with this exact mix.</span>
+                    </div>
+                    {compareTarget && (
+                      <div className="mix-compare">
+                        <span>Compare at {formatTime(time)}</span>
                         <button
-                          className="button primary"
-                          disabled={posting || !note.trim() || !author.trim()}
+                          className="button secondary"
+                          onClick={compareMix}
+                          aria-label={
+                            "Compare with " +
+                            compareTarget.label +
+                            " at the current position"
+                          }
                         >
-                          {posting ? "Saving…" : "Post note"}
+                          ⇄ {compareTarget.label}
                         </button>
                       </div>
-                    </form>
-                  </section>
-                </>
-              )}
-            </section>
+                    )}
+                    {version.id !== track.current_version_id && (
+                      <div className="version-banner">
+                        You’re listening to an earlier mix. Its notes stay here.
+                        <button
+                          onClick={() =>
+                            choose(track, track.current_version_id)
+                          }
+                        >
+                          Open current mix
+                        </button>
+                      </div>
+                    )}
+                    <div className="version-strip">
+                      <span className="section-label">MIX HISTORY</span>
+                      <div>
+                        {track.versions.map((v) => (
+                          <button
+                            className={
+                              "version-tab " +
+                              (version.id === v.id ? "active" : "")
+                            }
+                            key={v.id}
+                            onClick={() => choose(track, v.id)}
+                          >
+                            {v.label}
+                            {v.id === track.current_version_id && (
+                              <span className="current-dot" />
+                            )}
+                            <small>
+                              {v.comments.length} note
+                              {v.comments.length !== 1 ? "s" : ""}
+                            </small>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {!shared && (
+                      <section
+                        className="saved-visualizers"
+                        aria-label="Saved visualizers"
+                      >
+                        <header>
+                          <h3>Visualizers</h3>
+                          <a
+                            onClick={guardLeave}
+                            href={
+                              studioPath +
+                              version.id +
+                              "?start=" +
+                              time.toFixed(2)
+                            }
+                          >
+                            Create from this mix
+                          </a>
+                        </header>
+                        {track.versions.some((v) => v.visualizers?.length) ? (
+                          track.versions.flatMap((v) =>
+                            (v.visualizers || []).map((recipe) => (
+                              <a
+                                key={recipe.id}
+                                className="saved-visualizer"
+                                onClick={guardLeave}
+                                href={
+                                  studioPath + v.id + "?recipe=" + recipe.id
+                                }
+                              >
+                                <span>{recipe.settings.aspect}</span>
+                                <div>
+                                  <strong>{recipe.name}</strong>
+                                  <small>
+                                    {v.label}
+                                    {v.id !== track.current_version_id
+                                      ? " · Earlier mix"
+                                      : ""}{" "}
+                                    · {preciseTime(recipe.start)}–
+                                    {preciseTime(recipe.end)} ·{" "}
+                                    {recipe.settings.style === "bars"
+                                      ? "Signal"
+                                      : recipe.settings.style}
+                                  </small>
+                                </div>
+                                <span>Open →</span>
+                              </a>
+                            )),
+                          )
+                        ) : (
+                          <p className="visualizer-empty">
+                            Choose a hook and give it a visual. Saved settings
+                            stay with the mix you used.
+                          </p>
+                        )}
+                      </section>
+                    )}
+                    <section className="notes">
+                      <div className="notes-heading">
+                        <h3>
+                          Conversation <span>{version.comments.length}</span>
+                        </h3>
+                        <label className="show-resolved">
+                          <input
+                            type="checkbox"
+                            checked={showResolved}
+                            onChange={(e) => setShowResolved(e.target.checked)}
+                          />
+                          Show resolved
+                        </label>
+                      </div>
+                      <p className="notes-caption">
+                        Notes on <strong>{version.label}</strong> · click a
+                        timestamp to hear the moment.
+                      </p>
+                      {visibleNotes.length ? (
+                        <div className="comment-list">
+                          {visibleNotes.map((c) => (
+                            <article
+                              key={c.id}
+                              className={
+                                "comment " + (c.resolved ? "resolved" : "")
+                              }
+                            >
+                              <div className="avatar comment-avatar">
+                                {c.author.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div className="comment-content">
+                                <div className="comment-meta">
+                                  <strong>{c.author}</strong>
+                                  <button
+                                    className="timestamp"
+                                    onClick={() => selectNote(c)}
+                                  >
+                                    {formatTime(c.time)}
+                                  </button>
+                                  <span>{date(c.created_at)}</span>
+                                </div>
+                                <p>{c.body}</p>
+                                {!!c.resolved && (
+                                  <small className="resolved-label">
+                                    Resolved
+                                  </small>
+                                )}
+                              </div>
+                              {!shared && (
+                                <button
+                                  className={
+                                    "icon-button resolve " +
+                                    (c.resolved ? "is-resolved" : "")
+                                  }
+                                  aria-label={
+                                    c.resolved ? "Reopen note" : "Resolve note"
+                                  }
+                                  title={
+                                    c.resolved ? "Reopen note" : "Resolve note"
+                                  }
+                                  disabled={busy}
+                                  onClick={() =>
+                                    action(() =>
+                                      api("comments/" + c.id, "PATCH", {
+                                        resolved: !c.resolved,
+                                      }),
+                                    )
+                                  }
+                                >
+                                  <Icon name="check" size={17} />
+                                </button>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="empty-notes">
+                          <Icon name="chat" size={23} />
+                          <div>
+                            <strong>
+                              {version.comments.length
+                                ? "No open notes"
+                                : "No notes on this mix"}
+                            </strong>
+                            <p>
+                              {version.comments.length
+                                ? "The notes on this mix are resolved."
+                                : "Use Note at while listening to attach feedback to a time."}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      <form className="composer" onSubmit={postNote}>
+                        <div className="composer-top">
+                          <label>
+                            <span>Your name</span>
+                            <input
+                              required
+                              maxLength={60}
+                              aria-label="Your name"
+                              placeholder="Name"
+                              value={author}
+                              onChange={(e) => setAuthor(e.target.value)}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="timestamp"
+                            title="Use current playback time"
+                            onClick={() => setNoteTime(time)}
+                          >
+                            <Icon name="clock" size={14} />
+                            {formatTime(noteTime ?? time)}
+                          </button>
+                          <span className="composer-mix">{version.label}</span>
+                        </div>
+                        <textarea
+                          id="note-body"
+                          aria-label="Comment"
+                          required
+                          maxLength={2000}
+                          placeholder="What’s working? What needs another take?"
+                          value={note}
+                          onFocus={() => {
+                            if (noteTime === null) setNoteTime(time);
+                          }}
+                          onChange={(e) => setNote(e.target.value)}
+                        />
+                        <div className="composer-bottom">
+                          <span>Saved with this exact mix.</span>
+                          <button
+                            className="button primary"
+                            disabled={posting || !note.trim() || !author.trim()}
+                          >
+                            {posting ? "Saving…" : "Post note"}
+                          </button>
+                        </div>
+                      </form>
+                    </section>
+                  </>
+                )}
+              </section>
+            )}
           </div>
         )}
         <footer>
@@ -1303,19 +1565,137 @@ export default function Workspace({
           <span>Afterbounce</span>
         </footer>
       </main>
-      {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
+      {guestSource?.error && (
+        <p className="form-error" role="alert">
+          {guestSource.error}
+        </p>
+      )}
       {toast && (
         <div className="toast" role="status">
           <Icon name="check" size={17} />
           {toast}
         </div>
       )}
-      {!hosted && !guest && !shared && modal === "profile" && (
-        <LocalProfile
-          name={localProfile.name}
-          onSave={localProfile.saveName}
+      {(modal === "new-project" || modal === "rename-project") && (
+        <Modal
+          title={modal === "rename-project" ? "Rename project" : "New project"}
           onClose={() => setModal(null)}
-        />
+        >
+          <ProjectForm
+            initial={modal === "rename-project" ? currentProject?.name : ""}
+            onSave={async (name) => {
+              const renaming = modal === "rename-project";
+              const p = await api(
+                renaming ? "projects/" + projectId : "projects",
+                renaming ? "PATCH" : "POST",
+                { name },
+              );
+              await refresh();
+              setModal(null);
+              if (!renaming) openCollection(p.id);
+            }}
+          />
+        </Modal>
+      )}
+      {(modal === "file-track" || modal === "add-existing") && (
+        <Modal
+          title={
+            modal === "file-track" ? "Move track to project" : "Choose a track"
+          }
+          onClose={() => setModal(null)}
+        >
+          <div className="project-picker">
+            {error && <p role="alert">{error}</p>}
+            {modal === "add-existing" ? (
+              tracks
+                .filter((t) => !currentProject?.track_ids.includes(t.id))
+                .map((t) => (
+                  <button
+                    disabled={busy}
+                    key={t.id}
+                    onClick={() =>
+                      action(async () => {
+                        await api(
+                          "projects/" + projectId + "/tracks/" + t.id,
+                          "PUT",
+                        );
+                        setModal(null);
+                      })
+                    }
+                  >
+                    {t.title}
+                  </button>
+                ))
+            ) : (
+              <>
+                {projects.map((p) => (
+                  <button
+                    disabled={busy}
+                    aria-pressed={filedUnder?.id === p.id}
+                    key={p.id}
+                    onClick={() =>
+                      action(async () => {
+                        await api(
+                          "projects/" + p.id + "/tracks/" + track.id,
+                          "PUT",
+                        );
+                        setProjectId(p.id);
+                        writeLocation(p.id, filter, track.id, version.id, true);
+                        setModal(null);
+                      })
+                    }
+                  >
+                    {p.name}
+                  </button>
+                ))}
+                {filedUnder && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      action(async () => {
+                        await api(
+                          "projects/" + filedUnder.id + "/tracks/" + track.id,
+                          "DELETE",
+                        );
+                        setProjectId("");
+                        writeLocation("", filter, track.id, version.id, true);
+                        setModal(null);
+                      })
+                    }
+                  >
+                    Remove from project
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => setModal("create-and-file")}
+                >
+                  + New project
+                </button>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+      {modal === "create-and-file" && (
+        <Modal
+          title="New project for this track"
+          onClose={() => setModal(null)}
+        >
+          <ProjectForm
+            onSave={async (name) => {
+              const p = await api("projects", "POST", { name });
+              await refresh();
+              setModal("file-track");
+              await action(async () => {
+                await api("projects/" + p.id + "/tracks/" + track.id, "PUT");
+                setProjectId(p.id);
+                writeLocation(p.id, filter, track.id, version.id, true);
+                setModal(null);
+              });
+            }}
+          />
+        </Modal>
       )}
       {(modal === "upload" || modal === "demo" || modal === "revision") && (
         <Modal
@@ -1327,18 +1707,23 @@ export default function Workspace({
           <UploadForm
             track={modal === "revision" ? track : null}
             startWithDemo={modal === "demo"}
+            initialFiles={modal === "upload" ? initialFiles : undefined}
+            projectId={modal === "upload" ? projectId : undefined}
             busy={busy}
             onFinished={(count) => {
               setModal(null);
               setToast(
                 modal === "revision"
                   ? "New mix saved. Earlier mixes and notes are intact."
-                  : count === 1 ? "Track added to your library." : count + " tracks added to your library.",
+                  : count === 1
+                    ? "Track added to your library."
+                    : count + " tracks added to your library.",
               );
             }}
             onSave={async (form, index) => {
               if (
-                !index && note &&
+                !index &&
+                note &&
                 !window.confirm(
                   "Uploading this audio will switch mixes and discard your unsent note. Continue?",
                 )
@@ -1359,9 +1744,9 @@ export default function Workspace({
                     : [saved, ...current],
                 );
                 setLoading(false);
+                revealUpload(saved);
                 setSelected(saved.id);
                 setVersionId(saved.current_version_id);
-
               } finally {
                 setBusy(false);
               }
@@ -1388,15 +1773,26 @@ export default function Workspace({
         <Modal title="Share a listening link" onClose={() => setModal(null)}>
           <p className="modal-description">
             This mix is saved in this browser. To give someone a listening link,
-            add its audio to your account library, then choose Share track there.
+            add its audio to your account library, then choose Share track
+            there.
           </p>
           {canSignIn ? (
             <div className="track-actions">
-              <a className="button primary" href="/login?mode=register" onClick={guardLeave}>Create an account</a>
-              <a className="button quiet" href="/login" onClick={guardLeave}>Sign in</a>
+              <a
+                className="button primary"
+                href="/login?mode=register"
+                onClick={guardLeave}
+              >
+                Create an account
+              </a>
+              <a className="button quiet" href="/login" onClick={guardLeave}>
+                Sign in
+              </a>
             </div>
           ) : (
-            <p className="field-help">Accounts are available on the hosted site.</p>
+            <p className="field-help">
+              Accounts are available on the hosted site.
+            </p>
           )}
         </Modal>
       )}
@@ -1502,7 +1898,10 @@ function EditForm({ track, version, onSave }) {
         setSaving(true);
         try {
           data.tags = withMood(data.tags, data.mood);
-          if (data.tags.length > 300) throw new Error("Shorten the tags and mood to 300 characters combined.");
+          if (data.tags.length > 300)
+            throw new Error(
+              "Shorten the tags and mood to 300 characters combined.",
+            );
           delete data.mood;
           await onSave(data);
         } catch (err) {
