@@ -13,19 +13,34 @@ function tempoFromEnvelope(envelope, framesPerSecond) {
   const center = mean(envelope);
   const variance = envelope.reduce((sum, n) => sum + (n - center) ** 2, 0);
   if (variance < 1e-6) return null;
-  const scores = [];
+  const correlations = [];
   const low = Math.floor((60 * framesPerSecond) / 190);
   const high = Math.ceil((60 * framesPerSecond) / 60);
-  for (let lag = low - 1; lag <= high + 1; lag++) {
+  for (let lag = low - 1; lag <= (high + 1) * 4 + 2; lag++) {
     let sum = 0;
     for (let i = lag; i < envelope.length; i++)
       sum += (envelope[i] - center) * (envelope[i - lag] - center);
-    scores[lag] = sum / variance;
+    correlations[lag] = sum / variance;
+  }
+  // A syncopated accent can repeat at a competing interval for a single beat.
+  // Test each pulse over a four-beat span, allowing for fractional-frame periods.
+  const scores = [];
+  for (let lag = low - 1; lag <= high + 1; lag++) {
+    let score = correlations[lag];
+    for (let beat = 2; beat <= 4; beat++) {
+      const offset = lag * beat,
+        radius = Math.ceil(beat / 2);
+      let repeat = 0;
+      for (let frame = offset - radius; frame <= offset + radius; frame++)
+        repeat = Math.max(repeat, correlations[frame]);
+      score += repeat / beat;
+    }
+    scores[lag] = score;
   }
   let best = 0;
   for (let lag = low; lag <= high; lag++) {
     if (
-      scores[lag] < 0.16 ||
+      correlations[lag] < 0.16 ||
       scores[lag] < scores[lag - 1] ||
       scores[lag] < scores[lag + 1]
     )
@@ -39,6 +54,7 @@ function tempoFromEnvelope(envelope, framesPerSecond) {
   const half = Math.round(best / 2);
   if (
     half >= low &&
+    correlations[half] >= 0.16 &&
     scores[half] >= 0.82 * scores[best] &&
     scores[half] >= scores[half - 1] &&
     scores[half] >= scores[half + 1]
@@ -188,6 +204,18 @@ export function analyzeSamples(channels, rate, onStage = () => {}) {
     lastBass = 0,
     lastMid = 0,
     lastHigh = 0;
+  // Short frames retain timing detail but chord tones beat against each other
+  // inside a frame. Low-pass each band's energy before calculating positive
+  // flux, so the tempo estimator follows note attacks instead of interference.
+  const histories = Array.from({ length: 3 }, () => new Float64Array(3));
+  function smoothBand(energy, band) {
+    const stages = histories[band];
+    for (let i = 0; i < stages.length; i++) {
+      stages[i] += 0.2 * (energy - stages[i]);
+      energy = stages[i];
+    }
+    return Math.log1p((100 * energy) / hop);
+  }
   let energy = 0,
     energySum = 0,
     energySquares = 0,
@@ -212,9 +240,9 @@ export function analyzeSamples(channels, rate, onStage = () => {}) {
       blocks++;
       energy = 0;
     }
-    bass = Math.log1p((100 * bass) / hop);
-    mid = Math.log1p((100 * mid) / hop);
-    high = Math.log1p((100 * high) / hop);
+    bass = smoothBand(bass, 0);
+    mid = smoothBand(mid, 1);
+    high = smoothBand(high, 2);
     envelope.push(
       Math.max(0, bass - lastBass) +
         Math.max(0, mid - lastMid) +

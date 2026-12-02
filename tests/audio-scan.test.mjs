@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { demoWav } from "../lib/demo-audio.js";
 import { analyzeSamples } from "../public/audio-analysis.mjs";
 import {
   fileTitle,
@@ -51,6 +52,40 @@ test("analyzes the active stereo channel and distinguishes pulse, sustained harm
     musical_key: "",
     mood: "",
   });
+});
+
+test("tracks slow, midtempo and fast chord attacks across clip lengths", () => {
+  for (const [bpm, seconds] of [
+    [60, 30],
+    [83, 19],
+    [120, 30],
+    [120, 120],
+    [149, 23],
+    [179, 24],
+  ]) {
+    const samples = Float32Array.from({ length: rate * seconds }, (_, i) => {
+      const t = i / rate;
+      const chord =
+        0.4 * Math.sin(2 * Math.PI * 130.8128 * t) +
+        0.3 * Math.sin(2 * Math.PI * 164.8138 * t) +
+        0.2 * Math.sin(2 * Math.PI * 195.9977 * t);
+      return chord * (0.18 + 0.82 * Math.exp(-12 * (t % (60 / bpm))));
+    });
+    const scan = analyzeSamples([samples], rate);
+    assert.ok(
+      Math.abs(scan.bpm - bpm) <= 1,
+      bpm + " BPM over " + seconds + "s read " + scan.bpm,
+    );
+  }
+});
+
+test("preserves the quarter-note tempo of the syncopated demo beat", () => {
+  const wav = demoWav(false);
+  const samples = Float32Array.from(
+    { length: (wav.length - 44) / 4 },
+    (_, i) => wav.readInt16LE(44 + i * 4) / 32768,
+  );
+  assert.equal(analyzeSamples([samples], rate).bpm, 108);
 });
 
 test("extracts title and musical tags from an ID3-tagged export; bounded parsing tolerates damaged tags", () => {
