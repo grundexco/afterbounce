@@ -116,8 +116,25 @@ async function browserCheck() {
     recipe.settings.palette !== "ice"
   )
     throw Error("Recipe source");
-  if ((await (await guestAudio(first)).text()) !== "guest audio fixture")
-    throw Error("Original blob after reload");
+  const stored = await guestAudio(first);
+  if (stored.type !== "audio/wav" || (await stored.text()) !== "guest audio fixture")
+    throw Error("Original audio bytes or MIME type changed after reload");
+  const oldLibrary = await new Promise((resolve, reject) => {
+    const request = indexedDB.open("afterbounce-guest", 2);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const legacyKey = "legacy-blob-format";
+  await new Promise((resolve, reject) => {
+    const tx = oldLibrary.transaction("audio", "readwrite");
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore("audio").put(audio.slice(0, audio.size, audio.type), legacyKey);
+  });
+  oldLibrary.close();
+  const legacy = await guestAudio(legacyKey);
+  if (legacy.type !== stored.type || (await legacy.text()) !== (await stored.text()))
+    throw Error("A recording from a previous release could not be reopened");
   const [project] = await api("projects");
   if (project.id !== projectId || project.track_ids[0] !== track.id)
     throw Error("Project after reload");
