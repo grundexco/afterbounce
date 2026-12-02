@@ -27,6 +27,19 @@ async function handle(req, context) {
     const store = await import("../../../lib/store.mjs");
     const { path: p } = await context.params;
     const method = req.method;
+    if (p[0] === "projects") {
+      if (p.length === 1 && method === "GET") return json(store.listProjects());
+      if (p.length === 1 && method === "POST")
+        return json(store.saveProject((await req.json()).name));
+      if (p.length === 2 && method === "PATCH")
+        return json(store.saveProject((await req.json()).name, p[1]));
+      if (
+        p.length === 4 &&
+        p[2] === "tracks" &&
+        ["PUT", "DELETE"].includes(method)
+      )
+        return json(store.fileTrack(p[1], p[3], method === "DELETE"));
+    }
     if (p[0] === "library" && method === "GET") return json(store.library());
     if (p[0] === "tracks" && p.length === 2 && method === "GET")
       return json(store.getTrack(p[1]));
@@ -157,4 +170,10 @@ function jsonError(error, status) {
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }
-export { handle as GET, handle as POST, handle as PATCH };
+export {
+  handle as GET,
+  handle as POST,
+  handle as PATCH,
+  handle as PUT,
+  handle as DELETE,
+};

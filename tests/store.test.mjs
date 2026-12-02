@@ -204,3 +204,37 @@ test("multipart upload creates a playable track; metadata and resolution persist
   store.editVersion(t.current_version_id, { bpm: 121, musical_key: "C minor" });
   assert.equal(store.getTrack(t.id).versions[0].bpm, 121);
 });
+
+test("project filing survives revisions and moving a track preserves its exact source mix", () => {
+  const first = store.saveProject("  Side A  ");
+  const second = store.saveProject("Side B");
+  const track = store.addAudio({
+    title: "First cut",
+    bytes: wav(),
+    filename: "cut.wav",
+    projectId: first.id,
+  });
+  const files = (id) =>
+    store.listProjects().find((project) => project.id === id).track_ids;
+  assert.deepEqual(files(first.id), [track.id]);
+  store.addAudio({
+    trackId: track.id,
+    projectId: second.id,
+    bytes: wav(554),
+    filename: "cut2.wav",
+  });
+  assert.deepEqual(files(first.id), [track.id]);
+  store.fileTrack(second.id, track.id);
+  store.fileTrack(first.id, track.id, true);
+  store.saveProject("Side B masters", second.id);
+  assert.deepEqual(files(first.id), []);
+  assert.deepEqual(files(second.id), [track.id]);
+  assert.equal(
+    store.getTrack(track.id).versions.at(-1).id,
+    track.current_version_id,
+  );
+  store.fileTrack(second.id, track.id, true);
+  assert.deepEqual(files(second.id), []);
+  assert.throws(() => store.saveProject(" "));
+  assert.throws(() => store.fileTrack("missing", track.id));
+});
