@@ -14,6 +14,7 @@ import {
   ImportSurface,
   ProjectForm,
   ProjectShelf,
+  useAudioDrop,
 } from "./library/project-browser";
 import { useLocalProducerName } from "./local-profile";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
@@ -282,6 +283,7 @@ export default function Workspace({
   const [projectId, setProjectId] = useState("");
   const [browsing, setBrowsing] = useState(true);
   const [initialFiles, setInitialFiles] = useState([]);
+  const ledgerDrop = useAudioDrop(startImport);
   const currentProject = projects.find((p) => p.id === projectId);
   const projectTracks = useMemo(
     () =>
@@ -969,7 +971,13 @@ export default function Workspace({
             }
           >
             {!shared && browsing && (
-              <section className="track-panel" aria-label="Track library">
+              <section
+                className={
+                  "track-panel" + (ledgerDrop.over ? " drag-active" : "")
+                }
+                aria-label="Track library"
+                {...ledgerDrop.handlers}
+              >
                 <div className="list-heading">
                   <h2>Tracks</h2>
                   <div className="search">
@@ -992,6 +1000,12 @@ export default function Workspace({
                   </div>
                 </div>
                 <div className="browse-controls">
+                  <span className="ledger-drop-hint" role="status">
+                    <Icon name="upload" size={14} />
+                    {ledgerDrop.over
+                      ? "Release to review audio"
+                      : "Drop audio here to add tracks"}
+                  </span>
                   <label>
                     <span>Sort</span>
                     <select
@@ -1750,6 +1764,11 @@ export default function Workspace({
             if (!busy) setModal(null);
           }}
         >
+          {modal === "upload" && currentProject && (
+            <p className="import-context">
+              Adding to <strong>{currentProject.name}</strong>
+            </p>
+          )}
           <UploadForm
             track={modal === "revision" ? track : null}
             startWithDemo={modal === "demo"}

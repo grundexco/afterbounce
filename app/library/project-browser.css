@@ -251,6 +251,22 @@
   background: transparent;
   border: 0;
 }
+.library-index .track-panel.drag-active {
+  outline: 2px dashed var(--mint);
+  outline-offset: 5px;
+  background: color-mix(in srgb, var(--mint) 6%, var(--bg));
+}
+.ledger-drop-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.drag-active .ledger-drop-hint {
+  color: var(--mint);
+}
 .library-index .list-heading {
   border-bottom: 1px solid var(--line);
   padding: 0 0 12px;

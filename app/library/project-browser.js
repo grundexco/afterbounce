@@ -57,6 +57,38 @@ export function ProjectShelf({ projects, onOpen, onNew, renderSleeve }) {
   );
 }
 
+export function useAudioDrop(onImport) {
+  // Native file drags cross child rows and controls before leaving the section.
+  const depth = useRef(0);
+  const [over, setOver] = useState(false);
+  const handlers = {
+    onDragEnter(event) {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      depth.current++;
+      setOver(true);
+    },
+    onDragOver(event) {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave() {
+      depth.current = Math.max(0, depth.current - 1);
+      if (!depth.current) setOver(false);
+    },
+    onDrop(event) {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      depth.current = 0;
+      setOver(false);
+      const files = Array.from(event.dataTransfer.files);
+      if (files.length) onImport(files);
+    },
+  };
+  return { over, handlers };
+}
+
 export function ImportSurface({
   guest,
   project,
@@ -65,35 +97,11 @@ export function ImportSurface({
   hasTracks,
 }) {
   const picker = useRef(null);
-  const depth = useRef(0);
-  const [over, setOver] = useState(false);
+  const { over, handlers } = useAudioDrop(onImport);
   return (
     <section
       className={"import-surface" + (over ? " drag-active" : "")}
-      onDragEnter={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
-          e.preventDefault();
-          depth.current++;
-          setOver(true);
-        }
-      }}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-        }
-      }}
-      onDragLeave={() => {
-        depth.current = Math.max(0, depth.current - 1);
-        if (!depth.current) setOver(false);
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        depth.current = 0;
-        setOver(false);
-        if (e.dataTransfer.files.length)
-          onImport(Array.from(e.dataTransfer.files));
-      }}
+      {...handlers}
     >
       <div className="blank-sleeve" aria-hidden="true">
         <div className="blank-disc" />
