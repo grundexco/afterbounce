@@ -1,5 +1,11 @@
 # Afterbounce verification
 
+## WebKit guest storage and account confirmation — December 2, 2026
+
+In a fresh WebKit session on macOS, importing a WAV stalled while IndexedDB saved the file. The fix stores the audio bytes and MIME type together. The production guest test imported a recording, saved a visualizer, uploaded a revision, reloaded and played the original hook. Clearing the library in another tab stopped playback. The browser made no private API requests. A second test posted and played notes at two and seven seconds, then retried a blocked playback request. Light, Dark and System also passed in WebKit. An automated Chromium test reopens audio from both storage formats. [Guest storage fix](https://github.com/grundexco/afterbounce/commit/5e5c42f)
+
+A fresh browser on production redeemed a provider-issued signup token, completed onboarding and returned to the requested workspace with both query parameters. A separate recovery test saved a new password, rejected the old password and signed in again. Both tests used disposable accounts and links built from the repository templates. Delivery to an external inbox remains a separate sender check. [Signup and onboarding](https://github.com/grundexco/afterbounce/commit/4f81d6d) · [Recovery](https://github.com/grundexco/afterbounce/commit/3e9dbd4)
+
 ## Light mode, first-share links and producer workflows — December 2, 2026
 
 The first-share release passed all 53 automated tests, the production build and the signed-out route checks. Browser checks used generated recordings and disposable accounts and sessions. [Live app](https://afterbounce.vercel.app) · [First-share fix](https://github.com/grundexco/afterbounce/commit/14dfbc0)
