@@ -41,6 +41,6 @@ In hosted mode, the browser sends audio directly to private Supabase Storage. Th
 
 ## Verification and sources
 
-Run `npm test` and `npm run build`. Automated checks cover library and revision integrity, concurrent saves, guest-link boundaries, direct-upload retry, authentication helpers, renderer behavior and exact hook ranges. The IndexedDB regression uses a disposable Chromium profile. Set `AFTERBOUNCE_TEST_CHROME` to your Chromium executable if it is installed outside the standard paths. GitHub runs the checks on pushes and pull requests. [Design references](DESIGN.md) · [Earlier local prototype review](REVIEW.md).
+Run `npm test` and `npm run build`. Automated checks cover library and revision integrity, concurrent saves, guest-link boundaries, direct-upload retry, authentication helpers, renderer behavior and exact hook ranges. The IndexedDB regression uses a disposable Chromium profile. Set `AFTERBOUNCE_TEST_CHROME` to your Chromium executable if it is installed outside the standard paths. GitHub runs the checks on pushes and pull requests. [Design references](DESIGN.md) · [Independent reviews and production checks](REVIEW.md).
 
 Course references include [Kwon’s Git and GitHub walkthrough](https://wsu.instructure.com/courses/1886734/files/156805672), [Supabase and Vercel walkthrough, slides 25 and 36–43](https://wsu.instructure.com/courses/1886734/files/156864430), [revised guide](https://wsu.instructure.com/courses/1886734/files/156441279) and [Stage 2 form](https://wsu.instructure.com/courses/1886734/files/156441281).

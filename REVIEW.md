@@ -1,4 +1,20 @@
-# Local prototype review — December 1, 2026
+# Afterbounce verification
+
+## Guest-first production release — December 1, 2026
+
+The app release at `3174b45` passed 44 automated tests and a production build. Five independent reviewers rated the workflows below after reproducing issues and retesting the fixes. Tests used synthetic recordings. [Production guest workspace](https://afterbounce.vercel.app/try) · [Application commit](https://github.com/grundexco/afterbounce/commit/3174b45) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46800744016)
+
+| Review | Score | Observed result |
+| --- | --- | --- |
+| Producer workflow | 10/10 | A note at 0:04 and a 3.2–9.5 second Ribbon hook reopened on the original mix after a revision and reload. Returning from the studio restored the project. |
+| Audio import | 10/10 | Five supported formats imported. A synthetic 120 BPM phrase retained its tempo at seven durations from 7.5 to 120 seconds. Embedded MP3 tags and edits survived a reload. |
+| Desktop, phone and keyboard navigation | 10/10 | A 390 px screen showed two full-width track rows. Opening a track moved keyboard focus to its title. Returning restored focus to the same row. |
+| Profiles, settings and privacy | 10/10 | A guest reset cleared saved and unsaved profile details in another open tab while preserving the separate local producer profile. Theme and motion preferences persisted. |
+| Guest-first release | 10/10 | The production guest workflow completed without private API requests or browser errors. Signup and recovery disclosed team-only email delivery before data entry. |
+
+A separate live test created a temporary producer and verified private storage uploads, project membership across retries, timestamped listener feedback, revision history and a mix-bound visualizer. The public artist page returned 404 while private. Publishing made it visible, and revoking its featured mix removed that link. The test removed its temporary account and synthetic recordings. Public email registration awaits a custom sender by Michael’s choice.
+
+## Earlier local prototype review — December 1, 2026
 
 Five independent reviewer agents examined Afterbounce from different perspectives. All ultimately rated the scoped local prototype 10/10 after findings were repaired. These are qualitative reviews of the requested local workflow, not a certification of production readiness or a prediction of an instructor grade.
 
