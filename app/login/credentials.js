@@ -21,8 +21,8 @@ const views = {
   },
 };
 
-export default function Credentials({ next, linkError }) {
-  const [mode, setMode] = useState("signin");
+export default function Credentials({ next, linkError, initialMode = "signin" }) {
+  const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);

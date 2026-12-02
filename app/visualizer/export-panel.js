@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exportHook, recordingFormat } from "../../lib/export-hook.js";
 
-export default function ExportPanel({ recipe, dirty, pausePreview }) {
+export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl }) {
   const [format, setFormat] = useState(null);
   const [job, setJob] = useState(null);
   const [message, setMessage] = useState("");
@@ -27,7 +27,7 @@ export default function ExportPanel({ recipe, dirty, pausePreview }) {
   );
 
   async function record() {
-    if (!format || dirty || active.current) return;
+    if (!format || !sourceUrl || dirty || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     pausePreview();
@@ -40,6 +40,7 @@ export default function ExportPanel({ recipe, dirty, pausePreview }) {
         format,
         controller.signal,
         (progress) => setJob({ label, progress }),
+        sourceUrl,
       );
       if (!controller.signal.aborted) {
         const extension = video.type.includes("mp4") ? "mp4" : "webm";
@@ -103,7 +104,7 @@ export default function ExportPanel({ recipe, dirty, pausePreview }) {
         !currentReady && (
           <button
             className="button secondary"
-            disabled={!format || dirty}
+            disabled={!format || !sourceUrl || dirty}
             onClick={record}
           >
             Export hook video

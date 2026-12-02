@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import LocalProfile, { useLocalProducerName } from "./local-profile";
+import { guestApi, useGuestAudio } from "../lib/guest-api";
 import { uploadHostedAudio } from "../lib/hosted-upload";
 import { preciseTime } from "../lib/hook-range";
 
@@ -141,7 +142,7 @@ function Cover({ track, small = false }) {
     </div>
   );
 }
-async function api(url, method = "GET", data) {
+async function networkApi(url, method = "GET", data) {
   const r = await fetch("/api/" + url, {
     method,
     headers:
@@ -207,13 +208,17 @@ function Modal({ title, onClose, children }) {
 export default function Workspace({
   shareToken,
   hosted = false,
+  guest = false,
+  canSignIn = true,
   account = null,
 }) {
   const shared = !!shareToken;
-  const localProfile = useLocalProducerName(!hosted && !shared);
+  const api = guest ? guestApi : networkApi;
+  const studioPath = guest ? "/try/visualizer/" : "/visualizer/";
+  const localProfile = useLocalProducerName(!hosted && !shared && !guest);
   const displayName = hosted
     ? account?.displayName || "Producer"
-    : localProfile.name;
+    : guest ? "Guest producer" : localProfile.name;
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
     [versionId, setVersionId] = useState(null);
@@ -256,6 +261,7 @@ export default function Workspace({
   const version =
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
+  const guestSource = useGuestAudio(guest ? version?.id : null);
   noteScope.current = { versionId: version?.id, body: note };
   const refresh = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -281,7 +287,7 @@ export default function Workspace({
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [shareToken, shared]);
+  }, [api, shareToken, shared]);
   useEffect(() => {
     if (!shared) {
       const params = new URLSearchParams(window.location.search);
@@ -436,6 +442,7 @@ export default function Workspace({
     }
   }
   function audioUrl(v, download = false) {
+    if (guest) return guestSource?.url;
     return (
       "/api/audio/" +
       v.id +
@@ -521,6 +528,19 @@ export default function Workspace({
 
   const identity = {
     name: displayName,
+    guest,
+    canSignIn,
+    onClearGuest: async () => {
+      if (!guest || !window.confirm("Clear this guest workspace? All tracks, audio, revisions, notes, projects and visualizers saved in this browser will be deleted.")) return;
+      try {
+        await api("library", "DELETE");
+        audio.current?.pause();
+        leavingNotes.current = true;
+        window.location.replace("/try");
+      } catch (err) {
+        setError(err.message);
+      }
+    },
     account: hosted ? account : null,
     onProfile: () => setModal("profile"),
     onShared: () => {
@@ -835,7 +855,7 @@ export default function Workspace({
                     <button
                       className="button primary share-button"
                       onClick={() =>
-                        action(async () => {
+                        guest ? setModal("guest-share") : action(async () => {
                           if (!track.share_token)
                             await api("tracks/" + track.id + "/share", "POST", {
                               enabled: true,
@@ -857,7 +877,7 @@ export default function Workspace({
                     <a
                       className="button secondary"
                       href={
-                        "/visualizer/" +
+                        studioPath +
                         version.id +
                         "?start=" +
                         time.toFixed(2)
@@ -878,6 +898,7 @@ export default function Workspace({
                   <a
                     className="button quiet download-button"
                     href={audioUrl(version, true)}
+                    download={guest ? version.filename : undefined}
                   >
                     <Icon name="download" size={17} />
                     Download {version.label}
@@ -1082,7 +1103,7 @@ export default function Workspace({
                         <a
                           onClick={guardLeave}
                           href={
-                            "/visualizer/" +
+                            studioPath +
                             version.id +
                             "?start=" +
                             time.toFixed(2)
@@ -1099,7 +1120,7 @@ export default function Workspace({
                               className="saved-visualizer"
                               onClick={guardLeave}
                               href={
-                                "/visualizer/" + v.id + "?recipe=" + recipe.id
+                                studioPath + v.id + "?recipe=" + recipe.id
                               }
                             >
                               <span>{recipe.settings.aspect}</span>
@@ -1278,13 +1299,14 @@ export default function Workspace({
           <span>Afterbounce</span>
         </footer>
       </main>
+      {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
       {toast && (
         <div className="toast" role="status">
           <Icon name="check" size={17} />
           {toast}
         </div>
       )}
-      {!hosted && !shared && modal === "profile" && (
+      {!hosted && !guest && !shared && modal === "profile" && (
         <LocalProfile
           name={localProfile.name}
           onSave={localProfile.saveName}
@@ -1353,6 +1375,22 @@ export default function Workspace({
               setToast("Track details saved.");
             }}
           />
+        </Modal>
+      )}
+      {modal === "guest-share" && track && (
+        <Modal title="Share a listening link" onClose={() => setModal(null)}>
+          <p className="modal-description">
+            This mix is saved in this browser. To give someone a listening link,
+            add its audio to your account library, then choose Share track there.
+          </p>
+          {canSignIn ? (
+            <div className="track-actions">
+              <a className="button primary" href="/login?mode=register" onClick={guardLeave}>Create an account</a>
+              <a className="button quiet" href="/login" onClick={guardLeave}>Sign in</a>
+            </div>
+          ) : (
+            <p className="field-help">Accounts are available on the hosted site.</p>
+          )}
         </Modal>
       )}
       {modal === "share" && track && (

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
+import { guestApi, useGuestAudio } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
 import { frameSizes } from "../../lib/export-hook";
 import { presetHook, resizeHook, preciseTime } from "../../lib/hook-range";
@@ -24,7 +25,7 @@ const recipeDraft = (r) => ({
   end: r.end,
   settings: r.settings,
 });
-async function request(path, method = "GET", body) {
+async function networkRequest(path, method = "GET", body) {
   const response = await fetch("/api/" + path, {
     method,
     cache: "no-store",
@@ -256,7 +257,10 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
   );
 }
 
-export default function VisualizerEditor({ versionId, hosted = false }) {
+export default function VisualizerEditor({ versionId, hosted = false, guest = false }) {
+  const request = guest ? guestApi : networkRequest;
+  const libraryPath = guest ? "/try" : "/";
+  const guestSource = useGuestAudio(guest ? versionId : null);
   const [track, setTrack] = useState(null),
     [draft, setDraft] = useState(null),
     [saved, setSaved] = useState(null),
@@ -354,7 +358,7 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
     return () => {
       active = false;
     };
-  }, [versionId]);
+  }, [request, versionId]);
   useEffect(() => {
     if (!track) return;
     const timer = setInterval(
@@ -365,7 +369,7 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
       10000,
     );
     return () => clearInterval(timer);
-  }, [track?.id]);
+  }, [request, track?.id]);
   useEffect(() => {
     const warn = (e) => {
       if (dirty && !leaving.current) {
@@ -556,11 +560,11 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
     }
     leaving.current = true;
   }
-  const libraryHref = track ? "/?track=" + track.id + "&mix=" + versionId : "/";
+  const libraryHref = track ? libraryPath + "?track=" + track.id + "&mix=" + versionId : libraryPath;
   if (loading)
     return (
       <main className="studio-state">
-        <a href="/">Afterbounce</a>
+        <a href={libraryPath}>Afterbounce</a>
         <div className="studio-loading" />
         <p>Opening your mix…</p>
       </main>
@@ -570,7 +574,7 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
       <main className="studio-state">
         <h1>Unable to open visualizer</h1>
         <p role="alert">{error}</p>
-        <a href="/" className="button primary">
+        <a href={libraryPath} className="button primary">
           Return to library
         </a>
         <footer>Made for MIS325.</footer>
@@ -579,10 +583,11 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
   const old = track.current_version_id !== version.id;
   return (
     <main className="visualizer-studio">
+      {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
       <audio
         ref={audio}
         crossOrigin="anonymous"
-        src={"/api/audio/" + version.id}
+        src={guest ? guestSource?.url : "/api/audio/" + version.id}
         preload="metadata"
         onLoadedMetadata={(e) => {
           e.currentTarget.currentTime = draft.start;
@@ -623,7 +628,7 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
                 : saved
                   ? hosted
                     ? "Saved to library"
-                    : "Saved on this Mac"
+                    : guest ? "Saved in this browser" : "Saved on this Mac"
                   : "New visualizer"}
           </span>
           <button
@@ -968,6 +973,7 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
           {saved && (
             <ExportPanel
               key={version.id}
+              sourceUrl={guest ? guestSource?.url : "/api/audio/" + version.id}
               dirty={dirty}
               recipe={saved}
               pausePreview={() => audio.current?.pause()}
@@ -982,7 +988,7 @@ export default function VisualizerEditor({ versionId, hosted = false }) {
       </div>
       <footer className="studio-footer">
         <span>Made for MIS325.</span>
-        <span>{hosted ? "Private library" : "Local library"}</span>
+        <span>{hosted ? "Private library" : guest ? "Guest library" : "Local library"}</span>
       </footer>
     </main>
   );

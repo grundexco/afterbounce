@@ -15,6 +15,7 @@ export default async function LoginPage({ searchParams }) {
       {hasPublicConfig() ? (
         <Credentials
           next={authDestination(query.next)}
+          initialMode={query.mode === "register" ? "register" : "signin"}
           linkError={query.error === "link"}
         />
       ) : (
@@ -25,8 +26,8 @@ export default async function LoginPage({ searchParams }) {
           </p>
         </>
       )}
-      <a className="auth-demo" href="/demo">
-        Listen to a demo <span aria-hidden="true">↗</span>
+      <a className="auth-demo" href="/try">
+        Try the guest workspace <span aria-hidden="true">↗</span>
       </a>
     </AuthShell>
   );
