@@ -88,3 +88,26 @@
 .welcome-exit:hover {
   text-decoration: underline;
 }
+
+html[data-mode="light"] .welcome-progress li {
+  color: var(--muted);
+  border-color: var(--line);
+}
+html[data-mode="light"] .welcome-progress li[data-reached="true"] {
+  border-color: var(--mint);
+}
+html[data-mode="light"] .welcome-progress li[aria-current="step"] {
+  color: var(--mint);
+}
+html[data-mode="light"] :is(.welcome-start, .welcome-choice + .welcome-choice) {
+  border-color: var(--line);
+}
+html[data-mode="light"] :is(.welcome-choice small, .welcome-exit, .welcome-nav button) {
+  color: var(--muted);
+}
+html[data-mode="light"] .welcome-nav button:last-child {
+  color: var(--mint);
+}
+html[data-mode="light"] :is(.welcome-choice:enabled:hover, .welcome-choice:focus-visible) {
+  background: var(--darkmint);
+}

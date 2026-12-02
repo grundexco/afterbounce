@@ -379,3 +379,35 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+html[data-mode="light"] .preferences-bar {
+  background: var(--surface);
+}
+html[data-mode="light"] .pref-field :is(input, textarea, select),
+html[data-mode="light"] .settings-account-panel .auth-form input {
+  border-color: var(--control-line);
+}
+html[data-mode="light"] .pref-sleeves i {
+  border: 1px solid var(--sleeve-ground);
+}
+html[data-mode="light"] .pref-result[role="alert"] {
+  color: #933b23;
+}
+html[data-mode="light"] .palette-choice {
+  background: var(--surface);
+}
+html[data-mode="light"] .palette-choice:has(:checked) {
+  box-shadow: 0 0 0 1px var(--mint);
+}
+html[data-mode="light"] .palette-sample {
+  background: #d9e9dc;
+  color: #285b43;
+}
+html[data-mode="light"] .palette-graphite .palette-sample {
+  background: #dfe6ef;
+  color: #415572;
+}
+html[data-mode="light"] .palette-amber .palette-sample {
+  background: #f2e4c9;
+  color: #815118;
+}

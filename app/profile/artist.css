@@ -128,3 +128,12 @@
 .public-artist .artist-copy {
   padding: clamp(22px, 5vw, 42px);
 }
+
+html[data-mode="light"] .artist-link {
+  color: var(--mint);
+}
+html[data-mode="light"] .artist-feature:is(:hover, :focus-visible) strong {
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

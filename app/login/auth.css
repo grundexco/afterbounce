@@ -185,3 +185,28 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+html[data-mode="light"] .auth-shell {
+  background: var(--bg);
+  color: var(--text);
+}
+html[data-mode="light"] :is(.auth-header, .auth-footer) {
+  border-color: var(--line);
+}
+html[data-mode="light"] :is(.auth-lede, .auth-footer) {
+  color: var(--muted);
+}
+html[data-mode="light"] .auth-form input {
+  background: var(--surface);
+  border-color: var(--control-line);
+  color: var(--text);
+}
+html[data-mode="light"] .auth-action {
+  color: var(--on-accent);
+}
+html[data-mode="light"] .auth-action:enabled:hover {
+  background: color-mix(in srgb, var(--mint) 82%, var(--text));
+}
+html[data-mode="light"] .auth-alert {
+  color: #933b23;
+}
