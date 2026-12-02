@@ -293,6 +293,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   const [playing, setPlaying] = useState(false),
     [time, setTime] = useState(0),
     [loop, setLoop] = useState(true),
+    [auditionMix, setAuditionMix] = useState(false),
     [volume, setVolume] = useState(0.75),
     [animate, setAnimate] = useState(true),
     [rangeEditing, setRangeEditing] = useState({}),
@@ -313,7 +314,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     !!draft &&
     (JSON.stringify(draft) !== baseline ||
       Object.values(rangeEditing).some(Boolean));
-  latest.current = { draft, loop, playing, animate };
+  const previewStart = auditionMix ? 0 : draft?.start;
+  const previewEnd = auditionMix ? version?.duration : draft?.end;
+  latest.current = { draft, loop: !auditionMix && loop, playing, animate };
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     setAnimate(!preference.matches);
@@ -366,6 +369,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           setSaved(record);
           setBaseline(JSON.stringify(initial));
           setTime(initial.start);
+          setAuditionMix(false);
           setLoading(false);
         }
       } catch (e) {
@@ -440,12 +444,15 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       const el = audio.current,
         d = latest.current.draft;
       if (el && !el.paused) {
-        if (el.currentTime >= d.end || el.currentTime < d.start - 0.05) {
+        if (
+          el.currentTime >= previewEnd ||
+          el.currentTime < previewStart - 0.05
+        ) {
           if (latest.current.loop) {
-            el.currentTime = d.start;
+            el.currentTime = previewStart;
           } else {
             el.pause();
-            el.currentTime = d.end;
+            el.currentTime = previewEnd;
           }
         }
         if (performance.now() - lastClock.current > 100) {
@@ -467,7 +474,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       drawVisualizer(c.getContext("2d"), {
         width,
         height,
-        time: latest.current.animate ? el?.currentTime || d.start : d.start,
+        time: latest.current.animate
+          ? (el?.currentTime ?? previewStart)
+          : previewStart,
         frequencyData:
           latest.current.animate && el && !el.paused
             ? buffer.current
@@ -479,7 +488,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           0,
           Math.min(
             1,
-            ((el?.currentTime ?? d.start) - d.start) / (d.end - d.start),
+            ((el?.currentTime ?? previewStart) - previewStart) /
+              (previewEnd - previewStart),
           ),
         ),
       });
@@ -487,7 +497,15 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [draft, playing, playing ? null : time, animate, version?.id]);
+  }, [
+    draft,
+    playing,
+    playing ? null : time,
+    animate,
+    previewStart,
+    previewEnd,
+    version?.id,
+  ]);
   function change(fields) {
     setDraft((d) => ({ ...d, ...fields }));
     setNotice("");
@@ -497,18 +515,40 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     setDraft((d) => ({ ...d, settings: { ...d.settings, ...fields } }));
     setNotice("");
   }
-  function seek(n) {
-    const t = Math.max(draft.start, Math.min(n, draft.end));
-    if (audio.current) audio.current.currentTime = t;
-    setTime(t);
+  function seek(position) {
+    if (audio.current) audio.current.currentTime = position;
+    setTime(position);
+  }
+  function choosePreview(fullMix) {
+    setAuditionMix(fullMix);
+    const position = audio.current?.currentTime ?? time;
+    if (!fullMix && (position < draft.start || position >= draft.end))
+      seek(draft.start);
+  }
+  function setHookAtPlayhead() {
+    const position = audio.current?.currentTime ?? time;
+    const range = presetHook(
+      position,
+      draft.end - draft.start,
+      version.duration,
+    );
+    applyRange(range);
+    setAuditionMix(false);
+    seek(range.start);
+    transport.current?.focus();
+    setNotice(
+      `Hook set to ${preciseTime(range.start)}–${preciseTime(range.end)}.`,
+    );
   }
   function updateRange(range) {
     change(range);
     const el = audio.current;
-    if (el && (el.currentTime < range.start || el.currentTime > range.end)) {
-      el.currentTime = range.start;
-      setTime(range.start);
-    }
+    if (
+      !auditionMix &&
+      el &&
+      (el.currentTime < range.start || el.currentTime > range.end)
+    )
+      seek(range.start);
   }
   function applyRange(range) {
     setRangeEditing({});
@@ -536,8 +576,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         wave.current = new Uint8Array(an.fftSize);
       }
       await context.current.resume();
-      if (el.currentTime < draft.start || el.currentTime >= draft.end - 0.05)
-        el.currentTime = draft.start;
+      if (el.currentTime < previewStart || el.currentTime >= previewEnd - 0.05)
+        seek(previewStart);
       await el.play();
       setError("");
     } catch {
@@ -618,6 +658,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     );
   const old = track.current_version_id !== version.id;
   const barLengths = barPresets(version.bpm, version.duration);
+  const previewLabel = auditionMix ? "full mix" : "hook";
   return (
     <main className="visualizer-studio">
       {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
@@ -630,9 +671,12 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           e.currentTarget.currentTime = draft.start;
         }}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPause={(e) => {
+          setPlaying(false);
+          setTime(e.currentTarget.currentTime);
+        }}
         onEnded={() => {
-          if (loop) {
+          if (loop && !auditionMix) {
             audio.current.currentTime = draft.start;
             audio.current.play().catch(() => setPlaying(false));
           } else setPlaying(false);
@@ -716,7 +760,30 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           aria-label="Preview and hook selection"
         >
           <div className="stage-caption">
-            <span>LIVE PREVIEW</span>
+            <div
+              className="preview-scope"
+              role="radiogroup"
+              aria-label="Preview range"
+            >
+              <label>
+                <input
+                  type="radio"
+                  name="preview-range"
+                  checked={!auditionMix}
+                  onChange={() => choosePreview(false)}
+                />
+                <span>Hook</span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="preview-range"
+                  checked={auditionMix}
+                  onChange={() => choosePreview(true)}
+                />
+                <span>Full mix</span>
+              </label>
+            </div>
             <span>{draft.settings.aspect} / AUDIO REACTIVE</span>
           </div>
           <div
@@ -741,7 +808,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   transport.current?.focus();
                   play();
                 }}
-                aria-label="Play hook preview"
+                aria-label={`Play ${previewLabel} preview`}
               >
                 <span aria-hidden="true">▶</span>
               </button>
@@ -751,10 +818,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             className="preview-scrubber"
             aria-label="Preview position"
             type="range"
-            min={draft.start}
-            max={draft.end}
+            min={previewStart}
+            max={previewEnd}
             step=".01"
-            value={Math.max(draft.start, Math.min(time, draft.end))}
+            value={Math.max(previewStart, Math.min(time, previewEnd))}
+            aria-valuetext={preciseTime(time)}
             onChange={(e) => seek(Number(e.target.value))}
           />
           <div className="preview-transport">
@@ -762,21 +830,31 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               ref={transport}
               className="button secondary"
               onClick={play}
-              aria-label={playing ? "Pause hook" : "Play hook"}
+              aria-label={`${playing ? "Pause" : "Play"} ${previewLabel}`}
             >
-              {playing ? "Pause" : "Play hook"}
+              {playing ? "Pause" : `Play ${previewLabel}`}
             </button>
             <span className="preview-clock">
-              {preciseTime(time)} <span>/ {preciseTime(draft.end)}</span>
+              {preciseTime(time)} <span>/ {preciseTime(previewEnd)}</span>
             </span>
-            <label className="loop-setting">
-              <input
-                type="checkbox"
-                checked={loop}
-                onChange={(e) => setLoop(e.target.checked)}
-              />
-              Loop hook
-            </label>
+            {auditionMix ? (
+              <button
+                className="place-hook"
+                onClick={setHookAtPlayhead}
+                disabled={saving}
+              >
+                Set hook at playhead
+              </button>
+            ) : (
+              <label className="loop-setting">
+                <input
+                  type="checkbox"
+                  checked={loop}
+                  onChange={(e) => setLoop(e.target.checked)}
+                />
+                Loop hook
+              </label>
+            )}
             <label className="studio-volume">
               Volume
               <input
@@ -805,7 +883,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               range={draft}
               time={time}
               onRange={applyRange}
-              onSeek={seek}
+              onSeek={(position) =>
+                seek(Math.max(previewStart, Math.min(position, previewEnd)))
+              }
               disabled={saving}
             />
             <div className="hook-controls">
