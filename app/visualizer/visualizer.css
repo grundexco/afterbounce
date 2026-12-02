@@ -1071,3 +1071,154 @@
   width: 100%;
   accent-color: #b2d8c6;
 }
+
+/* The light interface frames the same rendered artwork and export. */
+html[data-mode="light"] {
+  .visualizer-studio {
+    --studio-line: var(--line);
+    --studio-control-line: color-mix(in srgb, var(--muted) 65%, var(--line));
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .studio-header {
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+  }
+
+  .studio-inspector,
+  .preview-scope,
+  .hook-controls > label,
+  .studio-field input {
+    background: var(--surface);
+  }
+
+  .studio-source,
+  .visualizer-stage,
+  .studio-loading {
+    background: var(--panel);
+  }
+
+  .stage-play:focus-visible {
+    outline-color: #fffef8;
+  }
+
+  .visualizer-stage,
+  .export-panel,
+  .saved-visualizer {
+    border-color: var(--line);
+  }
+
+  :is(.studio-back, .studio-source strong, .preview-clock, .inspector-section h3,
+      .type-details summary, .title-toggle, .studio-field, .studio-field input,
+      .intensity-label, .animate-setting, .save-details strong, .loop-setting) {
+    color: var(--text);
+  }
+
+  :is(.stage-caption, .studio-save > span, .studio-source span, .studio-source p,
+      .preview-clock > span, .studio-volume, .hook-length small, .hook-controls > label,
+      .hook-controls label > span, .range-dash, .hook-help, .hook-ruler,
+      .style-options small, .palette-options small, .intensity-label > span,
+      .intensity-captions, .save-details p, .studio-footer, .studio-state p,
+      .saved-visualizer small, .visualizer-empty, .export-panel p, .export-hint) {
+    color: var(--muted);
+  }
+
+  :is(.studio-back:hover, .studio-heading > span, .studio-step, .hook-length,
+      .save-details .text-button, .export-panel .text-button, .saved-visualizers > header a,
+      .saved-visualizer > span) {
+    color: var(--mint);
+  }
+
+  .source-indicator,
+  .hook-handle {
+    background: var(--mint);
+  }
+  .source-indicator.old {
+    background: #955722;
+  }
+
+  .hook-wave {
+    background: var(--surface);
+    border-color: var(--studio-control-line);
+  }
+  .hook-wave rect {
+    fill: var(--mint);
+  }
+  .hook-shade {
+    background: color-mix(in srgb, var(--panel) 62%, transparent);
+  }
+  .hook-selection {
+    border-color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 12%, transparent);
+  }
+  .hook-handle span {
+    border-color: var(--on-accent);
+  }
+  .hook-drag:focus-visible {
+    outline-color: var(--mint);
+  }
+  .hook-playhead,
+  .hook-playhead::before {
+    background: #713d17;
+    box-shadow: 0 0 0 1px var(--surface);
+  }
+
+  :is(.studio-field input, .hook-presets button, .hook-controls > label,
+      .aspect-options button, .place-hook) {
+    border-color: var(--studio-control-line);
+  }
+  .studio-field input::placeholder {
+    color: var(--muted);
+  }
+
+  .hook-presets button,
+  .aspect-options button,
+  .style-options > button {
+    background: var(--bg);
+    color: var(--text);
+  }
+  .style-options > button,
+  .saved-visualizer > span:first-child {
+    border-color: var(--line);
+  }
+  :is(.hook-presets button, .aspect-options button, .style-options > button,
+      .saved-visualizer):hover {
+    background: var(--panel);
+  }
+  :is(.hook-presets, .aspect-options, .style-options) button[aria-pressed="true"] {
+    background: var(--darkmint);
+    border-color: var(--mint);
+    color: var(--mint);
+  }
+  .option-radio {
+    border-color: var(--studio-control-line);
+  }
+  .style-options > button[aria-pressed="true"] .option-radio {
+    border-color: var(--mint);
+    background: var(--mint);
+    box-shadow: inset 0 0 0 2px var(--darkmint);
+  }
+  .palette-options button > span {
+    border-color: var(--surface);
+    outline-color: var(--line);
+  }
+  .palette-options button[aria-pressed="true"] > span {
+    outline: 2px solid var(--mint);
+  }
+  :is(.preview-scrubber, .inspector-section > input[type="range"],
+      .animate-setting input, .title-toggle input, .export-panel progress) {
+    accent-color: var(--mint);
+  }
+  .studio-message.success {
+    background: var(--darkmint);
+    color: var(--text);
+  }
+  .studio-message.error,
+  .time-field small {
+    background: #fae9dc;
+    color: #6d341b;
+  }
+  .hook-controls .time-field:has([aria-invalid="true"]) {
+    border-color: #9d502e;
+  }
+}
