@@ -4,6 +4,8 @@ import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import LocalProfile, { useLocalProducerName } from "./local-profile";
 import { guestApi, useGuestAudio } from "../lib/guest-api";
+import UploadForm from "./upload/upload-form";
+import { splitMood, withMood } from "../lib/audio-metadata.mjs";
 import { uploadHostedAudio } from "../lib/hosted-upload";
 import { preciseTime } from "../lib/hook-range";
 
@@ -1324,14 +1326,22 @@ export default function Workspace({
             track={modal === "revision" ? track : null}
             startWithDemo={modal === "demo"}
             busy={busy}
-            onSave={async (form) => {
+            onFinished={(count) => {
+              setModal(null);
+              setToast(
+                modal === "revision"
+                  ? "New mix saved. Earlier mixes and notes are intact."
+                  : count === 1 ? "Track added to your library." : count + " tracks added to your library.",
+              );
+            }}
+            onSave={async (form, index) => {
               if (
-                note &&
+                !index && note &&
                 !window.confirm(
                   "Uploading this audio will switch mixes and discard your unsent note. Continue?",
                 )
               )
-                return;
+                return false;
               setBusy(true);
               try {
                 const saved = hosted
@@ -1349,12 +1359,7 @@ export default function Workspace({
                 setLoading(false);
                 setSelected(saved.id);
                 setVersionId(saved.current_version_id);
-                setModal(null);
-                setToast(
-                  modal === "revision"
-                    ? "New mix saved. Earlier mixes and notes are intact."
-                    : "Track added to your library.",
-                );
+
               } finally {
                 setBusy(false);
               }
@@ -1483,190 +1488,8 @@ export default function Workspace({
   );
 }
 
-function UploadForm({ track, onSave, busy, startWithDemo = false }) {
-  const [filename, setFilename] = useState(""),
-    [demoFile, setDemoFile] = useState(null),
-    [preparingDemo, setPreparingDemo] = useState(false),
-    [error, setError] = useState("");
-  const editedFields = useRef(new Set());
-  const demoRequest = useRef(null);
-  const formRef = useRef(null);
-  const isRevision = Boolean(track);
-
-  // Only replace generated suggestions. Any field the producer has edited belongs to them.
-  const suggestFields = useCallback((form, suggestions) => {
-    for (const [name, value] of Object.entries(suggestions)) {
-      const field = form.elements.namedItem(name);
-      if (field && !editedFields.current.has(name)) field.value = value;
-    }
-  }, []);
-  const chooseDemo = useCallback(
-    async (form) => {
-      const request = new AbortController();
-      demoRequest.current = request;
-      setPreparingDemo(true);
-      setError("");
-      try {
-        const response = await fetch(
-          isRevision ? "/demo/audio/revision" : "/demo/audio/original",
-          { signal: request.signal },
-        );
-        if (!response.ok)
-          throw new Error(
-            "The demo beat could not load. Try again or choose an audio file.",
-          );
-        const bytes = await response.blob();
-        if (request.signal.aborted) return;
-        const name = isRevision ? "Relay-revision.wav" : "Relay-demo.wav";
-        const file = new File([bytes], name, { type: "audio/wav" });
-        form.elements.namedItem("file").value = "";
-        setDemoFile(file);
-        setFilename(name);
-        suggestFields(form, {
-          title: "Relay",
-          label: isRevision ? "Bass lift" : "First mix",
-          bpm: "108",
-          musical_key: "F minor",
-        });
-      } catch (err) {
-        if (!request.signal.aborted) setError(err.message);
-      } finally {
-        if (!request.signal.aborted) setPreparingDemo(false);
-      }
-    },
-    [isRevision, suggestFields],
-  );
-
-  useEffect(() => {
-    if (startWithDemo) chooseDemo(formRef.current);
-    return () => demoRequest.current?.abort();
-  }, [startWithDemo, chooseDemo]);
-
-  return (
-    <form
-      ref={formRef}
-      onInput={(event) => editedFields.current.add(event.target.name)}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy || preparingDemo) return;
-        setError("");
-        try {
-          const form = new FormData(e.currentTarget);
-          if (demoFile) form.set("file", demoFile);
-          await onSave(form);
-        } catch (err) {
-          setError(err.message);
-        }
-      }}
-    >
-      <p className="modal-description">
-        {track
-          ? "Add a revision to " +
-            track.title +
-            ". The listening link stays the same, and earlier notes keep their original mix."
-          : "A track is the home for your audio, revisions, and feedback."}
-      </p>
-      {track && <input type="hidden" name="trackId" value={track.id} />}
-      <label className="upload-zone">
-        <Icon name="upload" size={26} />
-        <strong>{filename || "Choose your audio file"}</strong>
-        <span>MP3, WAV, M4A, FLAC, OGG · up to 50 MB / 10 minutes</span>
-        <input
-          required={!demoFile}
-          disabled={busy}
-          type="file"
-          name="file"
-          aria-label="Audio file"
-          accept=".mp3,.wav,.m4a,.flac,.ogg"
-          onChange={(e) => {
-            const f = e.target.files[0];
-            if (!f) return;
-            demoRequest.current?.abort();
-            setPreparingDemo(false);
-            setDemoFile(null);
-            setFilename(f.name);
-            suggestFields(e.currentTarget.form, {
-              title: f.name.replace(/\.[^.]+$/, ""),
-              label: "",
-              bpm: "",
-              musical_key: "",
-            });
-          }}
-        />
-      </label>
-      <div className="demo-choice">
-        <button
-          type="button"
-          className="text-button"
-          onClick={(event) => chooseDemo(event.currentTarget.form)}
-          disabled={busy || preparingDemo}
-        >
-          {preparingDemo
-            ? "Loading demo…"
-            : track
-              ? "Use demo revision"
-              : "Use demo beat"}
-        </button>
-        <span>Synthetic audio · Relay</span>
-      </div>
-      {!track && (
-        <label className="field">
-          Track title
-          <input name="title" required maxLength={200} autoComplete="off" />
-        </label>
-      )}
-      <label className="field">
-        Mix name
-        <input
-          name="label"
-          maxLength={100}
-          placeholder={track ? "Mix " + (track.versions.length + 1) : "Mix 1"}
-        />
-      </label>
-      <div className="form-row">
-        <label className="field">
-          BPM
-          <input
-            type="number"
-            name="bpm"
-            min="20"
-            max="300"
-            step=".1"
-            placeholder="Optional"
-          />
-        </label>
-        <label className="field">
-          Key
-          <input name="musical_key" maxLength={16} placeholder="e.g. F minor" />
-        </label>
-      </div>
-      {!track && (
-        <label className="field">
-          Tags
-          <input
-            name="tags"
-            placeholder="synth, late night, mellow"
-            maxLength={300}
-          />
-        </label>
-      )}
-      <p className="field-help">Tempo and key are optional.</p>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <button className="button primary full" disabled={busy || preparingDemo}>
-        {busy
-          ? "Preparing audio and saving…"
-          : track
-            ? "Save new mix"
-            : "Add to library"}
-      </button>
-    </form>
-  );
-}
 function EditForm({ track, version, onSave }) {
+  const original = splitMood(track.tags);
   const [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
   return (
@@ -1676,6 +1499,9 @@ function EditForm({ track, version, onSave }) {
         const data = Object.fromEntries(new FormData(e.currentTarget));
         setSaving(true);
         try {
+          data.tags = withMood(data.tags, data.mood);
+          if (data.tags.length > 300) throw new Error("Shorten the tags and mood to 300 characters combined.");
+          delete data.mood;
           await onSave(data);
         } catch (err) {
           setError(err.message);
@@ -1694,8 +1520,12 @@ function EditForm({ track, version, onSave }) {
         />
       </label>
       <label className="field">
+        Mood
+        <input name="mood" defaultValue={original.mood} maxLength={40} />
+      </label>
+      <label className="field">
         Tags
-        <input name="tags" defaultValue={track.tags} maxLength={300} />
+        <input name="tags" defaultValue={original.tags} maxLength={300} />
       </label>
       <p className="modal-description">Musical details for {version.label}</p>
       <div className="form-row">
