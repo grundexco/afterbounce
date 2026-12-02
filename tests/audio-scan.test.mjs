@@ -122,6 +122,64 @@ test("extracts title and musical tags from an ID3-tagged export; bounded parsing
   });
 });
 
+test("reads typed MP3 user tags with native precedence and encoding-width separators", () => {
+  const frame = (id, bytes) => {
+    const header = Buffer.alloc(10);
+    header.write(id);
+    header.writeUInt32BE(bytes.length, 4);
+    return Buffer.concat([header, bytes]);
+  };
+  function tags(...frames) {
+    const fields = Buffer.concat(frames);
+    const header = Buffer.from([
+      73,
+      68,
+      51,
+      3,
+      0,
+      0,
+      0,
+      0,
+      fields.length >> 7,
+      fields.length & 127,
+    ]);
+    return readAudioTags(
+      Uint8Array.from(Buffer.concat([header, fields])).buffer,
+    );
+  }
+  const utf = (id, text) =>
+    frame(id, Buffer.concat([Buffer.from([3]), Buffer.from(text)]));
+  const custom = (desc, value) => utf("TXXX", desc + "\0" + value);
+  const le = Buffer.from("\ufeffinitial key\0\ufeffC minor", "utf16le");
+  const be = Buffer.from("Mood\0Sérène", "utf16le").swap16();
+  const fields = [
+    custom("BPM", "118.5"),
+    frame("TXXX", Buffer.concat([Buffer.from([1]), le])),
+    frame("TXXX", Buffer.concat([Buffer.from([2]), be])),
+  ];
+  assert.deepEqual(tags(...fields), {
+    bpm: 118.5,
+    musical_key: "C minor",
+    mood: "Sérène",
+  });
+  assert.deepEqual(tags(custom("KEY", "Gm"), custom("MOOD", "Spare")), {
+    musical_key: "Gm",
+    mood: "Spare",
+  });
+  const native = [
+    utf("TBPM", "104"),
+    utf("TKEY", "F minor"),
+    utf("TMOO", "Night"),
+  ];
+  const expected = { bpm: 104, musical_key: "F minor", mood: "Night" };
+  assert.deepEqual(tags(...fields, ...native), expected);
+  assert.deepEqual(tags(...native, ...fields), expected);
+  assert.deepEqual(
+    tags(utf("TXXX", "MISSING SEPARATOR"), custom("tempo", "invalid")),
+    {},
+  );
+});
+
 test("validates selection, respects cancellation and reuses analysis across save attempts", async (t) => {
   assert.throws(
     () => validateImport(new File(["a"], "film.wav", { type: "video/mp4" })),
