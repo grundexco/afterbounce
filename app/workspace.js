@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import LocalProfile, { useLocalProducerName } from "./local-profile";
-import { guestApi, useGuestAudio } from "../lib/guest-api";
+import { guestApi, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
 import UploadForm from "./upload/upload-form";
 import { splitMood, withMood } from "../lib/audio-metadata.mjs";
 import { uploadHostedAudio } from "../lib/hosted-upload";
@@ -313,15 +313,17 @@ export default function Workspace({
       } catch (err) {
         if (shared && [401, 403, 404].includes(err.status)) return;
       }
-      if (active) timer = setTimeout(poll, 5000);
+      if (!guest && active) timer = setTimeout(poll, 5000);
     };
+    const unsubscribe = guest ? watchGuestLibrary(poll) : undefined;
     poll();
     return () => {
+      unsubscribe?.();
       active = false;
       ++loadSequence.current;
       clearTimeout(timer);
     };
-  }, [refresh, shared]);
+  }, [guest, refresh, shared]);
   useEffect(() => {
     if (track && !versionId) setVersionId(track.current_version_id);
   }, [track, versionId]);

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
-import { guestApi, useGuestAudio } from "../../lib/guest-api";
+import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
 import { frameSizes } from "../../lib/export-hook";
 import { presetHook, resizeHook, preciseTime } from "../../lib/hook-range";
@@ -260,7 +260,6 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
 export default function VisualizerEditor({ versionId, hosted = false, guest = false }) {
   const request = guest ? guestApi : networkRequest;
   const libraryPath = guest ? "/try" : "/";
-  const guestSource = useGuestAudio(guest ? versionId : null);
   const [track, setTrack] = useState(null),
     [draft, setDraft] = useState(null),
     [saved, setSaved] = useState(null),
@@ -288,6 +287,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     leaving = useRef(false),
     lastClock = useRef(0);
   const version = track?.versions.find((v) => v.id === versionId);
+  const guestSource = useGuestAudio(guest ? version?.id : null);
   const dirty =
     !!draft &&
     (JSON.stringify(draft) !== baseline ||
@@ -361,15 +361,28 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }, [request, versionId]);
   useEffect(() => {
     if (!track) return;
-    const timer = setInterval(
-      () =>
-        request("tracks/" + track.id)
-          .then(setTrack)
-          .catch(() => {}),
-      10000,
-    );
-    return () => clearInterval(timer);
-  }, [request, track?.id]);
+    let active = true;
+    const refresh = async () => {
+      try {
+        const updated = await request("tracks/" + track.id);
+        if (active) setTrack(updated);
+      } catch (error) {
+        if (active && guest && error.status === 404) {
+          audio.current?.pause();
+          setError("This mix was removed from the guest library in another tab.");
+          setTrack(null);
+          setDraft(null);
+        }
+      }
+    };
+    const unsubscribe = guest ? watchGuestLibrary(refresh) : undefined;
+    const timer = guest ? undefined : setInterval(refresh, 10000);
+    return () => {
+      active = false;
+      unsubscribe?.();
+      clearInterval(timer);
+    };
+  }, [guest, request, track?.id]);
   useEffect(() => {
     const warn = (e) => {
       if (dirty && !leaving.current) {

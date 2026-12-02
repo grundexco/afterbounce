@@ -16,83 +16,172 @@ const executable = [
 
 // This runs inside a fresh Chromium profile. Reloading exercises actual IndexedDB and Blob persistence.
 async function browserCheck() {
-  const { storeGuestMix, guestRequest: api, guestAudio } = await import("/lib/guest-library.mjs");
-  const audio = new File(["guest audio fixture"], "Relay.wav", { type: "audio/wav" });
+  const {
+    storeGuestMix,
+    guestRequest: api,
+    guestAudio,
+  } = await import("/lib/guest-library.mjs");
+  const audio = new File(["guest audio fixture"], "Relay.wav", {
+    type: "audio/wav",
+  });
   const scan = { duration: 10, peaks: Array(160).fill(0.6) };
   const fixture = sessionStorage.getItem("fixture");
   if (!fixture) {
     const project = await api("projects", "POST", { name: "Sessions" });
-    const track = await storeGuestMix(audio, { title: "Relay", projectId: project.id }, scan);
+    const track = await storeGuestMix(
+      audio,
+      { title: "Relay", projectId: project.id },
+      scan,
+    );
     const first = track.current_version_id;
-    const note = await api("versions/" + first + "/comments", "POST", { author: "Guest", body: "Bring the kick up", time: 3 });
+    const note = await api("versions/" + first + "/comments", "POST", {
+      author: "Guest",
+      body: "Bring the kick up",
+      time: 3,
+    });
     const recipe = await api("versions/" + first + "/visualizers", "POST", {
-      name: "Intro", start: 1, end: 4,
-      settings: { palette: "ice", aspect: "9:16", style: "orbit", intensity: 0.5, title: "Relay", subtitle: "", showTitle: true },
+      name: "Intro",
+      start: 1,
+      end: 4,
+      settings: {
+        palette: "ice",
+        aspect: "9:16",
+        style: "orbit",
+        intensity: 0.5,
+        title: "Relay",
+        subtitle: "",
+        showTitle: true,
+      },
     });
     await storeGuestMix(audio, { trackId: track.id, label: "Revised" }, scan);
-    sessionStorage.setItem("fixture", JSON.stringify({ first, noteId: note.id, recipeId: recipe.id, projectId: project.id }));
+    sessionStorage.setItem(
+      "fixture",
+      JSON.stringify({
+        first,
+        noteId: note.id,
+        recipeId: recipe.id,
+        projectId: project.id,
+      }),
+    );
     location.reload();
     return;
   }
   const { first, noteId, recipeId, projectId } = JSON.parse(fixture);
   const [track] = await api("library");
-  if (track.current_version_id === first || track.versions[0].label !== "Revised") throw Error("Revision selection");
-  if (track.versions[1].comments[0].id !== noteId || track.versions[0].comments.length) throw Error("Original note isolation");
+  if (
+    track.current_version_id === first ||
+    track.versions[0].label !== "Revised"
+  )
+    throw Error("Revision selection");
+  if (
+    track.versions[1].comments[0].id !== noteId ||
+    track.versions[0].comments.length
+  )
+    throw Error("Original note isolation");
   const recipe = await api("visualizers/" + recipeId);
-  if (recipe.version_id !== first || recipe.start !== 1 || recipe.settings.palette !== "ice") throw Error("Recipe source");
-  if (await (await guestAudio(first)).text() !== "guest audio fixture") throw Error("Original blob after reload");
+  if (
+    recipe.version_id !== first ||
+    recipe.start !== 1 ||
+    recipe.settings.palette !== "ice"
+  )
+    throw Error("Recipe source");
+  if ((await (await guestAudio(first)).text()) !== "guest audio fixture")
+    throw Error("Original blob after reload");
   const [project] = await api("projects");
-  if (project.id !== projectId || project.track_ids[0] !== track.id) throw Error("Project after reload");
+  if (project.id !== projectId || project.track_ids[0] !== track.id)
+    throw Error("Project after reload");
   await api("projects/" + project.id + "/tracks/" + track.id, "DELETE");
-  if ((await api("projects"))[0].track_ids.length) throw Error("Project removal");
-  const attempts = await Promise.allSettled([1, 2].map((n) => api("visualizers/" + recipeId, "PATCH", { ...recipe, name: "Edit " + n })));
-  if (attempts.filter((r) => r.status === "rejected" && r.reason.status === 409).length !== 1) throw Error("Lost update");
+  if ((await api("projects"))[0].track_ids.length)
+    throw Error("Project removal");
+  const attempts = await Promise.allSettled(
+    [1, 2].map((n) =>
+      api("visualizers/" + recipeId, "PATCH", { ...recipe, name: "Edit " + n }),
+    ),
+  );
+  if (
+    attempts.filter((r) => r.status === "rejected" && r.reason.status === 409)
+      .length !== 1
+  )
+    throw Error("Lost update");
   await api("library", "DELETE");
-  if ((await api("library")).length || (await api("projects")).length) throw Error("Clear browser workspace");
-  try { await guestAudio(first); throw Error("Audio retained"); } catch (error) { if (error.status !== 404) throw error; }
+  if ((await api("library")).length || (await api("projects")).length)
+    throw Error("Clear browser workspace");
+  try {
+    await guestAudio(first);
+    throw Error("Audio retained");
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
   await fetch("/report", { method: "POST", body: "ok" });
 }
 
-test("guest audio, source-specific edits and project membership persist across a browser reload", {
-  skip: !executable && "Set AFTERBOUNCE_TEST_CHROME to run the IndexedDB checks.",
-  timeout: 20000,
-}, async (t) => {
-  const profile = await mkdtemp(path.join(tmpdir(), "afterbounce-guest-test-"));
-  const report = Promise.withResolvers();
-  const allowed = new Set(["/lib/guest-library.mjs", "/lib/hosted-validation.mjs", "/lib/recipe-validation.mjs"]);
-  const server = createServer(async (req, res) => {
-    if (req.url === "/report") {
-      const chunks = [];
-      for await (const part of req) chunks.push(part);
-      res.end("ok");
-      report.resolve(Buffer.concat(chunks).toString());
-    } else if (req.url === "/") {
-      res.writeHead(200, { "Content-Type": "text/html" });
-      res.end('<script type="module" src="/check.js"></script>');
-    } else if (req.url === "/check.js") {
-      res.writeHead(200, { "Content-Type": "text/javascript" });
-      res.end('(' + browserCheck + ')().catch(e => fetch("/report", {method:"POST", body:e.stack || String(e)}));');
-    } else if (allowed.has(req.url)) {
-      res.writeHead(200, { "Content-Type": "text/javascript" });
-      res.end(await readFile(new URL(".." + req.url, import.meta.url)));
-    } else {
-      res.writeHead(404).end();
-    }
-  });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const chrome = spawn(executable, [
-    "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run",
-    "--user-data-dir=" + profile, "http://127.0.0.1:" + server.address().port,
-  ], { stdio: "ignore" });
-  const stopped = new Promise((resolve) => chrome.once("close", resolve));
-  chrome.on("error", report.reject);
-  chrome.once("exit", (code) => report.reject(new Error("Browser closed before reporting (" + code + ").")));
-  t.after(async () => {
-    chrome.kill();
-    await stopped;
-    server.closeAllConnections();
-    server.close();
-    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
-  });
-  assert.equal(await report.promise, "ok");
-});
+test(
+  "guest audio, source-specific edits and project membership persist across a browser reload",
+  {
+    skip:
+      !executable && "Set AFTERBOUNCE_TEST_CHROME to run the IndexedDB checks.",
+    timeout: 20000,
+  },
+  async (t) => {
+    const profile = await mkdtemp(
+      path.join(tmpdir(), "afterbounce-guest-test-"),
+    );
+    const report = Promise.withResolvers();
+    const allowed = new Set([
+      "/lib/guest-library.mjs",
+      "/lib/hosted-validation.mjs",
+      "/lib/recipe-validation.mjs",
+    ]);
+    const server = createServer(async (req, res) => {
+      if (req.url === "/report") {
+        const chunks = [];
+        for await (const part of req) chunks.push(part);
+        res.end("ok");
+        report.resolve(Buffer.concat(chunks).toString());
+      } else if (req.url === "/") {
+        res.writeHead(200, { "Content-Type": "text/html" });
+        res.end('<script type="module" src="/check.js"></script>');
+      } else if (req.url === "/check.js") {
+        res.writeHead(200, { "Content-Type": "text/javascript" });
+        res.end(
+          "(" +
+            browserCheck +
+            ')().catch(e => fetch("/report", {method:"POST", body:e.stack || String(e)}));',
+        );
+      } else if (allowed.has(req.url)) {
+        res.writeHead(200, { "Content-Type": "text/javascript" });
+        res.end(await readFile(new URL(".." + req.url, import.meta.url)));
+      } else {
+        res.writeHead(404).end();
+      }
+    });
+    await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+    const chrome = spawn(
+      executable,
+      [
+        "--headless",
+        "--disable-gpu",
+        "--disable-background-networking",
+        "--no-first-run",
+        "--user-data-dir=" + profile,
+        "http://127.0.0.1:" + server.address().port,
+      ],
+      { stdio: "ignore" },
+    );
+    const stopped = new Promise((resolve) => chrome.once("close", resolve));
+    chrome.on("error", report.reject);
+    chrome.once("exit", (code) =>
+      report.reject(
+        new Error("Browser closed before reporting (" + code + ")."),
+      ),
+    );
+    t.after(async () => {
+      chrome.kill();
+      await stopped;
+      server.closeAllConnections();
+      server.close();
+      await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+    });
+    assert.equal(await report.promise, "ok");
+  },
+);
