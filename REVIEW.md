@@ -1,5 +1,19 @@
 # Afterbounce verification
 
+## Comparing revisions, auditioning hooks and choosing a look — December 1, 2026
+
+All 49 automated tests and the production build passed. The signed-out checks cover both the home page and the guest library. Browser tests used synthetic audio. [Application commit](https://github.com/grundexco/afterbounce/commit/4e8353e) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46830822389)
+
+| Independent review | Score | Observed result |
+| --- | --- | --- |
+| Revision comparison | 10/10 | Two nonadjacent mixes swapped at 4.30 seconds. Comparing to a shorter mix past its end paused at that endpoint. Cancelling a switch kept an unsent note. |
+| Comment playback and recovery | 10/10 | Both the timestamp and the waveform marker played the cue. A blocked attempt kept the selection. Retrying started playback and cleared its warning. Posting or resolving alone kept paused audio paused. |
+| Keyboard and small-screen audition | 10/10 | At 320 and 390 px, full-mix playback left a saved four-second hook intact. Placing it at the end preserved the entire phrase and returned focus to Play hook. |
+| Source fidelity in video export | 10/10 | After a revision and an audition outside the hook, the exported MP4 measured 2.015 seconds. Its audio matched the original two-second, 440 Hz hook across seven samples. This check ran locally in Chromium. |
+| Visualizer style choices | 10/10 | Three distinct previews changed with the palette. Signal and Ember reopened on the original mix at 1.25–5.25 seconds after a revision. Keyboard and phone checks passed. |
+
+In a separate production test, a signed-out listener posted a note at two seconds, then reopened the same link after the producer added another mix. The room opened the latest mix. Selecting the original brought back the note and played its cue. The saved visualizer also stayed with the original. The test removed its temporary producer and audio.
+
 ## Project imports, hook timing and library navigation — December 1, 2026
 
 The production guest workspace passed signed-out browser tests for all three changes using synthetic recordings. The build and all 49 automated tests passed. Five independent reviewers scored the specific workflows they checked. [Application commit](https://github.com/grundexco/afterbounce/commit/0a00c85) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46802721254)
