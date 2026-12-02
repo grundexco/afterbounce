@@ -613,6 +613,20 @@ export default function Workspace({
       setBusy(false);
     }
   }
+  function openSharing() {
+    if (guest || track.share_token) {
+      setModal(guest ? "guest-share" : "share");
+      return;
+    }
+    const id = track.id;
+    return action(async () => {
+      const saved = await api("tracks/" + id + "/share", "POST", { enabled: true });
+      setTracks((current) => current.map((item) =>
+        item.id === id ? { ...item, share_token: saved.share_token } : item,
+      ));
+      if (noteScope.current?.trackId === id) setModal("share");
+    });
+  }
   function seek(t) {
     if (audio.current) {
       audio.current.currentTime = t;
@@ -1235,21 +1249,8 @@ export default function Workspace({
                     <>
                       <button
                         className="button primary share-button"
-                        onClick={() =>
-                          guest
-                            ? setModal("guest-share")
-                            : action(async () => {
-                                if (!track.share_token)
-                                  await api(
-                                    "tracks/" + track.id + "/share",
-                                    "POST",
-                                    {
-                                      enabled: true,
-                                    },
-                                  );
-                                setModal("share");
-                              })
-                        }
+                        disabled={busy}
+                        onClick={openSharing}
                       >
                         <Icon name="link" size={17} />
                         Share track
@@ -1933,7 +1934,7 @@ export default function Workspace({
           )}
         </Modal>
       )}
-      {modal === "share" && track && (
+      {modal === "share" && track?.share_token && (
         <Modal title="Share track" onClose={() => setModal(null)}>
           <p className="modal-description">
             The link opens your latest mix. Earlier versions and their notes
