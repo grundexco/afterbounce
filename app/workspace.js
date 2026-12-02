@@ -30,6 +30,9 @@ import {
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
 
+const playbackError =
+  "Playback could not start. Reload this mix or try another audio export.";
+
 function Icon({ name, size = 20 }) {
   const paths = {
     play: <path d="m9 5 11 7-11 7Z" />,
@@ -623,11 +626,10 @@ export default function Workspace({
   async function startPlayback(el) {
     try {
       await el.play();
+      if (audio.current === el)
+        setError((current) => (current === playbackError ? "" : current));
     } catch (err) {
-      if (audio.current === el && err?.name !== "AbortError")
-        setError(
-          "Playback could not start. Reload this mix or try another audio export.",
-        );
+      if (audio.current === el && err?.name !== "AbortError") setError(playbackError);
     }
   }
   function togglePlay() {
