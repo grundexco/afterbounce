@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
+import StyleSample from "./style-sample";
 import { frameSizes } from "../../lib/export-hook";
 import {
   barPresets,
@@ -989,12 +990,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                     aria-pressed={draft.settings.style === s.id}
                     onClick={() => appearance({ style: s.id })}
                   >
-                    <span
-                      className={"style-sample sample-" + s.id}
-                      aria-hidden="true"
-                    >
-                      {s.id === "orbit" ? "◎" : s.id === "ribbon" ? "∿" : "▥"}
-                    </span>
+                    <StyleSample style={s.id} palette={draft.settings.palette} />
                     <span>
                       <strong>{s.name}</strong>
                       <small>{s.detail}</small>

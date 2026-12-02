@@ -515,11 +515,13 @@
   margin-top: 2px;
 }
 .style-sample {
-  width: 31px;
-  text-align: center;
-  font-size: 28px;
-  line-height: 1;
-  color: #bdd7c6;
+  display: block;
+  flex: 0 0 auto;
+  width: 72px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 3px;
+  outline: 1px solid rgb(255 255 255 / 12%);
 }
 .option-radio {
   margin-left: auto;

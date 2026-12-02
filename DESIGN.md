@@ -56,3 +56,9 @@ A producer can load the synthetic Relay beat into the regular track form and its
 On December 1 we opened a musician’s public [untitled] project, peeled its cover and inspected the 120-track list. The artwork kept its identity while the interaction moved from the project to numbered track rows. Afterbounce uses each project’s earliest track sleeve on both the library shelf and the project header. Opening a row moves into a dedicated mix room. Returning from the visualizer restores the project and source mix. [Public reference project](https://untitled.stream/library/project/OGGMvXpn-UuViTAY_KdaG)
 
 The guest import surface uses original sleeve artwork, a full-width audio drop target and short hover feedback. Desktop and phone checks led to a vertical ledger on narrow screens and explicit keyboard focus when drilling into a mix and returning. [Taste Skill](https://www.tasteskill.dev/)
+
+## Choosing a visualizer look
+
+Cascade’s reel shows a producer moving from a beat drop area to a grid of visual looks. Its Portraits page describes previewing beat-reactive vertical videos before export. Seeing the choices together makes it easier to decide what suits a track. [Original reel](https://www.instagram.com/reel/DgY8F-XBaYv/) · [Cascade](https://getcascade.net/)
+
+Afterbounce’s three motion-style buttons each show the same illustrative audio frame, drawn by the app’s own renderer in the selected palette. Choosing a style applies it to the current hook so the producer can hear and see it against the source mix. The stills draw only when the style or palette changes.
