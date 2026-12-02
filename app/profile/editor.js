@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   blankProfile,
+  guestProfileKey,
+  guestResetKey,
   profileValues,
   sleeves,
 } from "../../lib/producer-profile.mjs";
@@ -12,23 +14,28 @@ import "./artist.css";
 
 export default function ProfileEditor({
   mode,
+  canSignIn,
   accountId,
   initial,
   sharedTracks,
 }) {
   const local = mode !== "account";
-  const storageKey = "afterbounce.producerProfile." + mode + ".v1";
+  const storageKey =
+    mode === "guest" ? guestProfileKey : "afterbounce.producerProfile.local.v1";
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const saving = useRef(false);
+  const guestEpoch = useRef(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
 
   useEffect(() => {
     if (local) {
       try {
+        if (mode === "guest")
+          guestEpoch.current = localStorage.getItem(guestResetKey);
         const value = localStorage.getItem(storageKey);
         if (value) {
           const source = JSON.parse(value);
@@ -59,6 +66,38 @@ export default function ProfileEditor({
     setReady(true);
   }, [local, mode, storageKey]);
 
+  function resetGuestDraft() {
+    const empty = blankProfile();
+    setDraft(empty);
+    setSaved(empty);
+    setResult({ message: "Guest workspace cleared." });
+  }
+
+  useEffect(() => {
+    if (mode !== "guest") return;
+    function checkReset() {
+      try {
+        const epoch = localStorage.getItem(guestResetKey);
+        if (epoch === guestEpoch.current) return;
+        guestEpoch.current = epoch;
+        resetGuestDraft();
+      } catch {
+        /* Storage access can be disabled while an editor is open. */
+      }
+    }
+    function changed(event) {
+      if (event.key === guestResetKey || event.key === null) checkReset();
+    }
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", checkReset);
+    document.addEventListener("visibilitychange", checkReset);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", checkReset);
+      document.removeEventListener("visibilitychange", checkReset);
+    };
+  }, [mode]);
+
   useEffect(() => {
     if (!dirty) return;
     const warn = (event) => {
@@ -82,6 +121,14 @@ export default function ProfileEditor({
     try {
       let profile;
       if (local) {
+        if (mode === "guest") {
+          const epoch = localStorage.getItem(guestResetKey);
+          if (epoch !== guestEpoch.current) {
+            guestEpoch.current = epoch;
+            resetGuestDraft();
+            return;
+          }
+        }
         const values = profileValues({ ...draft, published: false });
         const stored = JSON.parse(localStorage.getItem(storageKey) || "null");
         if ((stored?.revision || 0) !== saved.revision)
@@ -148,6 +195,8 @@ export default function ProfileEditor({
             <label className="pref-field">
               Profile handle
               <input
+                aria-label="Profile handle"
+                aria-describedby="profile-handle-address"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
@@ -156,7 +205,7 @@ export default function ProfileEditor({
                 value={draft.handle}
                 onChange={(e) => set("handle", e.target.value.toLowerCase())}
               />
-              <small>
+              <small id="profile-handle-address">
                 Your page address is /u/{draft.handle || "your-name"}.
               </small>
             </label>
@@ -286,10 +335,11 @@ export default function ProfileEditor({
             )}
           </div>
           <ArtistCard profile={draft} featured={featured} preview />
-          {mode === "guest" && (
+          {mode === "guest" && canSignIn && (
             <p className="pref-note guest-profile-link">
+              Your guest preview stays in this browser.{" "}
               <a href="/login?next=%2Fprofile">
-                Sign in to publish your page ↗
+                Sign in to create a public profile ↗
               </a>
             </p>
           )}

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { hasPublicConfig } from "../../../lib/supabase/config";
 import SettingsShell from "../shell";
 import { settingsViewer } from "../viewer";
 import Appearance from "../appearance";
@@ -69,15 +70,18 @@ export default async function SettingsPage({ params, searchParams }) {
         <>
           <h1>Account</h1>
           <p className="pref-lede">
-            Your guest library is saved in this browser. Sign in for a private
-            cloud library and public artist page.
+            Your guest library and profile preview stay in this browser.
+            {hasPublicConfig() &&
+              " Sign in for a separate cloud library and public profile."}
           </p>
-          <a
-            className="button primary"
-            href="/login?next=%2Fsettings%2Faccount"
-          >
-            Sign in
-          </a>{" "}
+          {hasPublicConfig() && (
+            <a
+              className="button primary"
+              href="/login?next=%2Fsettings%2Faccount"
+            >
+              Sign in
+            </a>
+          )}{" "}
           <a className="button secondary" href="/try">
             Open guest library
           </a>

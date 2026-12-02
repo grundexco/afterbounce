@@ -1,3 +1,4 @@
+import { hasPublicConfig } from "../../lib/supabase/config";
 import { blankProfile } from "../../lib/producer-profile.mjs";
 import { createServerSupabase } from "../../lib/supabase/server";
 import SettingsShell from "../settings/shell";
@@ -52,6 +53,7 @@ export default async function ProfilePage({ searchParams }) {
     <SettingsShell viewer={viewer} current="/profile">
       <ProfileEditor
         mode={viewer.mode}
+        canSignIn={hasPublicConfig()}
         accountId={viewer.account?.id}
         initial={profile}
         sharedTracks={sharedTracks}
