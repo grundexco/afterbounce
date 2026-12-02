@@ -1,5 +1,18 @@
 # Afterbounce verification
 
+## Project imports, hook timing and library navigation — December 1, 2026
+
+The production guest workspace passed signed-out browser tests for all three changes using synthetic recordings. The build and all 49 automated tests passed. Five independent reviewers scored the specific workflows they checked. [Application commit](https://github.com/grundexco/afterbounce/commit/0a00c85) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46802721254)
+
+| Review | Score | Observed result |
+| --- | --- | --- |
+| Project imports | 10/10 | Two WAVs dropped on an existing track row landed in the selected project and survived reload. The queue identified a rejected PDF. A second project stayed empty. |
+| Musical timing and source fidelity | 10/10 | At 120 BPM, four bars saved at 1.5–9.5 seconds. After a 90 BPM revision the recipe reopened and played the original mix. Short files and missing tempos kept manual controls. |
+| Library navigation | 10/10 | Search, sort and the matching row survived Studio, reload and browser Back and Forward. The Needs review breadcrumb restored that queue on a phone. |
+| Keyboard and small screens | 10/10 | At 320 px, keyboard input opened the import dialog and selected a hook length. Focus returned to the originating row. The accessibility tree exposed the selected preset. Spoken screen-reader output was outside this check. |
+| Guest privacy | 10/10 | Local source and regression checks verified guest audio stayed in the browser, searches stayed out of URLs and clearing a guest workspace invalidated filters across tabs. |
+
+
 ## Guest-first production release — December 1, 2026
 
 The app release at `3174b45` passed 44 automated tests and a production build. Five independent reviewers rated the workflows below after reproducing issues and retesting the fixes. Tests used synthetic recordings. [Production guest workspace](https://afterbounce.vercel.app/try) · [Application commit](https://github.com/grundexco/afterbounce/commit/3174b45) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46800744016)

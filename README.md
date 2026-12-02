@@ -10,12 +10,12 @@ In the [producer workspace](https://afterbounce.vercel.app/), confirm your email
 
 In the producer library, choose **Add tracks → Use sample audio** to try the complete workflow. **Upload revision → Use sample revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
 
-- Create a project and add tracks by dropping audio into its library. Open a track to see its mix history, notes and saved visualizers.
+- Drop one or more audio files onto a project’s empty library or existing track list. Open a track to see its mix history, notes and saved visualizers.
 - Customize the producer profile from the name menu. Publishing is opt-in. A featured mix uses an active share link. Settings includes Account, Appearance and Subscription.
-- Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag.
+- Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag. Returning from a mix or the visualizer restores your search in that tab.
 - Share a track with a revocable link. Guests can listen and leave named notes without registering. Notes belong to the mix loaded in the player. Selecting a note seeks to that time.
 - Compare revisions at the same playback position. A new upload makes that mix current and preserves earlier versions, comments and visualizers.
-- Open **Make visualizer**, select a hook, and choose a style, palette, frame, intensity and optional title. Drag the waveform handles, edit exact times or start with a preset.
+- Open **Make visualizer**, select a hook, and choose a style, palette, frame, intensity and optional title. Drag the waveform handles, enter exact times or choose a length in seconds. When the source mix has a tempo, choose 1, 2, 4 or 8 four-beat bars within its duration.
 - Save the visualizer, then choose **Export hook video**. Keep the tab visible while the browser records, then download the clip. A supported browser produces MP4 or WebM with the original hook audio. Reopen the recipe after uploading another revision to use the earlier audio and settings.
 
 ## Development
