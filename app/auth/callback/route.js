@@ -4,14 +4,15 @@ import { authDestination } from "../../../lib/supabase/destination.js";
 export async function GET(request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  let target = "/login?error=link";
+  const recovery = url.searchParams.get("flow") === "recovery";
+  let target = recovery ? "/login?mode=recover&error=link" : "/login?error=link";
   if (code) {
     const supabase = await createServerSupabase();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       target =
-        url.searchParams.get("flow") === "recovery"
-          ? "/account?reset=1"
+        recovery
+          ? "/settings/account?reset=1"
           : authDestination(url.searchParams.get("next"));
     }
   }

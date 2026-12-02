@@ -36,7 +36,9 @@ export default function Credentials({
   const [message, setMessage] = useState("");
   const [error, setError] = useState(
     linkError
-      ? "That link has expired or has already been used. Sign in or request a new link."
+      ? initialMode === "recover"
+        ? "That reset link is invalid or has expired. Request a fresh link below."
+        : "We couldn’t verify that link. Sign in or request a fresh link."
       : "",
   );
   const view = views[mode];
@@ -64,7 +66,7 @@ export default function Credentials({
         });
         if (error) throw error;
         setMessage(
-          "If this email has an account, a reset link is on its way. Open it in this browser.",
+          "If this email has an account that can receive mail, check your inbox for a reset link. Use the newest email.",
         );
       } else if (mode === "register") {
         const { data, error } = await auth.signUp({

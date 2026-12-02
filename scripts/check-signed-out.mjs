@@ -31,6 +31,14 @@ for (const [input] of form.matchAll(/<input\b[^>]*>/gi)) {
 assert.match(form, /^<form\b[^>]*method="post"/i);
 assert.match(form, /<button\b[^>]*\bdisabled\b[^>]*>Sign in<\/button>/i);
 
+const recovery = await markup("/auth/recover");
+assert.match(recovery, /<h1[^>]*>Reset your password<\/h1>/i);
+assert.match(recovery, /<button\b[^>]*\bdisabled\b[^>]*>Continue to new password<\/button>/i);
+assert.match(await markup("/login?mode=recover"), /Send reset link<\/button>/i);
+const invalidRecovery = await get("/auth/callback?flow=recovery", 303);
+assert.equal(invalidRecovery.headers.get("location"), "/login?mode=recover&error=link");
+await invalidRecovery.body?.cancel();
+
 for (const path of ["/", "/try"]) {
   assert.ok(/<button\b[^>]*>Guest library<\/button>/i.test(await markup(path)), path + " must offer the guest library");
 }
