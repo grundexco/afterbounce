@@ -227,16 +227,14 @@ export default function AccountMenu({
             onKeyDown={menuKeys}
           >
             <div className="identity-group" role="none">
-              {
-                <a
-                  {...item}
-                  href={guest ? "/profile?guest=1" : "/profile"}
-                  onClick={onNavigate}
-                >
-                  <MenuIcon name="profile" />
-                  <span>Producer profile</span>
-                </a>
-              }
+              <a
+                {...item}
+                href={guest ? "/profile?guest=1" : "/profile"}
+                onClick={onNavigate}
+              >
+                <MenuIcon name="profile" />
+                <span>Producer profile</span>
+              </a>
               {guest && canSignIn && (
                 <a {...item} href="/login?mode=register" onClick={onNavigate}>
                   <MenuIcon name="profile" />

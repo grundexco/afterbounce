@@ -339,7 +339,7 @@ export default function Workspace({
           return;
         }
         activeLocation.current = window.location.href;
-        setModal(null);
+        if (event) setModal(null);
         const search = new URLSearchParams(window.location.search);
         setProjectId(search.get("project") || "");
         setFilter(
