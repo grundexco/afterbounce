@@ -21,7 +21,12 @@ const views = {
   },
 };
 
-export default function Credentials({ next, linkError, initialMode = "signin" }) {
+export default function Credentials({
+  next,
+  linkError,
+  initialMode = "signin",
+  publicEmailEnabled = false,
+}) {
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,6 +102,20 @@ export default function Credentials({ next, linkError, initialMode = "signin" })
     <>
       <h1>{view.title}</h1>
       <p className="auth-lede">{view.description}</p>
+      {!publicEmailEnabled && mode !== "signin" && (
+        <aside className="auth-access">
+          <strong>
+            {mode === "register" ? "Team registration" : "Team email recovery"}
+          </strong>
+          <p>
+            {mode === "register"
+              ? "Confirmation emails currently go to project team members only."
+              : "Reset emails currently go to project team members only."}{" "}
+            Everyone can import their own audio and save mixes in the{" "}
+            <a href="/try">guest workspace</a>.
+          </p>
+        </aside>
+      )}
       {message && (
         <p className="auth-status" role="status">
           {message}

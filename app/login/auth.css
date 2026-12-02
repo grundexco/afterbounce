@@ -166,3 +166,22 @@
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
+.auth-access {
+  margin: 16px 0;
+  padding: 12px 15px;
+  border-left: 2px solid var(--mint);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+}
+.auth-access strong,
+.auth-access a {
+  color: var(--text);
+}
+.auth-access p {
+  margin-top: 4px;
+}
+.auth-access a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

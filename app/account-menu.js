@@ -235,12 +235,6 @@ export default function AccountMenu({
                 <MenuIcon name="profile" />
                 <span>Producer profile</span>
               </a>
-              {guest && canSignIn && (
-                <a {...item} href="/login?mode=register" onClick={onNavigate}>
-                  <MenuIcon name="profile" />
-                  <span>Create an account</span>
-                </a>
-              )}
               <a
                 {...item}
                 href={

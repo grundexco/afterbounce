@@ -693,7 +693,7 @@ export default function Workspace({
       if (
         !guest ||
         !window.confirm(
-          "Clear this guest workspace? All tracks, audio, revisions, notes, projects and visualizers saved in this browser will be deleted.",
+          "Clear this guest workspace? Your guest tracks, revisions, notes, projects, visualizers and profile draft will be deleted from this browser.",
         )
       )
         return;
@@ -1824,14 +1824,7 @@ export default function Workspace({
           </p>
           {canSignIn ? (
             <div className="track-actions">
-              <a
-                className="button primary"
-                href="/login?mode=register"
-                onClick={guardLeave}
-              >
-                Create an account
-              </a>
-              <a className="button quiet" href="/login" onClick={guardLeave}>
+              <a className="button primary" href="/login" onClick={guardLeave}>
                 Sign in
               </a>
             </div>
