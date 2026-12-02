@@ -22,28 +22,12 @@ jobs:
           AFTERBOUNCE_MODE: hosted
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+          SUPABASE_SECRET_KEY: ci-placeholder
         run: |
           npm run build
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3259 &
           app_pid=$!
           trap 'kill "$app_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
-            http://127.0.0.1:3259/login > "$RUNNER_TEMP/afterbounce-login.html"
-          node --input-type=module - "$RUNNER_TEMP/afterbounce-login.html" <<'JS'
-          import assert from "node:assert/strict";
-          import { readFileSync } from "node:fs";
-          const html = readFileSync(process.argv[2], "utf8");
-          const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/i)?.[0] ?? "";
-          assert.match(form, /<input\b[^>]*type="password"/i);
-          for (const [input] of form.matchAll(/<input\b[^>]*>/ig)) {
-            assert.match(input, /\bdisabled\b/i, "Wait for the form before accepting input");
-          }
-          assert.match(form, /^<form\b[^>]*method="post"/i);
-          assert.match(form, /<button\b[^>]*\bdisabled\b[^>]*>Sign in<\/button>/i);
-          for (const path of ["/", "/try"]) {
-            const response = await fetch("http://127.0.0.1:3259" + path, { redirect: "manual" });
-            assert.equal(response.status, 200, path + " must open without signing in");
-            const markup = (await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
-            assert.match(markup, /<button\b[^>]*>Guest library<\/button>/i, path + " must show the guest workspace");
-          }
-          JS
+            --output /dev/null http://127.0.0.1:3259/login
+          node scripts/check-signed-out.mjs http://127.0.0.1:3259

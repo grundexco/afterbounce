@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+
+const origin = new URL(process.argv[2] || "http://127.0.0.1:3259");
+const mixId = "00000000-0000-4000-8000-000000000000";
+
+async function get(path, expected = 200) {
+  const response = await fetch(new URL(path, origin), { redirect: "manual" });
+  assert.equal(response.status, expected, path + " returned " + response.status);
+  return response;
+}
+
+async function markup(path) {
+  const html = await (await get(path)).text();
+  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+}
+
+async function redirectTo(path, destination) {
+  const response = await get(path, 307);
+  const location = response.headers.get("location");
+  assert.ok(location, path + " is missing its redirect");
+  assert.equal(new URL(location, origin).href, new URL(destination, origin).href);
+  await response.body?.cancel();
+}
+
+const login = await markup("/login");
+const form = login.match(/<form\b[^>]*>[\s\S]*?<\/form>/i)?.[0] || "";
+assert.match(form, /<input\b[^>]*type="password"/i);
+for (const [input] of form.matchAll(/<input\b[^>]*>/gi)) {
+  assert.match(input, /\bdisabled\b/i, "Wait for the form before accepting input");
+}
+assert.match(form, /^<form\b[^>]*method="post"/i);
+assert.match(form, /<button\b[^>]*\bdisabled\b[^>]*>Sign in<\/button>/i);
+
+for (const path of ["/", "/try"]) {
+  assert.ok(/<button\b[^>]*>Guest library<\/button>/i.test(await markup(path)), path + " must offer the guest library");
+}
+for (const [path, heading] of [
+  ["/profile?guest=1", "Profile"],
+  ["/settings/account?guest=1", "Account"],
+  ["/settings/appearance?guest=1", "Appearance"],
+  ["/settings/subscription?guest=1", "Subscription"],
+]) {
+  const title = new RegExp("<h1[^>]*>" + heading + "</h1>", "i");
+  assert.ok(title.test(await markup(path)), path + " must show " + heading);
+}
+
+await redirectTo("/demo", "/try");
+await redirectTo("/account", "/settings/account");
+await redirectTo("/settings?guest=1", "/settings/account?guest=1");
+await redirectTo("/onboarding", "/login?next=%2F");
+const privateStudio = "/visualizer/" + mixId;
+await redirectTo(privateStudio, "/login?next=" + encodeURIComponent(privateStudio));
+assert.ok((await markup("/try" + privateStudio)).includes("Guest visualizer"), "Guest studio must be available");
+
+for (const path of ["/api/library", "/api/projects"]) {
+  const response = await get(path, 401);
+  assert.equal(typeof (await response.json()).error, "string", path);
+}
+for (const mix of ["original", "revision"]) {
+  const response = await get("/demo/audio/" + mix);
+  assert.equal(response.headers.get("content-type")?.split(";")[0], "audio/wav");
+  const wav = Buffer.from(await response.arrayBuffer());
+  assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+  assert.equal(wav.toString("ascii", 8, 12), "WAVE");
+  assert.ok(wav.length > 44, "The demo mix must include audio frames");
+}
+
+console.log("Passed signed-out entry, guest settings and studio, redirects, private library boundaries, and demo audio.");
