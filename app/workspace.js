@@ -275,6 +275,9 @@ export default function Workspace({
     noteScope = useRef(null),
     compareResume = useRef(null);
   const activeLocation = useRef("");
+  const focusDestination = useRef(null);
+  const collectionHeading = useRef(null);
+  const mixHeading = useRef(null);
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [browsing, setBrowsing] = useState(true);
@@ -298,7 +301,11 @@ export default function Workspace({
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
   const guestSource = useGuestAudio(guest ? version?.id : null);
-  noteScope.current = { versionId: version?.id, body: note };
+  noteScope.current = {
+    versionId: version?.id,
+    trackId: track?.id,
+    body: note,
+  };
   const refresh = useCallback(async () => {
     const sequence = ++loadSequence.current;
     try {
@@ -338,6 +345,8 @@ export default function Workspace({
           window.history.pushState(null, "", activeLocation.current);
           return;
         }
+        if (event)
+          focusDestination.current = { row: noteScope.current?.trackId };
         activeLocation.current = window.location.href;
         if (event) setModal(null);
         const search = new URLSearchParams(window.location.search);
@@ -445,9 +454,32 @@ export default function Workspace({
       window.history[replace ? "replaceState" : "pushState"](null, "", url);
     activeLocation.current = url.href;
   }
+  function projectSleeve(p) {
+    const first = tracks.findLast((t) => p.track_ids.includes(t.id));
+    return first ? <Cover track={first} small /> : <FolderIcon size={25} />;
+  }
+  useEffect(() => {
+    if (loading || modal || !focusDestination.current) return;
+    const frame = requestAnimationFrame(() => {
+      const { row } = focusDestination.current || {};
+      const destination = browsing
+        ? (row && document.getElementById("library-row-" + row)) ||
+          collectionHeading.current
+        : mixHeading.current;
+      if (destination) {
+        destination.focus();
+        focusDestination.current = null;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [browsing, projectId, selected, loading, modal, filter]);
   function openCollection(folder = "", view = "all") {
     if (note && !window.confirm("Discard the unsent note and leave this mix?"))
       return false;
+    focusDestination.current = {
+      row:
+        !browsing && folder === projectId && view === filter ? selected : null,
+    };
     setBrowsing(true);
     setProjectId(folder);
     setFilter(view);
@@ -472,6 +504,7 @@ export default function Workspace({
     setModal("upload");
   }
   function revealUpload(saved) {
+    focusDestination.current = {};
     setBrowsing(false);
     if (modal !== "revision" && projectId)
       setProjects((folders) =>
@@ -494,6 +527,7 @@ export default function Workspace({
     if (track?.id === t.id && version?.id === nextVersion) return;
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
+    if (browsing) focusDestination.current = {};
     compareResume.current = atPosition;
     setBrowsing(false);
     writeLocation(projectId, filter, t.id, nextVersion, !browsing);
@@ -794,27 +828,34 @@ export default function Workspace({
         </header>
         {(!track || shared) && (
           <div className="page-heading">
-            <div>
-              <h1>
-                {shared
-                  ? "Listening room"
-                  : currentProject?.name ||
-                    (filter === "all"
-                      ? "Your library"
-                      : collectionLabels[filter])}
-              </h1>
-              {!shared && !loading && (
-                <p>
-                  {filter === "all" ? projectTracks.length : counts[filter]}{" "}
-                  {(filter === "all"
-                    ? projectTracks.length
-                    : counts[filter]) === 1
-                    ? "track"
-                    : "tracks"}
-                  {filter === "all" &&
-                    ` · ${mixCount} ${mixCount === 1 ? "mix" : "mixes"}`}
-                </p>
+            <div className="collection-heading">
+              {currentProject && (
+                <span className="project-jacket large" aria-hidden="true">
+                  {projectSleeve(currentProject)}
+                </span>
               )}
+              <div>
+                <h1 ref={collectionHeading} tabIndex={-1}>
+                  {shared
+                    ? "Listening room"
+                    : currentProject?.name ||
+                      (filter === "all"
+                        ? "Your library"
+                        : collectionLabels[filter])}
+                </h1>
+                {!shared && !loading && (
+                  <p>
+                    {filter === "all" ? projectTracks.length : counts[filter]}{" "}
+                    {(filter === "all"
+                      ? projectTracks.length
+                      : counts[filter]) === 1
+                      ? "track"
+                      : "tracks"}
+                    {filter === "all" &&
+                      ` · ${mixCount} ${mixCount === 1 ? "mix" : "mixes"}`}
+                  </p>
+                )}
+              </div>
             </div>
             {!shared && (
               <div className="project-heading-actions">
@@ -865,10 +906,7 @@ export default function Workspace({
         )}
         {!loading && !shared && browsing && !projectId && filter === "all" && (
           <ProjectShelf
-            renderSleeve={(p) => {
-              const first = tracks.find((t) => p.track_ids.includes(t.id));
-              return first ? <Cover track={first} small /> : null;
-            }}
+            renderSleeve={projectSleeve}
             projects={projects}
             onOpen={openCollection}
             onNew={() => setModal("new-project")}
@@ -993,6 +1031,7 @@ export default function Workspace({
                           "track-row " + (t.id === track?.id ? "selected" : "")
                         }
                         key={t.id}
+                        id={"library-row-" + t.id}
                         onClick={() =>
                           choose(
                             t,
@@ -1069,7 +1108,13 @@ export default function Workspace({
                         {filedUnder?.name || "Move to project"}
                       </button>
                     )}
-                    <h2>{track.title}</h2>
+                    {shared ? (
+                      <h2>{track.title}</h2>
+                    ) : (
+                      <h1 ref={mixHeading} tabIndex={-1}>
+                        {track.title}
+                      </h1>
+                    )}
                     <div className="metadata">
                       {version?.bpm && <span>{version.bpm} BPM</span>}
                       {version?.musical_key && (
@@ -1145,9 +1190,9 @@ export default function Workspace({
                       </button>
                       <a
                         className="button secondary"
-                        href={
-                          studioLink(version.id, {start: time.toFixed(2)})
-                        }
+                        href={studioLink(version.id, {
+                          start: time.toFixed(2),
+                        })}
                         onClick={guardLeave}
                       >
                         Make visualizer
@@ -1373,9 +1418,9 @@ export default function Workspace({
                           <h3>Visualizers</h3>
                           <a
                             onClick={guardLeave}
-                            href={
-                              studioLink(version.id, {start: time.toFixed(2)})
-                            }
+                            href={studioLink(version.id, {
+                              start: time.toFixed(2),
+                            })}
                           >
                             Create from this mix
                           </a>
@@ -1387,9 +1432,7 @@ export default function Workspace({
                                 key={recipe.id}
                                 className="saved-visualizer"
                                 onClick={guardLeave}
-                                href={
-                                  studioLink(v.id, {recipe: recipe.id})
-                                }
+                                href={studioLink(v.id, { recipe: recipe.id })}
                               >
                                 <span>{recipe.settings.aspect}</span>
                                 <div>
