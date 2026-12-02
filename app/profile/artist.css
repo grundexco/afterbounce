@@ -1,0 +1,130 @@
+.sleeve-fern {
+  --sleeve-ink: #b6d6a4;
+  --sleeve-ground: #243c31;
+}
+.sleeve-clay {
+  --sleeve-ink: #f1aa81;
+  --sleeve-ground: #4f302d;
+}
+.sleeve-ink {
+  --sleeve-ink: #b2c5ed;
+  --sleeve-ground: #27364e;
+}
+.sleeve-ochre {
+  --sleeve-ink: #e8ca78;
+  --sleeve-ground: #433a25;
+}
+.artist-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.artist-cover {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: end;
+  height: clamp(108px, 14vw, 164px);
+  padding: 20px 24px;
+  background-color: var(--sleeve-ground);
+  color: var(--sleeve-ink);
+}
+.artist-grooves {
+  position: absolute;
+  z-index: -1;
+  inset: -180% -42% -135% 13%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 6px,
+    var(--sleeve-ink) 6px 7px,
+    transparent 7px 10px
+  );
+  transform: rotate(-22deg);
+  opacity: 0.44;
+}
+.artist-cover > span {
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  background: var(--sleeve-ground);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 650;
+}
+.artist-copy {
+  padding: clamp(18px, 2.6vw, 32px);
+  overflow-wrap: anywhere;
+}
+.artist-handle,
+.artist-feature small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.artist-copy h1,
+.artist-copy h2 {
+  margin: 4px 0 0;
+  font-size: clamp(1.7rem, 3.6vw, 3rem);
+  font-weight: 550;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+.artist-credit {
+  color: var(--mint);
+  font-size: 0.88rem;
+  margin-top: 0.65rem;
+}
+.artist-bio {
+  white-space: pre-wrap;
+  margin: 1.25rem 0;
+  max-width: 56ch;
+}
+.artist-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.artist-feature {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0 0;
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.artist-play {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 0.8rem;
+  border-radius: 50%;
+  background: var(--sleeve-ground);
+  color: var(--sleeve-ink);
+}
+.artist-feature strong {
+  display: block;
+  font-weight: 550;
+}
+.public-artist {
+  max-width: 670px;
+  margin: clamp(24px, 8vw, 90px) auto;
+  padding: 0 20px;
+}
+.public-artist .artist-cover {
+  height: clamp(170px, 29vw, 255px);
+}
+.public-artist .artist-credit {
+  margin-top: 1rem;
+}
+.public-artist .artist-copy {
+  padding: clamp(22px, 5vw, 42px);
+}
