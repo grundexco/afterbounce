@@ -70,4 +70,13 @@ GitHub checks the server-rendered login form in the production build. Before Jav
 
 A second pass with disposable accounts verified name and password changes, sign-out from the profile menu and sign-in with the updated password. Signing out closed the same producer’s other open library tab. The server checks that the signed-in producer matches the displayed account before applying a profile change.
 
-Five reviewers rated their respective scopes 10/10 after the reported issues were addressed: first-time usability, keyboard accessibility, account identity, the first-mix save, and local release readiness. The checks ran against local services. The permanent hosted account and storage workflows still require verification.
+Five reviewers rated their respective scopes 10/10 after the reported issues were addressed: first-time usability, keyboard accessibility, account identity, the first-mix save, and local release readiness. The checks ran against local services. The later production check below covers hosted email signup and private audio storage.
+
+
+## Production verification, December 1, 2026
+
+Vercel built the `main` commit `bc20129` from GitHub using Next.js and Node 24. A dedicated Supabase project hosts account authentication, track data and private audio in US West (Oregon). [Production library](https://afterbounce.vercel.app/) · [Public demo](https://afterbounce.vercel.app/demo)
+
+A browser starting signed out registered a producer and received a confirmation email from Supabase. Opening the email in that browser led to onboarding. The producer chose a name and saved the synthetic Relay demo. The production player played its 17.778-second WAV from private storage. After sign-out, a second sign-in opened the existing library and retained Relay. A separate request without cookies received HTTP 401 from the private library and HTTP 206 for a range of the public demo audio.
+
+The test used a Supabase team member’s inbox. Public registration with email confirmation requires a custom SMTP sender under the current Supabase delivery restrictions. [Email delivery settings](https://supabase.com/docs/guides/auth/auth-smtp)
