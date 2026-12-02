@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resizeHook, presetHook } from "../lib/hook-range.js";
+import { barPresets, resizeHook, presetHook } from "../lib/hook-range.js";
 test("hook movement preserves length and clamps at both ends", () => {
   assert.deepEqual(resizeHook({ start: 10, end: 25 }, "move", 99, 40), {
     start: 25,
@@ -42,4 +42,29 @@ test("time formatting carries rounded seconds into minutes", async () => {
   const { preciseTime } = await import("../lib/hook-range.js");
   assert.equal(preciseTime(59.999), "1:00.00");
   assert.equal(preciseTime(119.999), "2:00.00");
+});
+
+test("bar presets follow each mix tempo and preserve a full phrase at the tail", () => {
+  assert.deepEqual(
+    barPresets("120", 17).map((p) => p.seconds),
+    [2, 4, 8, 16],
+  );
+  const phrase = barPresets(90, 17).find((p) => p.bars === 4);
+  assert.equal(phrase.seconds, 32 / 3);
+  const fromTail = presetHook(15.5, phrase.seconds, 17);
+  assert.equal(fromTail.end, 17);
+  assert.ok(Math.abs(fromTail.end - fromTail.start - phrase.seconds) < 1e-10);
+  assert.equal(presetHook(1.25, phrase.seconds, 17).start, 1.25);
+});
+
+test("only offer whole bars that fit on the source recording", () => {
+  for (const bpm of [null, "", "unknown", 0, 301, Infinity])
+    assert.deepEqual(barPresets(bpm, 15), []);
+  assert.deepEqual(barPresets(142, 0.3), []);
+  assert.deepEqual(barPresets(120, 3.95), [{ bars: 1, seconds: 2 }]);
+  const duration = 17.777771;
+  assert.deepEqual(barPresets(108, duration).at(-1), {
+    bars: 8,
+    seconds: duration,
+  });
 });

@@ -4,7 +4,13 @@ import { drawVisualizer } from "../../lib/visualizer-renderer";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
 import { frameSizes } from "../../lib/export-hook";
-import { presetHook, resizeHook, preciseTime } from "../../lib/hook-range";
+import {
+  barPresets,
+  presetHook,
+  resizeHook,
+  preciseTime,
+  roundTime,
+} from "../../lib/hook-range";
 import "./visualizer.css";
 
 const STYLES = [
@@ -190,17 +196,25 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
 }
 
 function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
-  const [text, setText] = useState(String(value));
+  const [text, setText] = useState(String(roundTime(value)));
   const [message, setMessage] = useState("");
   const edited = useRef(false);
   useEffect(() => {
-    setText(String(value));
+    setText(String(roundTime(value)));
     setMessage("");
     edited.current = false;
   }, [value]);
   function commit() {
     if (!edited.current || disabled) return;
     const number = Number(text);
+    if (text.trim() && number === roundTime(value)) {
+      // Re-entering the displayed time keeps the mix's precise sample endpoint.
+      setText(String(roundTime(value)));
+      setMessage("");
+      edited.current = false;
+      onEditing(false);
+      return;
+    }
     if (
       !text.trim() ||
       !Number.isFinite(number) ||
@@ -239,7 +253,7 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
             commit();
           }
           if (e.key === "Escape") {
-            setText(String(value));
+            setText(String(roundTime(value)));
             setMessage("");
             edited.current = false;
             onEditing(false);
@@ -603,6 +617,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       </main>
     );
   const old = track.current_version_id !== version.id;
+  const barLengths = barPresets(version.bpm, version.duration);
   return (
     <main className="visualizer-studio">
       {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
@@ -847,6 +862,35 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 </button>
               </div>
             </div>
+            {barLengths.length > 0 && (
+              <div
+                className="bar-lengths"
+                role="group"
+                aria-label={`Hook length in four-beat bars at ${version.bpm} BPM`}
+              >
+                <span className="bar-meter">4/4 · {version.bpm} BPM</span>
+                <div className="hook-presets">
+                  {barLengths.map(({ bars, seconds }) => (
+                    <button
+                      key={bars}
+                      type="button"
+                      disabled={saving}
+                      title={`${bars === 1 ? "1 bar" : bars + " bars"} · ${roundTime(seconds)} seconds`}
+                      aria-pressed={
+                        Math.abs(draft.end - draft.start - seconds) < 0.00005
+                      }
+                      onClick={() =>
+                        applyRange(
+                          presetHook(draft.start, seconds, version.duration),
+                        )
+                      }
+                    >
+                      {bars} {bars === 1 ? "bar" : "bars"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <p className="hook-help">
               Drag the edges to trim, or drag the selection to move it. Arrow
               keys fine-tune; Shift moves one second.

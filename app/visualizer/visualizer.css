@@ -401,6 +401,31 @@
 .hook-presets button:hover {
   background: #2c4032;
 }
+.bar-lengths {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+}
+.bar-meter {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 12px;
+}
+.bar-lengths .hook-presets {
+  margin: 0;
+  width: auto;
+  flex-wrap: wrap;
+}
+.bar-lengths button {
+  white-space: nowrap;
+}
+.bar-lengths button[aria-pressed="true"] {
+  background: var(--darkmint);
+  color: var(--mint);
+  border-color: var(--mint);
+}
 .hook-help {
   font-size: 11px;
   color: #9bae9f;
