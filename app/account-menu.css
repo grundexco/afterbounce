@@ -43,6 +43,8 @@
 }
 
 .identity-avatar {
+  position: relative;
+  overflow: hidden;
   display: inline-grid;
   flex: 0 0 34px;
   width: 34px;
@@ -55,6 +57,14 @@
   font-size: 12px;
   font-weight: 650;
   letter-spacing: .02em;
+}
+
+.identity-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .identity-label {

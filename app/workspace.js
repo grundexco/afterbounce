@@ -9,6 +9,7 @@ import {
 } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
+import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
   ImportSurface,
@@ -256,6 +257,7 @@ export default function Workspace({
     [syncError, setSyncError] = useState(""),
     [toast, setToast] = useState("");
   const owner = guest ? "guest" : account?.id || "local";
+  const photo = useWorkspacePhoto(shared ? null : owner);
   const [options, setOptions] = useState(defaultView);
   const { query, sort, tagFilter } = options;
   const [filter, setFilter] = useState("all"),
@@ -743,6 +745,7 @@ export default function Workspace({
   );
 
   const identity = {
+    photo,
     name: displayName,
     guest,
     canSignIn,

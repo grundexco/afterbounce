@@ -60,6 +60,7 @@ function MenuIcon({ name }) {
 
 export default function AccountMenu({
   position,
+  photo,
   account,
   name,
   guest,
@@ -72,6 +73,7 @@ export default function AccountMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [unreadablePhoto, setUnreadablePhoto] = useState(null);
   const [error, setError] = useState("");
   const root = useRef(null),
     trigger = useRef(null),
@@ -88,6 +90,9 @@ export default function AccountMenu({
   const avatar = (
     <span className="identity-avatar" aria-hidden="true">
       {initials}
+      {photo && photo !== unreadablePhoto && (
+        <img src={photo} alt="" onError={() => setUnreadablePhoto(photo)} />
+      )}
     </span>
   );
 

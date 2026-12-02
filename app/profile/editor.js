@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   blankProfile,
   guestProfileKey,
+  localProfileKey,
+  photoChangeChannel,
   guestResetKey,
   profileValues,
   sleeves,
@@ -22,8 +24,7 @@ export default function ProfileEditor({
   sharedTracks,
 }) {
   const local = mode !== "account";
-  const storageKey =
-    mode === "guest" ? guestProfileKey : "afterbounce.producerProfile.local.v1";
+  const storageKey = mode === "guest" ? guestProfileKey : localProfileKey;
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [ready, setReady] = useState(false);
@@ -181,6 +182,18 @@ export default function ProfileEditor({
         const response = await saveProfile(accountId, saved.revision, draft);
         if (response.error) throw new Error(response.error);
         profile = response.profile;
+        if (
+          profile.avatar_image !== saved.avatar_image &&
+          typeof BroadcastChannel !== "undefined"
+        ) {
+          try {
+            const channel = new BroadcastChannel(photoChangeChannel);
+            channel.postMessage(accountId);
+            channel.close();
+          } catch {
+            // Other workspaces read the saved photo when they reopen.
+          }
+        }
       }
       setDraft(profile);
       setSaved(profile);
