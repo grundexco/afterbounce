@@ -1,4 +1,5 @@
 import { hasPublicConfig } from "../../lib/supabase/config";
+import { profileImageUrl } from "../../lib/profile-image-server.mjs";
 import { blankProfile } from "../../lib/producer-profile.mjs";
 import { createServerSupabase } from "../../lib/supabase/server";
 import SettingsShell from "../settings/shell";
@@ -24,7 +25,7 @@ export default async function ProfilePage({ searchParams }) {
       db
         .from("ab_profiles")
         .select(
-          "artist_name,handle,role,location,bio,website,sleeve,featured_token,published,revision",
+          "artist_name,handle,role,location,bio,website,sleeve,featured_token,published,revision,avatar_image,banner_image",
         )
         .eq("owner_id", viewer.account.id)
         .maybeSingle(),
@@ -41,6 +42,8 @@ export default async function ProfilePage({ searchParams }) {
     if (saved.data)
       profile = {
         ...saved.data,
+        avatar_image: profileImageUrl(saved.data.avatar_image),
+        banner_image: profileImageUrl(saved.data.banner_image),
         handle: saved.data.handle || "",
         featured_token: sharedTracks.some(
           (track) => track.share_token === saved.data.featured_token,

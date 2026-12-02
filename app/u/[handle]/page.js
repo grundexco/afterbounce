@@ -18,7 +18,7 @@ export default async function ArtistPage({ params }) {
     notFound();
   const db = await createServerSupabase();
   const { data, error } = await db
-    .rpc("ab_public_profile", { profile_handle: handle.toLowerCase() })
+    .rpc("ab_artist_page", { profile_handle: handle.toLowerCase() })
     .maybeSingle();
   if (error) throw new Error("Artist profiles are temporarily unavailable.");
   if (!data) notFound();

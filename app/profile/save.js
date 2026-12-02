@@ -2,6 +2,7 @@
 
 import { createServerSupabase } from "../../lib/supabase/server";
 import { verifyAccountOwner } from "../../lib/supabase/account-owner";
+import { profileImageBytes } from "../../lib/profile-image-server.mjs";
 import { profileValues } from "../../lib/producer-profile.mjs";
 
 export async function saveProfile(accountId, revision, draft) {
@@ -32,6 +33,9 @@ export async function saveProfile(accountId, revision, draft) {
       };
   }
   const row = { ...values, revision: revision + 1 };
+  for (const field of ["avatar_image", "banner_image"]) {
+    if (Object.hasOwn(values, field)) row[field] = profileImageBytes(values[field]);
+  }
   const table = db.from("ab_profiles");
   const statement =
     revision === 0
@@ -45,6 +49,8 @@ export async function saveProfile(accountId, revision, draft) {
       error: "Your profile changed in another tab. Reload before saving.",
     };
   }
+  if (error?.code === "23514" && error.message.includes("_image_check"))
+    return { error: "Choose a smaller profile photo or banner and try again." };
   if (error) return { error: "Your profile couldn’t be saved. Try again." };
   if (!data)
     return {
