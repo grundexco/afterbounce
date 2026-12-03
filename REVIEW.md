@@ -1,10 +1,23 @@
 # Afterbounce verification
 
+## Public signup and password recovery — December 2, 2026
+
+The production forms sent three emails from `accounts@afterbounce.grundex.co` through Supabase Auth and Resend. A private test inbox received each message. The tests opened links from the received email in fresh browser sessions and removed both disposable accounts afterward.
+
+| Production path | Observed result |
+| --- | --- |
+| Signup → confirm → onboarding | A mail preview left the signup link usable. Confirming created a session, saved the producer name and returned to the settings page requested before signup. |
+| Forgot password → new password → sign in | The emailed reset link opened the password editor. After sign-out, the old password failed and the new one opened the private library. |
+| Request another confirmation | The form sent a replacement message. Its link confirmed the pending account. The receiving mail server reported SPF, DKIM and DMARC pass. |
+| Public access | Registration, recovery and resend each showed the public form and a link to the guest workspace. Signed-out private library requests still required authentication. |
+
+At verification, Supabase allowed 30 authentication emails per hour with a 60-second per-address cooldown. The inbox was on the project's Resend receiving domain. Gmail and Outlook inbox placement were outside this check. [Live signup](https://afterbounce.vercel.app/login?mode=register) · [Password recovery](https://afterbounce.vercel.app/login?mode=recover)
+
 ## WebKit guest storage and account confirmation — December 2, 2026
 
 In a fresh WebKit session on macOS, importing a WAV stalled while IndexedDB saved the file. The fix stores the audio bytes and MIME type together. The production guest test imported a recording, saved a visualizer, uploaded a revision, reloaded and played the original hook. Clearing the library in another tab stopped playback. The browser made no private API requests. A second test posted and played notes at two and seven seconds, then retried a blocked playback request. Light, Dark and System also passed in WebKit. An automated Chromium test reopens audio from both storage formats. [Guest storage fix](https://github.com/grundexco/afterbounce/commit/5e5c42f)
 
-A fresh browser on production redeemed a provider-issued signup token, completed onboarding and returned to the requested workspace with both query parameters. A separate recovery test saved a new password, rejected the old password and signed in again. Both tests used disposable accounts and links built from the repository templates. Delivery to an external inbox remains a separate sender check. [Signup and onboarding](https://github.com/grundexco/afterbounce/commit/4f81d6d) · [Recovery](https://github.com/grundexco/afterbounce/commit/3e9dbd4)
+A fresh browser on production redeemed a provider-issued signup token, completed onboarding and returned to the requested workspace with both query parameters. A separate recovery test saved a new password, rejected the old password and signed in again. Both tests used disposable accounts and links built from the repository templates. This check preceded the live email delivery test above. [Signup and onboarding](https://github.com/grundexco/afterbounce/commit/4f81d6d) · [Recovery](https://github.com/grundexco/afterbounce/commit/3e9dbd4)
 
 ## Light mode, first-share links and producer workflows — December 2, 2026
 
@@ -20,7 +33,7 @@ The first-share release passed all 53 automated tests, the production build and 
 | Public artist artwork | Production, two disposable producers | Owner-specific image storage kept accounts isolated. The published profile, avatar and banner loaded independently. The image responses used `no-store`; both image URLs returned 404 after the producer unpublished the profile. |
 | Password recovery | Production, fresh browser session | Previewing a provider-issued recovery link caused zero verification requests. A user click redeemed it. Mismatched passwords showed validation, the new password worked, the old one failed and reusing the spent link showed recovery guidance. |
 
-The release check used a provider-issued recovery token in a link built from the repository’s email template. External inbox delivery and the new sender templates still depend on sender DNS. Phone results above used Chromium viewport emulation. Native iOS and Android devices were outside this pass. [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46997932893)
+The release check used a provider-issued recovery token in a link built from the repository’s email template. Sender verification was pending during this earlier check. Phone results above used Chromium viewport emulation. Native iOS and Android devices were outside this pass. [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46997932893)
 
 ## Comparing revisions, auditioning hooks and choosing a look — December 1, 2026
 
