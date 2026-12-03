@@ -330,13 +330,13 @@ async function checkGuestCopy(page, origin, signIn) {
   // Measure the gallery in its own tab; the preceding mix may still be loading metadata.
   const galleryPage = await page.context().newPage();
   try {
-    await checkPrivateGallery(galleryPage, origin, copy, middle);
+    await checkPrivateGallery(galleryPage, origin, copy, middle, hashes[0]);
   } finally {
     await galleryPage.close();
   }
 }
 
-async function checkPrivateGallery(page, origin, copy, middle) {
+async function checkPrivateGallery(page, origin, copy, middle, latestHash) {
   // Studio must resolve the copied note on its original private mix, even with duplicate labels.
   const audioPaths = [];
   const trackAudio = req => {
@@ -387,6 +387,34 @@ async function checkPrivateGallery(page, origin, copy, middle) {
   await savedLook.and(page.locator(":focus")).waitFor();
   assert.equal(new URL(page.url()).searchParams.get("mix"), middle.id);
   await savedLook.press("Enter");
+  await backToGallery.press("Enter");
+  await savedLook.and(page.locator(":focus")).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), source.id);
+
+  // Exercise the account-owned transfer through the same editor as the guest,
+  // then read the persisted records through the authenticated API.
+  await savedLook.press("Enter");
+  await link(page, "Use look on current mix").press("Enter");
+  await link(page, "Back to original look").waitFor();
+  const latest = copy.versions[0];
+  await page.waitForFunction(id => {
+    const audio = document.querySelector("audio");
+    return audio?.readyState >= 1 && audio.paused && new URL(audio.currentSrc).pathname === "/api/audio/" + id;
+  }, latest.id);
+  assert.equal(digest(await checkedBody(page, origin + "/api/audio/" + latest.id)), latestHash);
+  await page.getByLabel("Visualizer name").fill("Revised attack study");
+  await button(page, "Save visualizer").press("Enter");
+  await page.waitForURL(url => url.pathname === "/visualizer/" + latest.id && url.searchParams.has("recipe"));
+  const persisted = await (await page.request.get(origin + "/api/tracks/" + copy.id)).json();
+  const transferred = persisted.versions.find(v => v.id === latest.id).visualizers;
+  assert.equal(transferred.length, 1);
+  const result = transferred[0], original = source.visualizers[0];
+  assert.equal(result.version_id, latest.id);
+  assert.equal(result.id, new URL(page.url()).searchParams.get("recipe"));
+  assert.notEqual(result.id, original.id);
+  assert.deepEqual(result.settings, original.settings);
+  assert.deepEqual(persisted.versions.find(v => v.id === source.id).visualizers, source.visualizers);
+  assert.equal(persisted.share_token, null);
   await backToGallery.press("Enter");
   await savedLook.and(page.locator(":focus")).waitFor();
   assert.equal(new URL(page.url()).searchParams.get("mix"), source.id);
