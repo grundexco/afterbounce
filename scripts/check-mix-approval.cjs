@@ -297,5 +297,5 @@ async function main() {
   }
 }
 
-module.exports = { upload };
+module.exports = { audioDigest, upload };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

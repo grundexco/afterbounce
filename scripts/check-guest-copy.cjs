@@ -79,8 +79,9 @@ async function seedGuest(page, origin) {
   await dialog.getByLabel("Mix name", { exact: true }).fill("Rough bounce");
   await dialog.getByLabel("What changed?", { exact: true }).fill("Shortened the attack.");
   const feedback = dialog.getByLabel("Feedback addressed", { exact: true });
-  const cue = await feedback.getByRole("option", { name: /Trim the attack/ }).getAttribute("value");
+  const cue = await feedback.getByRole("option", { name: /^0:02\.40 .*Trim the attack/ }).getAttribute("value");
   await feedback.selectOption(cue);
+  assert.match(await dialog.locator(".feedback-preview strong").innerText(), /0:02\.40/);
   await button(dialog, "Save new mix").click();
   await dialog.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
