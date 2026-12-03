@@ -5,6 +5,8 @@ import {
   defaultView,
   defaultLibraryView,
   readLibraryView,
+  readTrackLayout,
+  rememberTrackLayout,
   rememberLibraryView,
   clearLibraryViews,
 } from "../lib/library-view.mjs";
@@ -95,4 +97,20 @@ test("listening order is the project default and recent remains an explicit proj
   assert.deepEqual(Object.keys(sessionStorage), []);
   assert.equal(readLibraryView("guest", "", "all").sort, "recent");
   assert.equal(readLibraryView("guest", project, "review").sort, "recent");
+});
+
+test("track layout persists per producer while guest reset and blocked storage use the sheet", (t) => {
+  installStorage(t, "localStorage", new MemoryStorage());
+  rememberTrackLayout("guest", "list");
+  rememberTrackLayout("producer", "list");
+  assert.equal(readTrackLayout("guest"), "list");
+  assert.equal(readTrackLayout("another-producer"), "sheet");
+  localStorage.setItem(guestResetKey, "new-workspace");
+  assert.equal(readTrackLayout("guest"), "sheet");
+  assert.equal(readTrackLayout("producer"), "list");
+  rememberTrackLayout("producer", "sheet");
+  assert.equal(readTrackLayout("producer"), "sheet");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: null });
+  assert.equal(readTrackLayout("guest"), "sheet");
+  assert.doesNotThrow(() => rememberTrackLayout("guest", "list"));
 });

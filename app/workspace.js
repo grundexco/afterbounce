@@ -14,7 +14,7 @@ import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
 import ProjectLinkDialog from "./library/project-link-dialog";
 import ProjectOrderEditor from "./library/project-order-editor";
-import ProducerTrackSheet from "./library/producer-track-sheet";
+import ProducerTrackSheet, { TrackLayoutPicker } from "./library/producer-track-sheet";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
@@ -37,6 +37,9 @@ import {
   defaultView,
   defaultLibraryView,
   readLibraryView,
+  readTrackLayout,
+  rememberTrackLayout,
+  trackLayoutKey,
   rememberLibraryView,
   clearLibraryViews,
 } from "../lib/library-view.mjs";
@@ -268,6 +271,7 @@ export default function Workspace({
   const owner = guest ? "guest" : account?.id || "local";
   const photo = useWorkspacePhoto(shared ? null : owner);
   const [options, setOptions] = useState(defaultView);
+  const [trackLayout, setTrackLayout] = useState("sheet");
   const { query, sort, tagFilter } = options;
   const [filter, setFilter] = useState("all"),
     [modal, setModal] = useState(null);
@@ -474,6 +478,7 @@ export default function Workspace({
         setBrowsing(!search.get("track"));
       };
       readLocation();
+      setTrackLayout(readTrackLayout(owner));
       window.addEventListener("popstate", readLocation);
       const start = params.get("start");
       if (start === "upload" || start === "demo") {
@@ -482,17 +487,20 @@ export default function Workspace({
         url.searchParams.delete("start");
         window.history.replaceState(window.history.state, "", url);
       }
-      function guestCleared(event) {
+      function storageChanged(event) {
+        if (event.key === trackLayoutKey(owner) || event.key === null || (guest && event.key === guestResetKey)) {
+          setTrackLayout(readTrackLayout(owner));
+        }
         if (guest && (event.key === guestResetKey || event.key === null)) {
           clearLibraryViews(owner);
           const location = new URLSearchParams(window.location.search);
           setOptions(defaultLibraryView(location.get("project"), location.get("view") || "all"));
         }
       }
-      window.addEventListener("storage", guestCleared);
+      window.addEventListener("storage", storageChanged);
       return () => {
         window.removeEventListener("popstate", readLocation);
-        window.removeEventListener("storage", guestCleared);
+        window.removeEventListener("storage", storageChanged);
       };
     }
   }, [shared, owner, guest]);
@@ -971,7 +979,7 @@ export default function Workspace({
   );
   const backToSheet = !shared && !browsing && sheetOrigin && (
     <button type="button" className="feedback-link" onClick={() => openCollection(projectId, filter)}>
-      Back to track sheet
+      Back to track {trackLayout}
     </button>
   );
   const reviewing = filter === "review";
@@ -1342,7 +1350,15 @@ export default function Workspace({
               >
                 <div className="ledger-toolbar">
                   <div className="ledger-heading">
-                    <h2>{reviewing ? "Open notes" : "Track sheet"}</h2>
+                    {reviewing ? <h2>Open notes</h2> : (
+                      <>
+                        <h2 className="review-sr-only">Tracks</h2>
+                        <TrackLayoutPicker layout={trackLayout} onChange={(layout) => {
+                          setTrackLayout(layout);
+                          rememberTrackLayout(owner, layout);
+                        }} />
+                      </>
+                    )}
                     {(reviewing || query || tagFilter) && (
                       <span role="status">
                         {listCount} {reviewing
@@ -1403,6 +1419,7 @@ export default function Workspace({
                   <ReviewQueueRows entries={reviewEntries} onOpen={openReviewNote} />
                 ) : (
                   <ProducerTrackSheet
+                    layout={trackLayout}
                     playbackRef={sheetPlayback}
                     restoredPreview={restoredPreview}
                     tracks={filtered}
