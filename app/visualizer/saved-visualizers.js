@@ -72,7 +72,8 @@ export default function SavedVisualizers({ track, returnTo, onReturnHandled, cre
       {looks.length ? (
         <div className="recipe-list" id={listId}>
           {visibleLooks.map(({ mix, recipe }, index) => (
-            <a key={recipe.id} className="saved-visualizer" onClick={guardLeave}
+            <a key={recipe.id} className="saved-visualizer"
+              onClick={event => guardLeave(event, { track: track.id, mix: mix.id, recipe: recipe.id })}
               ref={index === returnIndex ? returnedTile : null}
               href={studioLink(mix.id, { recipe: recipe.id, returnRecipe: recipe.id })}>
               <RecipeArtwork recipe={recipe} mix={mix} />

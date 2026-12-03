@@ -444,7 +444,8 @@ export default function Workspace({
   useEffect(() => {
     if (!shared) {
       const params = new URLSearchParams(window.location.search);
-      const readLocation = (event) => {
+      const readLocation = (event, fromHistory = false) => {
+        if (event && window.history.state?.afterbounceResumeGallery) return;
         if (
           event &&
           noteScope.current?.body &&
@@ -483,7 +484,12 @@ export default function Workspace({
         const studioNote = exactMix && search.get("returnNote");
         const cue = !studioNote && exactMix ? search.get("note") : null;
         const recipe = exactMix && !studioNote && !cue && search.get("returnRecipe");
-        setGalleryReturn(recipe ? { mix: search.get("mix"), recipe } : null);
+        // Native Back restores the library entry, whose selected mix can differ from the artwork's source.
+        const origin = state?.afterbounceGalleryOrigin;
+        const nativeTile = (event || fromHistory || state?.afterbounceResumeGallery) &&
+          origin?.track === search.get("track") ? origin : null;
+        const tile = recipe ? { mix: search.get("mix"), recipe } : nativeTile;
+        setGalleryReturn(tile);
         if (studioNote) {
           compareResume.current = null;
           audio.current?.pause();
@@ -493,7 +499,7 @@ export default function Workspace({
         const returning = !search.get("track") && previousOrigin?.folder === folder &&
           previousOrigin.view === view ? previousOrigin : null;
         setSheetOrigin(search.get("track") ? state?.afterbounceSheetOrigin || null : returning);
-        if (recipe) {
+        if (tile) {
           focusDestination.current = null;
         } else if (event || cue || studioNote || place) {
           focusDestination.current = {
@@ -513,9 +519,20 @@ export default function Workspace({
         setVersionId(search.get("mix"));
         setBrowsing(!search.get("track"));
       };
-      readLocation();
+      readLocation(null, performance.getEntriesByType("navigation")[0]?.type === "back_forward");
+      function restoreCachedPage(event) {
+        if (!event.persisted || !window.history.state?.afterbounceGalleryOrigin) return;
+        // PrivateSession revalidates a cached account by reloading the document.
+        if (hosted && !guest) {
+          window.history.replaceState({ ...window.history.state, afterbounceResumeGallery: true }, "");
+          return;
+        }
+        leavingNotes.current = false;
+        readLocation(null, true);
+      }
       setTrackLayout(readTrackLayout(owner));
       window.addEventListener("popstate", readLocation);
+      window.addEventListener("pageshow", restoreCachedPage);
       const start = params.get("start");
       if (start === "upload" || start === "demo") {
         setModal(start);
@@ -536,10 +553,11 @@ export default function Workspace({
       window.addEventListener("storage", storageChanged);
       return () => {
         window.removeEventListener("popstate", readLocation);
+        window.removeEventListener("pageshow", restoreCachedPage);
         window.removeEventListener("storage", storageChanged);
       };
     }
-  }, [shared, owner, guest]);
+  }, [shared, owner, guest, hosted]);
   useEffect(() => {
     let active = true;
     let timer;
@@ -616,7 +634,7 @@ export default function Workspace({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [note, canComment]);
-  function guardLeave(e) {
+  function guardLeave(e, galleryOrigin = null) {
     if (
       e.defaultPrevented ||
       e.metaKey ||
@@ -631,6 +649,12 @@ export default function Workspace({
       return false;
     }
     leavingNotes.current = true;
+    if (galleryOrigin || window.history.state?.afterbounceGalleryOrigin) {
+      const state = { ...window.history.state };
+      if (galleryOrigin) state.afterbounceGalleryOrigin = galleryOrigin;
+      else delete state.afterbounceGalleryOrigin;
+      window.history.replaceState(state, "");
+    }
     return true;
   }
   function leaveForPreferences(event) {
@@ -687,14 +711,17 @@ export default function Workspace({
   const finishGalleryReturn = useCallback((missing) => {
     const url = new URL(window.location.href);
     url.searchParams.delete("returnRecipe");
+    const state = { ...window.history.state };
+    delete state.afterbounceResumeGallery;
     if (missing) {
+      delete state.afterbounceGalleryOrigin;
       setToast("This saved visualizer is no longer available on this mix.");
       if (version?.id && version.id !== versionId) {
         url.searchParams.set("mix", version.id);
         setVersionId(version.id);
       }
     }
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState(state, "", url);
     activeLocation.current = url.href;
     setGalleryReturn(null);
   }, [version?.id, versionId]);
