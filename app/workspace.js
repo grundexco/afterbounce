@@ -288,6 +288,7 @@ export default function Workspace({
   const activeLocation = useRef("");
   const focusDestination = useRef(null);
   const collectionHeading = useRef(null);
+  const librarySearch = useRef(null);
   const mixHeading = useRef(null);
   const lastReviewRow = useRef(null);
   const resolvedFocus = useRef(null);
@@ -1025,7 +1026,7 @@ export default function Workspace({
           </div>
         </header>
         {(!track || shared) && (
-          <div className="page-heading">
+          <div className={shared ? "page-heading" : "page-heading collection-page-heading"}>
             <div className="collection-heading">
               {currentProject && (
                 <span className="project-jacket large" aria-hidden="true">
@@ -1057,14 +1058,6 @@ export default function Workspace({
             </div>
             {!shared && (
               <div className="project-heading-actions">
-                {currentProject && (
-                  <button
-                    className="text-action"
-                    onClick={() => setModal("rename-project")}
-                  >
-                    Rename project
-                  </button>
-                )}
                 <button
                   className="button primary"
                   onClick={() => startImport()}
@@ -1072,6 +1065,15 @@ export default function Workspace({
                   <Icon name="plus" />
                   Add tracks
                 </button>
+                {currentProject ? (
+                  <button className="text-action" onClick={() => setModal("rename-project")}>
+                    Rename project
+                  </button>
+                ) : !loading && browsing && filter === "all" && projects.length === 0 && (
+                  <button className="text-action" onClick={() => setModal("new-project")}>
+                    + New project
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1102,7 +1104,7 @@ export default function Workspace({
             </select>
           </div>
         )}
-        {!loading && !shared && browsing && !projectId && filter === "all" && (
+        {!loading && !shared && browsing && !projectId && filter === "all" && projects.length > 0 && (
           <ProjectShelf
             renderSleeve={projectSleeve}
             projects={projects}
@@ -1174,11 +1176,21 @@ export default function Workspace({
                 aria-label="Track library"
                 {...ledgerDrop.handlers}
               >
-                <div className="list-heading">
-                  <h2>{reviewing ? "Open notes" : "Tracks"}</h2>
+                <div className="ledger-toolbar">
+                  <div className="ledger-heading">
+                    <h2>{reviewing ? "Open notes" : "Tracks"}</h2>
+                    {(reviewing || query || tagFilter) && (
+                      <span role="status">
+                        {listCount} {reviewing
+                          ? listCount === 1 ? "open note" : "open notes"
+                          : listCount === 1 ? "track" : "tracks"}
+                      </span>
+                    )}
+                  </div>
                   <div className="search">
                     <Icon name="search" size={18} />
                     <input
+                      ref={librarySearch}
                       aria-label={reviewing ? "Search open notes" : "Search library"}
                       placeholder={reviewing ? "Find a note, mix, or track…" : "Search tracks, tags, BPM…"}
                       value={query}
@@ -1188,30 +1200,21 @@ export default function Workspace({
                       <button
                         className="icon-button"
                         aria-label="Clear search"
-                        onClick={() => adjustView({ query: "" })}
+                        onClick={() => {
+                          adjustView({ query: "" });
+                          librarySearch.current?.focus();
+                        }}
                       >
                         <Icon name="close" size={15} />
                       </button>
                     )}
                   </div>
-                </div>
-                <div className="browse-controls">
-                  <span className="ledger-drop-hint" role="status">
-                    {(!reviewing || ledgerDrop.over) && <Icon name="upload" size={14} />}
-                    {ledgerDrop.over
-                      ? "Release to review audio"
-                      : reviewing
-                        ? reviewEntries.length + (reviewEntries.length === 1 ? " open note" : " open notes")
-                      : "Drop audio here to add tracks"}
-                  </span>
-                  <label>
+                  <label className="ledger-sort">
                     <span>Sort</span>
                     <select
                       aria-label={reviewing ? "Sort open notes" : "Sort tracks"}
                       value={sort}
-                      onChange={(event) =>
-                        adjustView({ sort: event.target.value })
-                      }
+                      onChange={(event) => adjustView({ sort: event.target.value })}
                     >
                       <option value="recent">{reviewing ? "Recent tracks" : "Newest first"}</option>
                       <option value="title">Title A–Z</option>
@@ -1219,20 +1222,18 @@ export default function Workspace({
                     </select>
                   </label>
                 </div>
-                {(!reviewing || tagFilter) && <div className="list-label">
-                  {!reviewing && <span role="status">
-                    {listCount} {listCount === 1 ? "TRACK" : "TRACKS"}
-                  </span>}
-                  {tagFilter && (
-                    <button
-                      className="clear-tag"
-                      onClick={() => adjustView({ tagFilter: "" })}
-                      aria-label={"Remove tag filter " + tagFilter}
-                    >
-                      #{tagFilter} ×
-                    </button>
-                  )}
-                </div>}
+                {tagFilter && (
+                  <button
+                    className="clear-tag ledger-tag"
+                    onClick={() => {
+                      adjustView({ tagFilter: "" });
+                      librarySearch.current?.focus();
+                    }}
+                    aria-label={"Remove tag filter " + tagFilter}
+                  >
+                    #{tagFilter} ×
+                  </button>
+                )}
                 {reviewing ? (
                   <ReviewQueueRows entries={reviewEntries} onOpen={openReviewNote} />
                 ) : (
@@ -1241,6 +1242,7 @@ export default function Workspace({
                       const v = t.versions.find(
                         (v) => v.id === t.current_version_id,
                       );
+                      const projectName = !projectId && projects.find((p) => p.track_ids.includes(t.id))?.name;
                       return (
                         <button
                           className={
@@ -1254,28 +1256,15 @@ export default function Workspace({
                             {String(index + 1).padStart(2, "0")}
                           </span>
                           <Cover track={t} small />
-                          <div className="track-row-text">
+                          <span className="track-row-text">
                             <strong>{t.title}</strong>
-                            <span>
-                              {v.bpm ? v.bpm + " BPM" : "Tempo unset"}
-                              <b>·</b>
-                              {v.musical_key && (
-                                <>
-                                  {v.musical_key}
-                                  <b>·</b>
-                                </>
-                              )}
-                              {formatTime(v.duration)}
-                              <b>·</b>
-                              {t.versions.length} mix
-                              {t.versions.length > 1 ? "es" : ""}
-                            </span>
-                          </div>
-                          <span className="ledger-project">
-                            {
-                              projects.find((p) => p.track_ids.includes(t.id))
-                                ?.name
-                            }
+                            {projectName && <small>{projectName}</small>}
+                          </span>
+                          <span className="track-facts">
+                            <span>{v.bpm ? v.bpm + " BPM" : "Tempo unset"}</span>
+                            <span className={v.musical_key ? undefined : "unset-key"}>{v.musical_key || "Key unset"}</span>
+                            <span>{formatTime(v.duration)}</span>
+                            <span>{t.versions.length} {t.versions.length === 1 ? "mix" : "mixes"}</span>
                           </span>
                           {t.share_token ? (
                             <Icon name="link" size={15} />
@@ -1296,13 +1285,21 @@ export default function Workspace({
                       : reviewing ? "No matching notes." : "No matching tracks."}
                     <button
                       onClick={() => {
-                        if (reviewing && (query || tagFilter)) adjustView({ query: "", tagFilter: "" });
-                        else openCollection();
+                        if (query || tagFilter) {
+                          adjustView({ query: "", tagFilter: "" });
+                          librarySearch.current?.focus();
+                        } else openCollection();
                       }}
                     >
-                      {reviewing && (query || tagFilter) ? "Show all open notes" : "Show all tracks"}
+                      {query || tagFilter ? (reviewing ? "Show all open notes" : "Clear filters") : "Show all tracks"}
                     </button>
                   </p>
+                )}
+                {(!reviewing || ledgerDrop.over) && (
+                  <span className="ledger-drop-hint" role="status">
+                    <Icon name="upload" size={14} />
+                    {ledgerDrop.over ? "Release to review audio" : "Drop audio here to add tracks"}
+                  </span>
                 )}
               </section>
             )}
