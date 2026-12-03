@@ -1809,15 +1809,15 @@ dialog::backdrop {
   font-size: 12px;
 }
 
-/* Paper surfaces, readable secondary text and a distinct played waveform. */
+/* Theme-aware surfaces, readable secondary text and a distinct played waveform. */
 html[data-mode="light"] {
   --control-line: color-mix(in srgb, var(--muted) 65%, var(--line));
   --wave-played: var(--mint);
   --wave-unplayed: color-mix(in srgb, var(--muted) 80%, var(--surface));
-  --note-marker: #985021;
+  --note-marker: #723d19;
   --warning-ink: #77401e;
   --warning-surface: #f8e8d4;
-  --error-ink: #923d2e;
+  --error-ink: #742e23;
 
   & ::selection {
     color: var(--text);
@@ -1946,4 +1946,65 @@ html[data-mode="light"] {
   & dialog { box-shadow: 0 20px 64px #28352b30; }
   & dialog::backdrop { background: #202b2480; }
   & .toast { box-shadow: 0 5px 20px #1e32282b; }
+}
+
+.mix-display {
+  --wave-played: var(--display-ink);
+  --wave-unplayed: color-mix(in srgb, var(--display-ink) 66%, var(--display-face));
+  padding: 10px clamp(10px, 2vw, 20px) 12px;
+  border: 1px solid var(--display-edge);
+  border-radius: 9px;
+  background-color: var(--display-face);
+  box-shadow: inset 0 2px 4px rgb(17 30 26 / 14%), 0 1px 0 var(--glass-highlight);
+}
+html[data-mode] .mix-display .player-header {
+  color: var(--display-ink);
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--display-ink) 32%, transparent);
+}
+html[data-mode] .mix-display .player-header > span:last-child {
+  color: var(--display-ink);
+  font-size: 10px;
+}
+.mix-display .waveform {
+  margin: 8px 0 4px;
+  background-image: linear-gradient(to right, var(--display-glint) 1px, transparent 1px);
+  background-size: 12.5% 100%;
+}
+html[data-mode] .player .transport .play-button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--glass-rim);
+  color: var(--text);
+  background: linear-gradient(155deg, var(--surface), var(--panel));
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px #0b23284d;
+}
+.transport .play-button::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-rim);
+  background: linear-gradient(155deg, var(--surface), var(--darkmint));
+  pointer-events: none;
+}
+.transport .play-button svg {
+  position: relative;
+}
+.transport .play-button:is(:hover, :active)::before {
+  border-color: var(--mint);
+}
+.player .time {
+  font-family: ui-monospace, monospace;
+}
+@media (forced-colors: active) {
+  .mix-display {
+    --wave-played: Highlight;
+    --wave-unplayed: CanvasText;
+    box-shadow: none;
+  }
 }

@@ -1493,94 +1493,96 @@ export default function Workspace({
                 {version && (
                   <>
                     <div className="player">
-                      <div className="player-header">
-                        <span>
-                          <span className="status-dot" />
-                          {activeMixLabel}
-                        </span>
-                        <span>
-                          {version.id === track.current_version_id
-                            ? "CURRENT MIX"
-                            : "EARLIER MIX"}
-                        </span>
-                      </div>
-                      <audio
-                        key={version.id}
-                        ref={attachAudio}
-                        crossOrigin="anonymous"
-                        src={audioUrl(version)}
-                        preload="metadata"
-                        onLoadedMetadata={restoreComparison}
-                        onTimeUpdate={(e) =>
-                          setTime(e.currentTarget.currentTime)
-                        }
-                        onPlay={event => {
-                          if (comparing) event.currentTarget.pause();
-                          else setPlaying(true);
-                        }}
-                        onPause={() => setPlaying(false)}
-                        onEnded={() => setPlaying(false)}
-                        onError={() =>
-                          setError(
-                            "This mix could not load. Please reload or select another mix.",
-                          )
-                        }
-                      />
-                      <div className="waveform">
-                        <svg
-                          viewBox="0 0 800 100"
-                          preserveAspectRatio="none"
-                          aria-hidden="true"
-                        >
-                          {version.peaks.map((p, i) => (
-                            <rect
-                              key={i}
-                              x={i * 5}
-                              y={50 - Math.max(3, p * 44)}
-                              width="3"
-                              height={Math.max(6, p * 88)}
-                              rx="1.5"
-                              fill={
-                                i / 160 <= time / version.duration
-                                  ? "var(--wave-played, #b2d8c6)"
-                                  : "var(--wave-unplayed, #4a5a52)"
-                              }
-                            />
-                          ))}
-                        </svg>
-                        <input
-                          type="range"
-                          min="0"
-                          max={version.duration}
-                          step=".1"
-                          value={Math.min(time, version.duration)}
-                          aria-label="Playback position"
-                          onChange={(e) => seek(Number(e.target.value))}
+                      <div className="mix-display">
+                        <div className="player-header">
+                          <span>
+                            <span className="status-dot" />
+                            {activeMixLabel}
+                          </span>
+                          <span>
+                            {version.id === track.current_version_id
+                              ? "CURRENT MIX"
+                              : "EARLIER MIX"}
+                          </span>
+                        </div>
+                        <audio
+                          key={version.id}
+                          ref={attachAudio}
+                          crossOrigin="anonymous"
+                          src={audioUrl(version)}
+                          preload="metadata"
+                          onLoadedMetadata={restoreComparison}
+                          onTimeUpdate={(e) =>
+                            setTime(e.currentTarget.currentTime)
+                          }
+                          onPlay={event => {
+                            if (comparing) event.currentTarget.pause();
+                            else setPlaying(true);
+                          }}
+                          onPause={() => setPlaying(false)}
+                          onEnded={() => setPlaying(false)}
+                          onError={() =>
+                            setError(
+                              "This mix could not load. Please reload or select another mix.",
+                            )
+                          }
                         />
-                        <div className="wave-markers">
-                          {version.comments.map((c) => (
-                            <button
-                              title={c.author + ": " + c.body}
-                              aria-label={
-                                "Hear " +
-                                c.author +
-                                "’s note at " +
-                                formatTime(c.time)
-                              }
-                              aria-pressed={activeNoteId === c.id}
-                              key={c.id}
-                              style={{
-                                left:
-                                  Math.min(
-                                    98,
-                                    (c.time / version.duration) * 100,
-                                  ) + "%",
-                              }}
-                              onClick={() => selectNote(c)}
-                            >
-                              <span />
-                            </button>
-                          ))}
+                        <div className="waveform">
+                          <svg
+                            viewBox="0 0 800 100"
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
+                          >
+                            {version.peaks.map((p, i) => (
+                              <rect
+                                key={i}
+                                x={i * 5}
+                                y={50 - Math.max(3, p * 44)}
+                                width="3"
+                                height={Math.max(6, p * 88)}
+                                rx="1.5"
+                                fill={
+                                  i / 160 <= time / version.duration
+                                    ? "var(--wave-played, #b2d8c6)"
+                                    : "var(--wave-unplayed, #4a5a52)"
+                                }
+                              />
+                            ))}
+                          </svg>
+                          <input
+                            type="range"
+                            min="0"
+                            max={version.duration}
+                            step=".1"
+                            value={Math.min(time, version.duration)}
+                            aria-label="Playback position"
+                            onChange={(e) => seek(Number(e.target.value))}
+                          />
+                          <div className="wave-markers">
+                            {version.comments.map((c) => (
+                              <button
+                                title={c.author + ": " + c.body}
+                                aria-label={
+                                  "Hear " +
+                                  c.author +
+                                  "’s note at " +
+                                  formatTime(c.time)
+                                }
+                                aria-pressed={activeNoteId === c.id}
+                                key={c.id}
+                                style={{
+                                  left:
+                                    Math.min(
+                                      98,
+                                      (c.time / version.duration) * 100,
+                                    ) + "%",
+                                }}
+                                onClick={() => selectNote(c)}
+                              >
+                                <span />
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
                       {activeNote && (
