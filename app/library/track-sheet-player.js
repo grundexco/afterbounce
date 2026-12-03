@@ -98,7 +98,7 @@ function openPreview(transport, track, version, publish, start, position) {
     pause() {
       if (el.paused && el.readyState && !el.ended) {
         wantsPlay = false;
-        update({ phase: "paused" });
+        update({ phase: "paused", time: session.getTime() });
       }
     },
     ended() {
@@ -137,7 +137,8 @@ function openPreview(transport, track, version, publish, start, position) {
     id: version.id,
     getTime() { return pendingSeek ?? (el.readyState >= 1 ? el.currentTime : state.time); },
     getSnapshot() {
-      if (state.phase === "error") return null;
+      // A naturally completed audition has no remaining cue to restore.
+      if (state.phase === "error" || (state.phase === "ended" && state.time === 0)) return null;
       const time = state.phase === "ended" ? state.time : session.getTime();
       return { trackId: track.id, mixId: version.id, time };
     },
@@ -150,7 +151,7 @@ function openPreview(transport, track, version, publish, start, position) {
       if (!wantsPlay) return play();
       wantsPlay = false;
       el.pause();
-      update({ phase: "paused" });
+      update({ phase: "paused", time: session.getTime() });
     },
     release() {
       if (transport.current !== session) return;
@@ -188,7 +189,7 @@ function openPreview(transport, track, version, publish, start, position) {
   return session;
 }
 
-export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playerRef, showTimeline = false }) {
+export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playerRef, libraryControls = false, showTimeline = false }) {
   const transport = useContext(Transport);
   const [state, setState] = useState(idle);
   const id = version?.id;
@@ -223,11 +224,15 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playe
   if (!version) return null;
   const loading = state.phase === "loading";
   const engaged = loading || state.phase === "playing";
-  const action = engaged ? "Pause" : "Play";
   const duration = version.duration;
   const initialTime = Number.isFinite(cueTime) ? Math.max(0, Math.min(duration, cueTime)) : null;
   const primed = state.phase === "idle" && initialTime != null;
   const shownTime = primed ? initialTime : Math.min(state.time, duration);
+  const resumable = libraryControls && state.phase === "paused" && !state.message && shownTime < duration;
+  const clock = resumable ? formatNoteTime(shownTime) :
+    formatCueTime((state.phase === "idle" && !primed) || state.phase === "ended" ? duration : shownTime);
+  const action = resumable ? "Resume at" : engaged ? "Pause" : "Play";
+  const controlName = resumable ? `Resume at ${clock}, latest mix of ${track.title}` : `${action} latest mix of ${track.title}`;
   // Preserve hundredth-second handoffs on the native range, including after the first arrow key.
   const fineSeek = Math.round((initialTime ?? state.startTime ?? 0) * 100) % 10 !== 0;
   const step = fineSeek || duration < 0.1 ? Math.min(0.01, duration) : 0.1;
@@ -241,19 +246,31 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playe
     if (transport.current?.id === id && state.phase !== "error") transport.current.seek(seconds);
     else openPreview(transport, track, version, setState, false, seconds);
   }
+  const toggle = (
+    <button type="button" className="sheet-player-toggle" onClick={handlePlay}
+      aria-describedby={descriptionId} aria-label={controlName} title={controlName}>
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
+        {engaged ? <path d="M5.5 4h3.3v12H5.5zm5.7 0h3.3v12h-3.3z" /> : <path d="M5.5 3.6 16.6 10 5.5 16.4z" />}
+      </svg>
+      {resumable && <span className="sheet-transport-readout" aria-hidden="true">
+        <span>Resume at </span><span className="sheet-player-clock">{clock}</span>
+      </span>}
+    </button>
+  );
   return (
-    <div className="sheet-player" data-phase={primed ? "paused" : state.phase} style={{ "--sheet-progress": progress + "%" }}>
-      <button type="button" className="sheet-player-toggle" onClick={handlePlay}
-        aria-describedby={descriptionId} aria-label={action + " latest mix of " + track.title} title={action + " latest mix"}>
-        <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
-          {engaged ? <path d="M5.5 4h3.3v12H5.5zm5.7 0h3.3v12h-3.3z" /> : <path d="M5.5 3.6 16.6 10 5.5 16.4z" />}
-        </svg>
-      </button>
+    <div className="sheet-player" data-library-controls={libraryControls || undefined} data-phase={primed ? "paused" : state.phase} style={{ "--sheet-progress": progress + "%" }}>
+      {libraryControls ? (
+        <div className="sheet-library-transport" data-resumable={resumable || undefined}>
+          {toggle}
+          {!resumable && <span className="sheet-transport-readout">
+            <span>{state.phase === "idle" || state.phase === "ended" ? "Duration " : "Elapsed "}</span>
+            <span className="sheet-player-clock">{clock}</span>
+          </span>}
+        </div>
+      ) : toggle}
       <WaveformSeek peaks={version.peaks} duration={duration} step={step} time={shownTime}
         descriptionId={descriptionId} label={"Seek latest mix of " + track.title} onChange={handleSeek} />
-      <span className="sheet-player-clock" aria-hidden="true">
-        {formatCueTime((state.phase === "idle" && !primed) || state.phase === "ended" ? duration : shownTime)}
-      </span>
+      {!libraryControls && <span className="sheet-player-clock" aria-hidden="true">{clock}</span>}
       {showTimeline && version.comments?.length > 0 && (
         <TimelineComments key={id} comments={version.comments} duration={duration}
           playbackTime={state.phase === "playing" ? shownTime : null}

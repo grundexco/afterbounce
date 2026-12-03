@@ -234,7 +234,7 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, onSe
           <span className="sheet-source-id">{latestOrdinal}</span>
           {latest.label !== latestOrdinal && <span className="sheet-source-name" title={latest.label}>{latest.label}</span>}
         </div>
-        <TrackSheetPlayer track={track} version={latest} playerRef={player} showTimeline={!compact || expanded} />
+        <TrackSheetPlayer track={track} version={latest} playerRef={player} libraryControls showTimeline={!compact || expanded} />
       </div>
 
       {!compact && feedback}
