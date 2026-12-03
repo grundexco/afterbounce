@@ -12,6 +12,7 @@ import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
+import ProjectLinkDialog from "./library/project-link-dialog";
 import ProjectOrderEditor from "./library/project-order-editor";
 import ProducerTrackSheet from "./library/producer-track-sheet";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
@@ -1156,6 +1157,12 @@ export default function Workspace({
                   <Icon name="plus" />
                   Add tracks
                 </button>
+                {currentProject && browsing && !guest && (
+                  <button type="button" className="button secondary" onClick={() => setModal("project-link")}>
+                    <Icon name="link" />
+                    Share project
+                  </button>
+                )}
                 {currentProject && browsing && filter === "all" && currentProject.track_ids.length >= 2 && (
                   <button type="button" className="button secondary" onClick={() => setModal("arrange")}>
                     Arrange tracks
@@ -1951,6 +1958,23 @@ export default function Workspace({
           <Icon name="check" size={17} />
           {toast}
         </div>
+      )}
+      {modal === "project-link" && !guest && !shared && currentProject && (
+        <ProjectLinkDialog key={projectId} Dialog={Modal} project={currentProject} hosted={hosted}
+          saveLink={async payload => {
+            const saved = await api("projects/" + projectId + "/share", "PUT", payload);
+            ++loadSequence.current;
+            setProjects(list => list.map(p => p.id === projectId ? { ...p, share_token: saved.share_token, share_revision: saved.share_revision } : p));
+            return saved;
+          }}
+          reloadLink={async () => {
+            const folders = await refresh();
+            const project = folders.find(p => p.id === projectId);
+            if (!project) throw new Error("This project is unavailable.");
+            return project;
+          }}
+          onClose={() => setModal(null)}
+        />
       )}
       {modal === "arrange" && currentProject && (
         <ProjectOrderEditor key={projectId} Dialog={Modal} project={currentProject} tracks={tracks}

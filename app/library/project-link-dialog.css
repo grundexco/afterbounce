@@ -1,0 +1,47 @@
+.project-link-name {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+dialog:has(.project-link-dialog) .modal-head .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.project-link-name span {
+  white-space: nowrap;
+}
+.project-link-name strong {
+  color: var(--text);
+}
+.project-link-dialog .button,
+.project-link-dialog .text-button,
+.project-link-dialog input {
+  min-height: 44px;
+}
+.project-link-revoke {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.project-link-revoke p,
+.project-link-notice {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.project-link-notice {
+  margin-bottom: 10px;
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  dialog:has(.project-link-dialog) {
+    max-height: calc(100dvh - 12px);
+    padding: 12px 16px;
+  }
+  dialog:has(.project-link-dialog) .modal-head,
+  .project-link-dialog .modal-description {
+    margin-bottom: 8px;
+  }
+  .project-link-revoke {
+    margin-top: 8px;
+  }
+}

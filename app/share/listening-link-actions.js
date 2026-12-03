@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import "./listening-link.css";
 
-export default function ListeningLinkActions({ hosted, token, title }) {
+export default function ListeningLinkActions({ hosted, token, title, project = false }) {
   const input = useRef(null);
   const sharing = useRef(false);
   const [message, setMessage] = useState("");
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
-  const path = "/share/" + encodeURIComponent(token);
+  const path = (project ? "/listen/" : "/share/") + encodeURIComponent(token);
+  const openLabel = project ? "Open project player" : "Open listening room";
   const url = origin ? new URL(path, origin).href : "";
   const payload = { title, url };
   const showShare = hosted && Boolean(url) && typeof navigator.share === "function" &&
@@ -58,8 +59,8 @@ export default function ListeningLinkActions({ hosted, token, title }) {
           <span className="copy-link-icon" aria-hidden="true" />
           Copy link
         </button>
-        <a className="button quiet" href={path} target="_blank" rel="noreferrer" title="Open listening room in a new tab">
-          Open listening room
+        <a className="button quiet" href={path} target="_blank" rel="noreferrer" title={openLabel + " in a new tab"}>
+          {openLabel}
         </a>
       </div>
       <p className="listening-link-status" role="status">{message}</p>
