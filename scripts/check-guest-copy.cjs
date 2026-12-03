@@ -342,9 +342,12 @@ async function checkPrivateGallery(page, origin, copy, middle) {
   };
   page.on("request", trackAudio);
   await page.goto(origin + "/?" + new URLSearchParams({ view: "review", track: copy.id, mix: middle.id }));
-  const savedLook = page.getByRole("link", { name: /Attack study/ });
+  const gallery = page.getByRole("region", { name: "Saved visualizers" });
+  const savedLook = gallery.getByRole("link", { name: /Attack study/ });
   await savedLook.scrollIntoViewIfNeeded();
   await savedLook.locator("canvas").waitFor();
+  assert.equal(await gallery.getByRole("button", { name: /^Show (all|fewer)\b/ }).count(), 0,
+    "A single copied recipe should be immediately accessible");
   await page.waitForFunction(id => {
     const audio = document.querySelector("audio");
     return audio?.readyState >= 1 && audio.paused && audio.currentTime === 0 &&

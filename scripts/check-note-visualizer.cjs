@@ -167,9 +167,18 @@ async function check(browser, origin, engine) {
   await rail.getByRole("button", { name: /note at 0:06$/ }).click();
   await fromNote.click();
   await assertRange(page, 5.5, 6);
+  await page.getByLabel("Visualizer name").fill("Final sample");
+  await button(page, "Save visualizer").click();
+  await page.waitForURL(url => url.searchParams.has("recipe"));
   await activate(backToNote);
   await selected.getByText("Use the tail of this take.", { exact: true }).waitFor();
   await assertPausedAt(page, 6);
+  const gallery = page.getByRole("region", { name: "Saved visualizers" });
+  const titles = gallery.locator(".saved-visualizer strong:visible");
+  const originalTitles = ["Final sample", "Attack phase", "Attack ink", "Attack exposure"];
+  assert.deepEqual(await titles.allTextContents(), originalTitles);
+  assert.equal(await gallery.getByRole("button", { name: /^Show (all|fewer)\b/ }).count(), 0,
+    "Four recipes need no disclosure");
 
   const wrongMix = new URL(noteUrl);
   wrongMix.pathname = "/try/visualizer/" + revision;
@@ -198,6 +207,9 @@ async function check(browser, origin, engine) {
   await rail.getByRole("button", { name: /note at 0:00\.20/ }).click();
   await fromNote.click();
   await assertRange(page, 0, 0.375);
+  await page.getByLabel("Visualizer name").fill("Short transition");
+  await button(page, "Save visualizer").click();
+  await page.waitForURL(url => url.searchParams.has("recipe"));
   await page.addInitScript(() => {
     window.galleryAudio = { reads: [], plays: 0 };
     const get = IDBObjectStore.prototype.get;
@@ -209,7 +221,25 @@ async function check(browser, origin, engine) {
   });
   await page.goto(shortMixPage);
   await assertPausedAt(page, 0);
-  const gallery = page.getByRole("region", { name: "Saved visualizers" });
+  const allTitles = ["Short transition", ...originalTitles];
+  const expand = button(gallery, "Show all 5 visualizers");
+  const collapse = button(gallery, "Show fewer visualizers");
+  assert.deepEqual(await titles.allTextContents(), allTitles.slice(0, 4));
+  assert.equal(await expand.getAttribute("aria-expanded"), "false");
+  await activate(expand);
+  assert.deepEqual(await titles.allTextContents(), allTitles);
+  assert.equal(await collapse.first().getAttribute("aria-expanded"), "true");
+  await activate(collapse.last());
+  await expand.and(page.locator(":focus")).waitFor();
+  await page.waitForFunction(() => {
+    const button = document.activeElement;
+    const rect = button.getBoundingClientRect();
+    return button.matches(".recipe-disclosure") && button.contains(
+      document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    );
+  });
+  assert.deepEqual(await titles.allTextContents(), allTitles.slice(0, 4));
+  await activate(expand);
   const samples = [];
   for (const [style, name] of looks) {
     const row = gallery.getByRole("link", { name: new RegExp(name) });
@@ -269,7 +299,7 @@ async function main() {
     : await webkit.launch();
   try {
     await check(browser, origin, engine);
-    console.log(engine + " passed note hooks, paused note return, distinct silent poster previews, original-source recipe reopen and guest isolation.");
+    console.log(engine + " passed note hooks, paused note return, gallery disclosure and focus, silent previews, earlier-mix recipe reopen and guest isolation.");
   } finally {
     await browser.close();
   }
