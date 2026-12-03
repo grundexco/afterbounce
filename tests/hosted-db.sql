@@ -22,6 +22,8 @@ begin
   perform public.ab_share(alice,track,true);
   select share_token into token from public.ab_tracks where id=track;
   source_note := public.ab_guest_note(token,original,'Test listener','Original note',1.0);
+  if exists(select 1 from public.ab_track_approvals where track_id = track) then raise exception 'Unexpected default approval'; end if;
+  if public.ab_set_approval(alice,track,original,null) is distinct from original then raise exception 'Approval was not committed'; end if;
   perform public.ab_finish_upload(alice,sibling_mix,null,alice||'/'||sibling_mix||'.wav',details);
   insert into public.ab_comments(owner_id,version_id,author,body,time) values
     (alice,sibling_mix,'Producer','Other track',1.0) returning id into sibling_note;
@@ -59,6 +61,40 @@ begin
   if (select comment_id from public.ab_revision_feedback where version_id=revision) is distinct from source_note then raise exception 'Revision lost its feedback reference'; end if;
   if not exists(select 1 from public.ab_comments where id=source_note and version_id=original and time=1 and not resolved) then raise exception 'Source note changed on linking'; end if;
   if (select current_version_id from public.ab_tracks where id=track) <> revision or (select count(*) from public.ab_comments where version_id=original) <> 1 then raise exception 'Revision continuity failed'; end if;
+  if (select approved_version_id from public.ab_track_approvals where track_id=track) is distinct from original then
+    raise exception 'Revision changed approval of its source';
+  end if;
+  begin
+    perform public.ab_set_approval(bob,track,revision,original);
+    raise exception 'Another owner changed approval';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.ab_set_approval(alice,track,sibling_mix,original);
+    raise exception 'Selected a mix belonging to another track';
+  exception when sqlstate 'AB003' then null;
+  end;
+  begin
+    perform public.ab_set_approval(alice,track,other,original);
+    raise exception 'Selected a mix belonging to another producer';
+  exception when sqlstate 'AB003' then null;
+  end;
+  begin
+    update public.ab_track_approvals set approved_version_id=sibling_mix where track_id=track;
+    raise exception 'Database allowed a cross-track approval';
+  exception when foreign_key_violation then null;
+  end;
+  perform public.ab_set_approval(alice,track,revision,original);
+  if public.ab_set_approval(alice,track,revision,original) is distinct from revision then raise exception 'Approval retry failed'; end if;
+  begin
+    perform public.ab_set_approval(alice,track,null,original);
+    raise exception 'Stale removal overwritten';
+  exception when sqlstate 'AB002' then null;
+  end;
+  if (select approved_version_id from public.ab_track_approvals where track_id=track) is distinct from revision then raise exception 'Failed request changed approval'; end if;
+  if public.ab_set_approval(alice,track,null,revision) is not null or public.ab_set_approval(alice,track,null,revision) is not null then raise exception 'Failed to clear approval'; end if;
+  if exists(select 1 from public.ab_track_approvals where track_id=track) then raise exception 'Stale approval after removal'; end if;
+  if not exists(select 1 from public.ab_tracks where id=track and current_version_id=revision and share_token=token) then raise exception 'Approval changed playback target or share link'; end if;
   perform public.ab_share(alice,track,false);
   begin perform public.ab_guest_note(token,original,'Test listener','Revoked link',1.0); raise exception 'Revoked comment accepted'; exception when no_data_found then null; end;
 end $$;
@@ -66,11 +102,13 @@ set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
 do $$ begin
   if (select count(*) from public.ab_tracks) <> 1 or (select count(*) from public.ab_versions) <> 1 or (select count(*) from public.ab_comments) <> 1 or exists(select 1 from public.ab_comments where owner_id <> auth.uid()) then raise exception 'Owner isolation failed'; end if;
+  if has_function_privilege(current_user,'public.ab_set_approval(uuid,uuid,uuid,uuid)','execute') or has_table_privilege(current_user,'public.ab_track_approvals','select,insert,update,delete') then raise exception 'Untrusted approval grants'; end if;
   if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted direct link grants'; end if;
   if has_function_privilege(current_user,'public.ab_finish_upload(uuid,uuid,uuid,text,jsonb)','execute') or has_table_privilege(current_user,'public.ab_tracks','update') then raise exception 'Untrusted mutation grants'; end if;
 end $$;
 set local role anon;
 do $$ begin
+  if has_function_privilege(current_user,'public.ab_set_approval(uuid,uuid,uuid,uuid)','execute') or has_table_privilege(current_user,'public.ab_track_approvals','select,insert,update,delete') then raise exception 'Untrusted approval grants'; end if;
   if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted anonymous link grants'; end if;
   if has_table_privilege(current_user,'public.ab_tracks','select') or has_function_privilege(current_user,'public.ab_guest_note(uuid,uuid,text,text,double precision)','execute') then raise exception 'Untrusted anonymous grants'; end if;
 end $$;

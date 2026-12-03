@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { editHostedVersion } from "../lib/hosted-api.mjs";
+import { editHostedVersion, setHostedApproval } from "../lib/hosted-api.mjs";
 import { audioFile, uploadMetadata, versionPatch } from "../lib/hosted-validation.mjs";
-import { GET, POST } from "../app/api/[...path]/route.js";
+import { GET, POST, PUT } from "../app/api/[...path]/route.js";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const query = (path, method = "GET", data) => {
@@ -12,7 +12,8 @@ const query = (path, method = "GET", data) => {
     headers: { host: "studio.example", "content-type": "application/json" },
     body: data ? JSON.stringify(data) : undefined,
   });
-  return (method === "POST" ? POST : GET)(req, {
+  const handler = { GET, POST, PUT }[method];
+  return handler(req, {
     params: Promise.resolve({ path: path.split("?")[0].split("/") }),
   });
 };
@@ -127,7 +128,7 @@ test("listening links check download permission before requesting a signed URL a
         },
       ]);
     if (url.pathname === "/rest/v1/ab_tracks")
-      return Response.json([{ id, title: "Test", versions: [
+      return Response.json([{ id, title: "Test", approval: { approved_version_id: id }, versions: [
         { created_at: "2026-12-02", comments: [], feedback: { comment_id: id } },
         { created_at: "2026-12-01", comments: [], feedback: null },
       ] }]);
@@ -142,7 +143,11 @@ test("listening links check download permission before requesting a signed URL a
   assert.equal(calls[1].searchParams.get("share_token"), `eq.${id}`);
   assert.match(calls[1].searchParams.get("select"), /,change_note,/);
   assert.match(calls[1].searchParams.get("select"), /feedback:ab_revision_feedback\(comment_id\)/);
-  const { versions } = await response.json();
+  assert.match(calls[1].searchParams.get("select"), /approval:ab_track_approvals\(approved_version_id\)/);
+  const shared = await response.json();
+  assert.equal(shared.approved_version_id, id);
+  assert.ok(!Object.hasOwn(shared, "approval"));
+  const { versions } = shared;
   assert.equal(versions[0].addressed_comment_id, id);
   assert.equal(versions[1].addressed_comment_id, null);
   assert.ok(!Object.hasOwn(versions[0], "feedback"));
@@ -150,4 +155,24 @@ test("listening links check download permission before requesting a signed URL a
     calls[1].searchParams.get("select"),
     /owner_id,|media_key|visualizers|share_token/,
   );
+  const denied = await query(`shared/${id}/approval`, "PUT", { version_id: id, expected_version_id: null });
+  assert.equal(denied.status, 404);
+  assert.equal(calls.length, 2);
+});
+
+test("approval writes use the current producer and map database outcomes to an exact-mix result", async () => {
+  const owner = "00000000-0000-4000-8000-000000000002";
+  const track = "00000000-0000-4000-8000-000000000003";
+  let rpcResult = { data: id, error: null };
+  const calls = [];
+  const db = { rpc(name, fields) { calls.push({ name, fields }); return rpcResult; } };
+  const set = (version_id, expected_version_id) => setHostedApproval(db, owner, track, { version_id, expected_version_id });
+  assert.deepEqual(await set(id, null), { approved_version_id: id });
+  assert.deepEqual(calls, [{ name: "ab_set_approval", fields: { account: owner, track, desired_mix: id, expected_mix: null } }]);
+  rpcResult = { data: null, error: null };
+  assert.deepEqual(await set(null, id), { approved_version_id: null });
+  for (const [code, status] of [["AB002", 409], ["AB003", 400], ["P0002", 404]]) {
+    rpcResult = { error: { code } };
+    await assert.rejects(set(null, id), { status });
+  }
 });
