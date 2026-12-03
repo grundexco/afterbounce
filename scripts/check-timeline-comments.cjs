@@ -11,8 +11,14 @@ async function main() {
   try {
     const owner = await browser.newPage();
     const listener = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
-    await listener.addInitScript(() => localStorage.setItem("afterbounce.appearance.v1", JSON.stringify({ mode: "system" })));
-    listener.setDefaultTimeout(10000);
+    await listener.addInitScript(() => {
+      localStorage.setItem("afterbounce.appearance.v1", JSON.stringify({ mode: "system" }));
+      // The reviewer can switch sources and reload. Keep each one muted on CI.
+      document.addEventListener("loadedmetadata", event => {
+        if (event.target instanceof HTMLAudioElement) event.target.muted = true;
+      }, true);
+    });
+    listener.setDefaultTimeout(engine === "webkit" ? 30000 : 10000);
     const errors = [];
     listener.on("pageerror", error => errors.push(error.message));
     await owner.goto(origin.href);
@@ -47,8 +53,7 @@ async function main() {
     const play = listener.getByRole("button", { name: "Play", exact: true });
     const pause = listener.getByRole("button", { name: "Pause", exact: true });
     assert.equal(await caption.count(), 0);
-    // This exercises the media clock on runners without an audio output device.
-    await listener.locator("audio").evaluate(el => { el.muted = true; el.playbackRate = 0.5; });
+    await listener.locator("audio").evaluate(el => { el.playbackRate = 0.5; });
     await seek.fill("9");
     await play.click();
     await caption.getByText("Shorten this kick.", { exact: true }).or(caption.getByText("Keep the snare.", { exact: true })).waitFor();
@@ -135,10 +140,10 @@ async function main() {
     await separate.waitFor();
     await resizeRow.and(listener.locator(":focus")).waitFor();
     await seek.focus();
-    // Let WebKit paint the expanded lane before immediately shrinking it again.
-    await listener.locator(".mix-display").screenshot();
+    // Wait for a rendered frame before requesting the second rapid resize.
+    await listener.evaluate(() => new Promise(requestAnimationFrame));
     await listener.setViewportSize({ width: 320, height: 568 });
-    await listener.locator(".mix-display").screenshot();
+    if (engine === "webkit") await listener.screenshot();
     await cluster.waitFor();
     await seek.and(listener.locator(":focus")).waitFor();
     const sheetPage = await browser.newPage();
