@@ -1,7 +1,7 @@
 // Verify actual recorded bytes and media time across library → source note → library.
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
-const { chromium, webkit, devices } = require("playwright-core");
+const { chromium, firefox, webkit, devices } = require("playwright-core");
 const { addNote } = require("./check-guest-copy.cjs");
 const { upload, audioDigest } = require("./check-mix-approval.cjs");
 const { tone } = require("./check-mix-compare.cjs");
@@ -265,10 +265,12 @@ async function check(browser, origin, mobile) {
 
 async function main() {
   const [origin = "http://127.0.0.1:3259", engine = "chromium"] = process.argv.slice(2);
-  const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ args: ["--disable-audio-output"] });
+  const type = { chromium, firefox, webkit }[engine];
+  assert.ok(type, "Choose chromium, firefox, or webkit");
+  const browser = await type.launch(engine === "chromium" ? { args: ["--disable-audio-output"] } : {});
   try {
     if (engine !== "webkit") await check(browser, origin, false);
-    await check(browser, origin, true);
+    if (engine !== "firefox") await check(browser, origin, true);
     console.log(engine + " passed paused audition return, original note focus, native Back, recording identity and stale-mix isolation.");
   } finally { await browser.close(); }
 }
