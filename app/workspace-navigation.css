@@ -1,0 +1,106 @@
+/* The menu occupies the same grid cell as the rail. On a phone it shares
+   the header row with the breadcrumb, keeping the same focused controls. */
+.producer-shell {
+  --rail-width: 220px;
+  --rail-inset: 20px;
+  --account-gap: 16px;
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  align-items: start;
+  min-height: 100dvh;
+}
+.producer-shell > .sidebar {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100dvh;
+  padding-bottom: calc(56px + var(--account-gap));
+}
+.producer-shell > .identity-menu {
+  grid-area: 1 / 1;
+  position: sticky;
+  top: calc(100dvh - 48px - var(--account-gap));
+  z-index: 8;
+  min-width: 0;
+  margin-inline: var(--rail-inset);
+}
+.producer-shell > main {
+  grid-area: 1 / 2;
+}
+.producer-shell .topbar {
+  gap: 12px;
+}
+.producer-shell .breadcrumb {
+  flex: 1;
+  max-width: none;
+}
+.producer-shell .topbar-right {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1200px) {
+  .producer-shell {
+    --rail-width: 185px;
+    --rail-inset: 13px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .producer-shell {
+    --rail-width: 96px;
+    --rail-inset: 6px;
+    --account-gap: 8px;
+  }
+  .producer-shell > .sidebar {
+    padding-inline: var(--rail-inset);
+  }
+  .producer-shell .sidebar nav {
+    margin-top: 24px;
+  }
+  .producer-shell .nav-item {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 2px;
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 550;
+    text-align: center;
+  }
+  .producer-shell .identity-trigger {
+    margin-inline: auto;
+  }
+  .producer-shell .topbar {
+    height: 58px;
+  }
+}
+@media (min-width: 761px) and (max-height: 480px) {
+  .producer-shell > .sidebar { padding-top: 12px; }
+  .producer-shell .sidebar nav { margin-top: 10px; }
+  .producer-shell .workspace-label { margin: 14px 9px 0; }
+  .producer-shell .project-nav > header { margin-top: 8px; }
+}
+@media (max-width: 760px) {
+  .producer-shell {
+    grid-template-columns: minmax(0, 1fr);
+    --rail-inset: max(12px, env(safe-area-inset-right));
+  }
+  .producer-shell > main {
+    grid-area: 1 / 1;
+  }
+  .producer-shell > .identity-menu {
+    justify-self: end;
+    position: relative;
+    top: auto;
+    margin-top: 5px;
+  }
+  .producer-shell .topbar {
+    padding-inline: max(12px, env(safe-area-inset-left)) calc(var(--rail-inset) + 52px);
+    gap: 6px;
+  }
+  .producer-shell .breadcrumb {
+    gap: 6px;
+  }
+  .producer-shell .breadcrumb > button:first-child {
+    flex-shrink: 0;
+  }
+}

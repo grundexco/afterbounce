@@ -59,7 +59,6 @@ function MenuIcon({ name }) {
 }
 
 export default function AccountMenu({
-  position,
   photo,
   account,
   name,
@@ -103,16 +102,11 @@ export default function AccountMenu({
     function outside(event) {
       if (!root.current?.contains(event.target)) setOpen(false);
     }
-    function resized() {
-      if (!trigger.current?.getClientRects().length) setOpen(false);
-    }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
-    window.addEventListener("resize", resized);
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
-      window.removeEventListener("resize", resized);
     };
   }, [open]);
 
@@ -168,7 +162,7 @@ export default function AccountMenu({
   }
   const item = { className: "identity-item", role: "menuitem", tabIndex: -1 };
   return (
-    <div ref={root} className={"identity-menu " + position}>
+    <div ref={root} className="identity-menu">
       <button
         type="button"
         ref={trigger}

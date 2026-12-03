@@ -5,18 +5,6 @@
   text-align: left;
 }
 
-.identity-menu.desktop {
-  margin-top: auto;
-}
-
-.identity-menu.mobile {
-  display: none;
-}
-
-.sidebar:has(.identity-panel) {
-  z-index: 20;
-}
-
 .identity-trigger,
 .identity-item {
   display: flex;
@@ -198,12 +186,7 @@
 }
 
 @media (max-width: 760px) {
-  .identity-menu.mobile {
-    display: block;
-    flex-shrink: 0;
-  }
-
-  .identity-menu.mobile .identity-panel {
+  .identity-menu .identity-panel {
     top: calc(100% + 6px);
     right: 0;
     bottom: auto;

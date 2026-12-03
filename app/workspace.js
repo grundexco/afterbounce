@@ -9,6 +9,7 @@ import {
 } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
+import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
@@ -904,7 +905,7 @@ export default function Workspace({
     },
   };
   return (
-    <div className={"shell " + (shared ? "shared-shell" : "")}>
+    <div className={shared ? "shell shared-shell" : "shell producer-shell"}>
       {!shared && (
         <aside className="sidebar">
           <a className="brand" href={guest ? "/try" : "/"} onClick={guardLeave}>
@@ -967,9 +968,9 @@ export default function Workspace({
               </button>
             ))}
           </section>
-          <AccountMenu position="desktop" {...identity} />
         </aside>
       )}
+      {!shared && <AccountMenu {...identity} />}
       <main>
         <header className="topbar">
           {shared ? (
@@ -1016,12 +1017,10 @@ export default function Workspace({
                 Sign in
               </a>
             )}
-            {shared ? (
+            {shared && (
               <span>
                 {hosted ? "Shared listening room" : "Local listening room"}
               </span>
-            ) : (
-              <AccountMenu position="mobile" {...identity} />
             )}
           </div>
         </header>
