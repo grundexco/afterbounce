@@ -45,6 +45,9 @@ test("authentication returns to a recognized workspace destination", () => {
     workspaceDestination(saved),
     "/visualizer/" + mix + "?recipe=recipe-id",
   );
+  const cue = workspacePath("/visualizer/" + mix, { note: "original-note", project: "album" });
+  assert.equal(cue, "/visualizer/" + mix + "?project=album&note=original-note");
+  assert.equal(new URL(onboardingPath(cue), "http://localhost").searchParams.get("next"), cue);
   assert.equal(workspaceDestination("/account"), "/account");
   for (const value of [
     undefined,

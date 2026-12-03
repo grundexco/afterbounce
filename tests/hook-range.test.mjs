@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barPresets, resizeHook, presetHook } from "../lib/hook-range.js";
+import { barPresets, hookFromNote, resizeHook, presetHook } from "../lib/hook-range.js";
 test("hook movement preserves length and clamps at both ends", () => {
   assert.deepEqual(resizeHook({ start: 10, end: 25 }, "move", 99, 40), {
     start: 25,
@@ -28,6 +28,16 @@ test("trimming cannot invert the range or escape the source audio", () => {
 test("presets fit the duration and keep the full requested length near the end", () => {
   assert.deepEqual(presetHook(35, 15, 40), { start: 25, end: 40 });
   assert.deepEqual(presetHook(0, 30, 8), { start: 0, end: 8 });
+});
+
+test("hooks from notes keep the cue, shorten the phrase, and use the final half-second only when needed", () => {
+  assert.deepEqual(hookFromNote(3.2, 45), { start: 3.2, end: 18.2 });
+  const duration = 7.000625;
+  assert.deepEqual(hookFromNote(3.2, duration), { start: 3.2, end: duration });
+  for (const time of [duration - 0.5, duration - 0.1, duration]) {
+    assert.deepEqual(hookFromNote(time, duration), { start: duration - 0.5, end: duration });
+  }
+  assert.deepEqual(hookFromNote(0.123, 0.300123), { start: 0, end: 0.300123 });
 });
 test("fractional source endpoints and very short mixes remain exact", () => {
   for (const duration of [76.956735, 2.000625, 0.300123]) {

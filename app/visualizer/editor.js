@@ -8,6 +8,7 @@ import StyleSample from "./style-sample";
 import { frameSizes } from "../../lib/export-hook";
 import {
   barPresets,
+  hookFromNote,
   presetHook,
   resizeHook,
   preciseTime,
@@ -282,6 +283,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [draft, setDraft] = useState(null),
     [saved, setSaved] = useState(null),
     [baseline, setBaseline] = useState("");
+  const [noteOrigin, setNoteOrigin] = useState("");
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(true),
@@ -306,7 +308,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     leaving = useRef(false),
     lastClock = useRef(0);
   const version = track?.versions.find((v) => v.id === versionId);
-  const guestSource = useGuestAudio(guest ? version?.id : null);
+  const guestSource = useGuestAudio(guest && draft ? version?.id : null);
   const dirty =
     !!draft &&
     (JSON.stringify(draft) !== baseline ||
@@ -335,8 +337,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           );
         const params = new URLSearchParams(location.search),
           recipeId = params.get("recipe");
-        let initial,
-          record = null;
+        let initial, origin = "", record = null;
         if (recipeId) {
           record = await request("visualizers/" + recipeId);
           if (record.version_id !== versionId)
@@ -345,10 +346,27 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             );
           initial = recipeDraft(record);
         } else {
-          const from = Number(params.get("start")) || 0;
+          let range;
+          const noteId = params.get("note");
+          if (noteId !== null) {
+            const note = mix.comments?.find(comment => comment.id === noteId);
+            if (!note || !Number.isFinite(note.time) || note.time < 0 || note.time > mix.duration) {
+              if (active) setTrack(owner);
+              throw new Error("This note is unavailable on the source mix. Open the mix to choose another note.");
+            }
+            range = hookFromNote(note.time, mix.duration);
+            origin = "Note at " + preciseTime(note.time) + ".";
+            if (range.start < note.time) {
+              origin += mix.duration < 0.5
+                ? " The initial hook uses the whole mix because it is shorter than half a second."
+                : " The initial hook uses the final half-second to include this note.";
+            }
+          } else {
+            range = presetHook(Number(params.get("start")) || 0, 15, mix.duration);
+          }
           initial = {
             name: owner.title.slice(0, 73) + " — hook",
-            ...presetHook(from, 15, mix.duration),
+            ...range,
             settings: {
               style: "orbit",
               palette: "sage",
@@ -362,8 +380,10 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         }
         if (active) {
           setTrack(owner);
+          setError("");
           setDraft(initial);
           setSaved(record);
+          setNoteOrigin(origin);
           setBaseline(JSON.stringify(initial));
           setTime(initial.start);
           setAuditionMix(false);
@@ -371,6 +391,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         }
       } catch (e) {
         if (active) {
+          setDraft(null);
           setError(e.message);
           setLoading(false);
         }
@@ -606,6 +627,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       );
       const next = recipeDraft(result);
       setSaved(result);
+      setNoteOrigin("");
       setDraft(next);
       setBaseline(JSON.stringify(next));
       setNotice("Saved to " + version.label + ".");
@@ -648,7 +670,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         <h1>Unable to open visualizer</h1>
         <p role="alert">{error}</p>
         <a href={libraryHref} className="button primary">
-          Return to library
+          {version ? "Return to source mix" : "Return to library"}
         </a>
         <footer>Made for MIS325.</footer>
       </main>
@@ -728,9 +750,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           </span>
         </div>
         <p>
-          {old
+          {noteOrigin || (old
             ? "This visualizer still uses the original source audio."
-            : "Your hook and settings stay with this exact mix."}
+            : "Your hook and settings stay with this exact mix.")}
         </p>
       </div>
       {error && (
