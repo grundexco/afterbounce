@@ -48,7 +48,8 @@ export default function HookComparison({ original, revised, originalLabel, revis
     return () => element.close();
   }, []);
 
-  useEffect(() => {
+  // A keyboard user can choose a side as soon as the dialog opens.
+  useLayoutEffect(() => {
     if (!revisedUrl) return;
     const controller = createMixComparison(audio.current, {
       a: { id: revisedId, duration: revisedDuration, url: revisedUrl },
@@ -124,7 +125,8 @@ export default function HookComparison({ original, revised, originalLabel, revis
 
   const side = state?.side || "a";
   const stop = side === "b" ? originalEnd : end;
-  const time = Math.max(start, Math.min(stop, state?.time ?? start));
+  const cue = originalRequest.current?.time ?? state?.time ?? start;
+  const time = Math.max(start, Math.min(stop, cue));
   const engaged = waiting || state?.playing || state?.loading;
   const sources = [
     { side: "a", name: "Revised", label: revisedLabel },

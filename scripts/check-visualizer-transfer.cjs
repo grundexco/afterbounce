@@ -186,7 +186,7 @@ async function checkComparison(page, mobile, original, originalBytes, revisedByt
   const position = dialog.getByRole("slider", { name: "Comparison position" });
   const preview = page.locator(".visualizer-studio > audio");
   const audio = dialog.locator("audio");
-  const activate = control => mobile ? control.tap() : control.press("Enter");
+  const activate = control => mobile ? control.tap() : control.and(page.locator(":not(:disabled)")).press("Enter");
   assert.equal(await originalReadCount(page, original), 0, "The unopened comparison read the original recording");
   await activate(button(page, "Play hook"));
   await button(page, "Pause hook").waitFor();
@@ -283,8 +283,19 @@ async function checkDelayedOriginal(page, original, mobile) {
     }, original);
     await activate(source);
     await page.waitForFunction(() => typeof window.releaseAudioRead === "function");
-    assert.ok(await audio.evaluate(el => el.paused && Math.abs(el.currentTime - window.clickCue) < 0.06),
-      "The outgoing revision advanced while the original was being read");
+    // WebKit's hidden media clock can settle after pause. Sample the actual
+    // pause and the producer-visible cue on both sides of a held storage read.
+    const held = await audio.evaluate(async el => {
+      const slider = el.closest("dialog").querySelector('input[type="range"]');
+      const sample = () => ({ paused: el.paused, cue: Number(slider.value) });
+      const first = sample();
+      await new Promise(resolve => setTimeout(resolve, 150));
+      return { click: window.clickCue, first, last: sample() };
+    });
+    for (const sample of [held.first, held.last]) {
+      assert.ok(sample.paused, "The outgoing revision played during the delayed read");
+      assert.ok(Math.abs(sample.cue - held.click) < 0.06, "Displayed cue moved during read: " + JSON.stringify(held));
+    }
     if (intent === "pause") await activate(button(dialog, "Pause comparison"));
     if (intent === "hide") await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     await page.evaluate(async () => {
@@ -326,7 +337,7 @@ async function check(browser, origin, engine) {
     if (request.method() !== "GET" && (url.pathname.startsWith("/api/") || url.hostname.endsWith(".supabase.co")))
       cloudWrites.push(url.pathname);
   });
-  const activate = control => mobile ? control.tap() : control.press("Enter");
+  const activate = control => mobile ? control.tap() : control.and(page.locator(":not(:disabled)")).press("Enter");
   const transfer = link(page, "Use look on current mix").or(button(page, "Use look on current mix"));
   const back = link(page, "Back to original look");
   async function openDraft() {
