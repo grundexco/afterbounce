@@ -90,6 +90,7 @@ export default function UploadForm({
   startWithDemo = false,
   initialFiles,
   projectId,
+  destination = "your library",
   onFinished,
 }) {
   const [items, dispatch] = useReducer(reduce, []);
@@ -98,7 +99,10 @@ export default function UploadForm({
     [saving, setSaving] = useState(false),
     [dragging, setDragging] = useState(false),
     [loadingSample, setLoadingSample] = useState(false);
-  const sampleRequest = useRef(null),
+  const formElement = useRef(null),
+    queueFocus = useRef(null),
+    savedBatch = useRef(false),
+    sampleRequest = useRef(null),
     initialBatch = useRef(false),
     submitting = useRef(false),
     depth = useRef(0);
@@ -110,20 +114,22 @@ export default function UploadForm({
         setError("Choose one audio file for this revision.");
         return;
       }
-      const accepted = [],
-        rejected = [];
+      const additions = [];
+      setError("");
       for (const file of files) {
         try {
           validateImport(file);
-          accepted.push(queueItem(file, defaults));
+          additions.push(queueItem(file, defaults));
         } catch (err) {
-          rejected.push(file.name + " — " + err.message);
+          if (revision) setError(file.name + " — " + err.message);
+          else additions.push({
+            ...queueItem(file), state: "rejected", stage: "Unsupported file", error: err.message,
+          });
         }
       }
-      setError(rejected.join(" "));
-      if (!accepted.length) return;
-      dispatch({ type: "add", items: accepted, replace: revision });
-      setSelected(accepted[0].id);
+      if (!additions.length) return;
+      dispatch({ type: "add", items: additions, replace: revision });
+      setSelected(additions[0].id);
     },
     [revision],
   );
@@ -235,89 +241,124 @@ export default function UploadForm({
       </label>
     );
   }
+  const savedCount = items.filter(item => item.state === "saved").length;
+  const blocked = items.filter(item => item.state === "scanFailed" || item.state === "rejected");
+  const candidates = items.filter(item => item.state === "ready" || item.state === "saveFailed");
+  const saveFailures = candidates.filter(item => item.state === "saveFailed").length;
+  const batch = !revision && (items.length > 1 || savedBatch.current);
+  const disabled = saving || busy;
+
+  // Move keyboard focus along with the selection when a row disappears or needs repair.
+  useEffect(() => {
+    if (!queueFocus.current || disabled) return;
+    const target = queueFocus.current;
+    queueFocus.current = null;
+    const buttons = formElement.current;
+    const control = target === "file"
+      ? buttons?.querySelector('input[type="file"]')
+      : buttons?.querySelector('[data-import-id="' + target + '"]');
+    control?.focus();
+  }, [items, disabled]);
+
+  function remove(item) {
+    const index = items.indexOf(item);
+    const neighbour = items[index + 1] || items[index - 1];
+    queueFocus.current = neighbour?.id || "file";
+    setSelected(neighbour?.id || null);
+    dispatch({ type: "remove", id: item.id });
+  }
+
+  function uploadData(item) {
+    const values = item.values;
+    if (!revision && !values.title.trim())
+      throw new Error("Give this track a title.");
+    if (
+      values.bpm !== "" &&
+      (!Number.isFinite(Number(values.bpm)) ||
+        +values.bpm < 20 ||
+        +values.bpm > 300)
+    )
+      throw new Error("Use a tempo between 20 and 300 BPM.");
+    const tags = withMood(values.tags, values.mood);
+    if (!revision && tags.length > 300)
+      throw new Error(
+        "Shorten the tags and mood to 300 characters combined.",
+      );
+    const form = new FormData();
+    form.set("file", item.file);
+    for (const key of ["title", "label", "bpm", "musical_key"])
+      form.set(key, values[key]);
+    if (track) {
+      form.set("trackId", track.id);
+      form.set("change_note", values.change_note);
+      if (values.addressed_comment_id)
+        form.set("addressed_comment_id", values.addressed_comment_id);
+    } else {
+      form.set("tags", tags);
+      if (projectId) form.set("projectId", projectId);
+    }
+    return form;
+  }
+
   async function save(event) {
     event.preventDefault();
-    if (submitting.current || busy || next || loadingSample) return;
+    if (submitting.current || busy || next || loadingSample || !candidates.length) return;
     submitting.current = true;
+    savedBatch.current = batch;
     setSaving(true);
     setError("");
-    let current;
+    let confirmed = savedCount;
+    const failedIds = new Set(blocked.map(item => item.id));
     try {
-      for (const item of items) {
-        if (item.state === "saved") continue;
-        current = item;
-        if (item.state !== "ready" && item.state !== "saveFailed")
-          throw new Error("Retry the audio scan or remove this file first.");
-        const values = item.values;
-        if (!revision && !values.title.trim())
-          throw new Error("Give this track a title.");
-        if (
-          values.bpm !== "" &&
-          (!Number.isFinite(Number(values.bpm)) ||
-            +values.bpm < 20 ||
-            +values.bpm > 300)
-        )
-          throw new Error("Use a tempo between 20 and 300 BPM.");
-        const tags = withMood(values.tags, values.mood);
-        if (!revision && tags.length > 300)
-          throw new Error(
-            "Shorten the tags and mood to 300 characters combined.",
-          );
-        const form = new FormData();
-        form.set("file", item.file);
-        for (const key of ["title", "label", "bpm", "musical_key"])
-          form.set(key, values[key]);
-        if (track) {
-          form.set("trackId", track.id);
-          form.set("change_note", values.change_note);
-          if (values.addressed_comment_id)
-            form.set("addressed_comment_id", values.addressed_comment_id);
-        } else {
-          form.set("tags", tags);
-          if (projectId) form.set("projectId", projectId);
+      for (const item of candidates) {
+        try {
+          const form = uploadData(item);
+          dispatch({ id: item.id, patch: { state: "saving", stage: "Saving…", error: "" } });
+          const result = await onSave(form, confirmed, { batch });
+          if (result === false) {
+            dispatch({ id: item.id, patch: { state: "ready", stage: "Ready" } });
+            return;
+          }
+          confirmed++;
+          dispatch({ id: item.id, patch: { state: "saved", stage: "Saved" } });
+        } catch (err) {
+          failedIds.add(item.id);
+          dispatch({
+            id: item.id,
+            patch: {
+              state: "saveFailed", stage: "Save failed", error: err.message,
+              feedbackLocked: err.feedbackLocked ?? item.feedbackLocked,
+            },
+          });
         }
-        dispatch({
-          id: item.id,
-          patch: { state: "saving", stage: "Saving…", error: "" },
-        });
-        const result = await onSave(form, items.indexOf(item));
-        if (result === false) {
-          dispatch({ id: item.id, patch: { state: "ready", stage: "Ready" } });
-          return;
-        }
-        dispatch({ id: item.id, patch: { state: "saved", stage: "Saved" } });
       }
-      onFinished?.(items.length);
-    } catch (err) {
-      if (current) {
-        setSelected(current.id);
-        dispatch({
-          id: current.id,
-          patch: {
-            state: "saveFailed",
-            stage: "Save failed",
-            error: err.message,
-            feedbackLocked: err.feedbackLocked ?? current.feedbackLocked,
-          },
-        });
-      } else setError(err.message);
+      if (!failedIds.size) onFinished?.(confirmed, { batch });
+      else {
+        const first = items.find(item => failedIds.has(item.id));
+        setSelected(first.id);
+        if (batch) queueFocus.current = first.id;
+      }
     } finally {
       submitting.current = false;
       setSaving(false);
     }
   }
-  const remaining = items.filter((item) => item.state !== "saved").length;
-  const disabled = saving || busy,
-    scanFailed = items.some((item) => item.state === "scanFailed");
-  const action =
-    remaining > 1
-      ? `Add ${remaining} tracks to library`
-      : revision
-        ? "Save new mix"
-        : "Add to library";
+
+  const needsAttention = blocked.length + saveFailures;
+  const receipt = savedCount
+    ? savedCount + (savedCount === 1 ? " track added to " : " tracks added to ") + destination + "."
+    : "";
+  const summary = [
+    receipt,
+    needsAttention ? needsAttention + (needsAttention === 1 ? " file needs attention." : " files need attention.") : "",
+  ].filter(Boolean).join(" ");
+  let action = revision ? "Save new mix" : "Add to library";
+  if (batch && saveFailures) action = "Save " + candidates.length + (candidates.length === 1 ? " unsaved track" : " unsaved tracks");
+  else if (batch && blocked.length) action = "Add " + candidates.length + (candidates.length === 1 ? " ready track" : " ready tracks");
+  else if (candidates.length > 1) action = "Add " + candidates.length + " tracks to library";
 
   return (
-    <form className="audio-import" onSubmit={save}>
+    <form ref={formElement} className="audio-import" noValidate={batch} onSubmit={save}>
       {revision && (
         <p className="import-context">
           New revision of <strong>{track.title}</strong>
@@ -407,16 +448,19 @@ export default function UploadForm({
               : "Use sample audio"}
         </button>
       )}
+      {batch && <p className="import-summary" role="status">{summary}</p>}
       {!!items.length && (
         <ul className="import-queue" aria-label="Selected audio">
           {items.map((item) => (
             <li
               key={item.id}
+              data-state={item.state}
               className={active?.id === item.id ? "is-selected" : ""}
             >
               <button
                 type="button"
                 className="import-select"
+                data-import-id={item.id}
                 aria-pressed={active?.id === item.id}
                 onClick={() => setSelected(item.id)}
               >
@@ -440,7 +484,7 @@ export default function UploadForm({
                   type="button"
                   disabled={disabled}
                   aria-label={"Remove " + item.file.name}
-                  onClick={() => dispatch({ type: "remove", id: item.id })}
+                  onClick={() => remove(item)}
                 >
                   ×
                 </button>
@@ -459,7 +503,9 @@ export default function UploadForm({
                 <button
                   type="button"
                   className="text-button"
-                  onClick={() =>
+                  disabled={disabled}
+                  onClick={() => {
+                    queueFocus.current = active.id;
                     dispatch({
                       id: active.id,
                       patch: {
@@ -468,78 +514,82 @@ export default function UploadForm({
                         stage: "Queued",
                         error: "",
                       },
-                    })
-                  }
+                    });
+                  }}
                 >
                   Retry scan
                 </button>
               )}
             </div>
           )}
-          {!revision &&
-            field("title", "Track title", { required: true, maxLength: 200 })}
-          <div className="import-music">
-            {field("bpm", "BPM", {
-              type: "number",
-              min: 20,
-              max: 300,
-              step: ".1",
-              placeholder: "Unknown",
-            })}
-            {field("musical_key", "Key", {
-              maxLength: 16,
-              placeholder: "Unknown",
-            })}
-            {!revision &&
-              field("mood", "Mood", { maxLength: 40, placeholder: "Unknown" })}
-          </div>
-          {revision &&
-            field("label", "Mix name", {
-              maxLength: 100,
-              placeholder: "Mix " + (track.versions.length + 1),
-            })}
-          {revision && (
-            <MixChangeField
-              guest={guest}
-              value={active.values.change_note}
-              disabled={disabled || active.state === "saved"}
-              onChange={(event) =>
-                dispatch({
-                  type: "edit",
-                  id: active.id,
-                  name: "change_note",
-                  value: event.target.value,
-                })
-              }
-            />
+          {active.state !== "rejected" && active.state !== "scanFailed" && (
+            <>
+              {!revision &&
+                field("title", "Track title", { required: true, maxLength: 200 })}
+              <div className="import-music">
+                {field("bpm", "BPM", {
+                  type: "number",
+                  min: 20,
+                  max: 300,
+                  step: ".1",
+                  placeholder: "Unknown",
+                })}
+                {field("musical_key", "Key", {
+                  maxLength: 16,
+                  placeholder: "Unknown",
+                })}
+                {!revision &&
+                  field("mood", "Mood", { maxLength: 40, placeholder: "Unknown" })}
+              </div>
+              {revision &&
+                field("label", "Mix name", {
+                  maxLength: 100,
+                  placeholder: "Mix " + (track.versions.length + 1),
+                })}
+              {revision && (
+                <MixChangeField
+                  guest={guest}
+                  value={active.values.change_note}
+                  disabled={disabled || active.state === "saved"}
+                  onChange={(event) =>
+                    dispatch({
+                      type: "edit",
+                      id: active.id,
+                      name: "change_note",
+                      value: event.target.value,
+                    })
+                  }
+                />
+              )}
+              {revision && (
+                <FeedbackPicker
+                  versions={feedbackVersions}
+                  value={active.values.addressed_comment_id}
+                  disabled={disabled || active.state === "saved"}
+                  locked={active.feedbackLocked}
+                  onChange={(value) => dispatch({
+                    type: "edit", id: active.id, name: "addressed_comment_id", value,
+                  })}
+                />
+              )}
+              {!revision && (
+                <details className="import-additional">
+                  <summary>Mix name and tags</summary>
+                  {field("label", "Mix name", {
+                    maxLength: 100,
+                    placeholder: "Mix 1",
+                  })}
+                  {field("tags", "Tags", {
+                    maxLength: 300,
+                    placeholder: "late night, instrumental",
+                  })}
+                </details>
+              )}
+              <p className="import-hint">
+                Edit any suggestion. Uncertain estimates stay blank.
+              </p>
+            </>
           )}
-          {revision && (
-            <FeedbackPicker
-              versions={feedbackVersions}
-              value={active.values.addressed_comment_id}
-              disabled={disabled || active.state === "saved"}
-              locked={active.feedbackLocked}
-              onChange={(value) => dispatch({
-                type: "edit", id: active.id, name: "addressed_comment_id", value,
-              })}
-            />
-          )}
-          {!revision && (
-            <details className="import-additional">
-              <summary>Mix name and tags</summary>
-              {field("label", "Mix name", {
-                maxLength: 100,
-                placeholder: "Mix 1",
-              })}
-              {field("tags", "Tags", {
-                maxLength: 300,
-                placeholder: "late night, instrumental",
-              })}
-            </details>
-          )}
-          <p className="import-hint">
-            Edit any suggestion. Uncertain estimates stay blank.
-          </p>
         </div>
       )}
       {error && (
@@ -547,10 +597,10 @@ export default function UploadForm({
           {error}
         </p>
       )}
-      {!!items.length && (
+      {(saving || next || candidates.length > 0) && (
         <button
           className="button primary full"
-          disabled={disabled || Boolean(next) || scanFailed || !remaining}
+          disabled={disabled || Boolean(next) || loadingSample}
         >
           {saving || busy
             ? "Saving audio…"
@@ -558,6 +608,10 @@ export default function UploadForm({
               ? "Analyzing audio…"
               : action}
         </button>
+      )}
+      {batch && savedCount > 0 && (
+        <button type="button" className="button secondary full" disabled={disabled || !!next}
+          onClick={() => onFinished?.(savedCount, { batch })}>Done</button>
       )}
     </form>
   );

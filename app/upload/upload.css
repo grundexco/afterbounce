@@ -28,9 +28,7 @@ dialog:has(.audio-import) {
   color: var(--text);
   text-align: center;
   cursor: pointer;
-  transition:
-    border-color 140ms ease,
-    background-color 140ms ease;
+  transition: border-color 140ms ease;
 }
 .import-drop.is-compact {
   min-height: 66px;
@@ -98,6 +96,13 @@ dialog:has(.audio-import) {
 .import-sample:hover {
   color: var(--text);
 }
+.import-summary:not(:empty) {
+  margin-top: 14px;
+  font-size: .87rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.import-summary:empty { display: none; }
 .import-queue {
   list-style: none;
   margin: 16px 0 0;
@@ -178,13 +183,20 @@ dialog:has(.audio-import) {
   accent-color: var(--import-accent);
 }
 .import-remove {
-  width: 40px;
-  height: 40px;
+  flex: 0 0 44px;
+  height: 44px;
   color: var(--muted);
   border: none;
   background: transparent;
   font-size: 20px;
 }
+.import-queue li[data-state="saved"] .import-status { color: var(--import-accent); }
+.import-queue li:is([data-state="scanFailed"], [data-state="saveFailed"], [data-state="rejected"]) .import-status {
+  color: var(--error-ink, #ebae9e);
+}
+.import-error button { min-height: 44px; }
+.audio-import > .button { transition-property: border-color; }
+.audio-import > .button + .button { margin-top: 8px; }
 .import-remove:hover {
   color: var(--text);
 }
