@@ -37,10 +37,9 @@ async function checkSettingsReturn(page, origin) {
   const search = page.getByLabel("Search library", { exact: true });
   const sort = page.getByLabel("Sort tracks", { exact: true });
   const sheetSeek = row.getByRole("slider", { name: "Seek latest mix of " + title });
-  const sheetPlay = button(row, "Play latest mix of " + title);
   await sort.selectOption("title");
   await search.fill(title);
-  await sheetPlay.click();
+  await button(row, "Play latest mix of " + title).click();
   await page.waitForFunction(() => document.querySelector("audio")?.currentTime > 0);
   await button(row, "Pause latest mix of " + title).click();
   await sheetSeek.fill("3.5");
@@ -58,7 +57,7 @@ async function checkSettingsReturn(page, origin) {
   assert.equal(await page.locator("html").getAttribute("data-theme"), "graphite");
   assert.equal(Number(await sheetSeek.inputValue()), 3.5);
   assert.ok(await page.locator("audio").evaluate(el => el.paused), "Returning started sheet audio");
-  await sheetPlay.click();
+  await button(row, "Resume at 0:03.50, latest mix of " + title).click();
   await page.waitForFunction(() => {
     const el = document.querySelector("audio");
     return el && !el.paused && el.currentTime >= 3.48 && el.currentTime < 4.7;

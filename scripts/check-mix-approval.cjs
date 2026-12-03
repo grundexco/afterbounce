@@ -140,6 +140,16 @@ async function checkTrackSheet(page, { first, second, note, laterNote, revisedAu
   assert.match(await row.innerText(), /2 open notes/i);
   assert.match(await row.getByRole("button", { name: /^Open Approved · Mix / }).innerText(), /Mix 1/);
 
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  async function checkTransportName() {
+    const violations = await row.locator(".sheet-player-toggle").evaluate(async element => {
+      const result = await window.axe.run(element, { runOnly: ["label-content-name-mismatch"] });
+      return result.violations.map(rule => rule.id);
+    });
+    assert.deepEqual(violations, [], "The transport's visible label must match its accessible name");
+  }
+  await checkTransportName();
+
   // Verify the recording heard, including when both mix display names are identical.
   const play = row.getByRole("button", { name: /^Play /i });
   await play.click();
@@ -148,6 +158,7 @@ async function checkTrackSheet(page, { first, second, note, laterNote, revisedAu
   const preview = page.locator("audio").first();
   const revisedDigest = createHash("sha256").update(revisedAudio).digest("hex");
   assert.equal(await audioDigest(preview), revisedDigest);
+  await checkTransportName();
 
   for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1366, 850]]) {
     await page.setViewportSize({ width, height });
@@ -157,10 +168,9 @@ async function checkTrackSheet(page, { first, second, note, laterNote, revisedAu
   const pause = row.getByRole("button", { name: /^Pause /i });
   await pause.focus();
   await page.keyboard.press("Enter");
-  await play.waitFor();
+  await row.getByRole("button", { name: /^Resume at [\d:.]+, latest mix of Relay$/ }).waitFor();
   await button(row, "2 mixes").click();
   await row.getByRole("list", { name: "Mix history for Relay" }).getByRole("button", { name: /Mix 2.*Latest/ }).waitFor();
-  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   for (const [mode, width] of [["dark", 1366], ["light", 390]]) {
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ colorScheme: mode });

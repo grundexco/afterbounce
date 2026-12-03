@@ -129,6 +129,7 @@ async function checkProjectLink(owner, listener) {
   await listener.waitForFunction(() => !document.querySelector("audio").paused && document.querySelector("audio").currentTime > 0);
   assert.equal(await listener.locator("audio").count(), 1);
   await button(listener, "Pause latest mix of Room tone").click();
+  await button(listener, "Play latest mix of Room tone").waitFor();
 
   await dialog.getByRole("button", { name: "Close dialog" }).click();
   await button(owner, "Arrange tracks").click();

@@ -116,8 +116,29 @@ async function check(browser, origin, mobile) {
 
     async function idle(readsBefore) {
       await row.locator('.sheet-player[data-phase="idle"]').waitFor();
+      await row.getByRole("button", { name: "Play latest mix of Relay", exact: true }).waitFor();
+      assert.equal(await row.getByRole("button", { name: /^Resume / }).count(), 0);
       assert.ok(await audio.evaluate(el => el.paused && !el.currentSrc && !el.getAttribute("src")), "An idle library loaded a recording");
       assert.equal(await page.evaluate(() => window.guestAudioReads), readsBefore, "An idle return fetched guest audio bytes");
+    }
+
+    // Known seek positions should appear exactly; for playing departures, the
+    // native paused time is the reference, independent of the test's click time.
+    async function checkResume(trackRow, title, exactCue) {
+      const control = trackRow.getByRole("button", { name: /^Resume at / });
+      await control.waitFor();
+      const cue = (await control.innerText()).trim().replace(/\s+/g, " ")
+        .match(/^Resume at\s*(\d+:\d{2}(?:\.\d{2})?)$/i)?.[1];
+      assert.ok(cue, "Show the precise cue inside the resume action");
+      if (exactCue != null) assert.equal(cue, exactCue);
+      await trackRow.getByRole("button", { name: "Resume at " + cue + ", latest mix of " + title, exact: true }).waitFor();
+      const [minutes, seconds] = cue.split(":").map(Number);
+      const mediaTime = await audio.evaluate(el => el.currentTime);
+      assert.ok(Math.abs(minutes * 60 + seconds - mediaTime) <= .011,
+        "Visible resume cue " + cue + " does not match the parked audio at " + mediaTime);
+      const box = await control.boundingBox();
+      assert.ok(box.width >= 44 && box.height >= 44, "Resume needs a full touch target");
+      return control;
     }
 
     await openNote();
@@ -127,12 +148,15 @@ async function check(browser, origin, mobile) {
 
     const seek = row.getByRole("slider", { name: "Seek latest mix of Relay", exact: true });
     for (const playing of [false, true]) {
-      await seek.fill(playing ? "12.5" : "7.3");
-      if (playing) await activate(row.getByRole("button", { name: "Play latest mix of Relay", exact: true }));
+      await seek.fill(playing ? "12.5" : "7.1");
+      await page.waitForFunction(time => Math.abs(document.querySelector("audio").currentTime - time) < .02, playing ? 12.5 : 7.1);
+      const parked = await checkResume(row, "Relay", playing ? "0:12.50" : "0:07.10");
+      if (playing) await activate(parked);
       await page.waitForFunction(({ position, playing }) => {
         const media = document.querySelector("audio");
-        return media?.readyState >= 2 && !media.seeking && media.paused !== playing && Math.abs(media.currentTime - position) < 2;
-      }, { position: playing ? 12.5 : 7.3, playing });
+        const expectedState = playing ? media?.readyState >= 2 && !media.paused && !media.seeking : media?.paused;
+        return media?.currentSrc && expectedState && Math.abs(media.currentTime - position) < 2;
+      }, { position: playing ? 12.5 : 7.1, playing });
       assert.equal(await audioDigest(audio), hash(revisedBytes));
       const departure = await openNote();
       assert.equal(await page.evaluate(() => window.noteReturnPlayCount), departure.plays, "Opening a note started source playback");
@@ -159,7 +183,7 @@ async function check(browser, origin, mobile) {
       assert.ok(await page.evaluate(() => window.sourceNotePlayer.paused), "The previous note player kept playing");
       assert.ok(Math.abs(Number(await seek.inputValue()) - departure.time) < .08, "The row's seek control lost its cue");
       await page.evaluate(() => { window.firstPlayingTime = null; });
-      await activate(row.getByRole("button", { name: "Play latest mix of Relay", exact: true }));
+      await activate(await checkResume(row, "Relay", playing ? undefined : "0:07.10"));
       await page.waitForFunction(() => {
         const el = document.querySelector("audio");
         return el?.readyState >= 2 && !el.paused && Number.isFinite(window.firstPlayingTime);
@@ -171,6 +195,29 @@ async function check(browser, origin, mobile) {
       assert.ok(Number.isFinite(playingTime) && Math.abs(playingTime - departure.time) < .5,
         "Resumed playback started at " + playingTime + " instead of " + departure.time);
       await activate(row.getByRole("button", { name: "Pause latest mix of Relay", exact: true }));
+    }
+
+    // A real paused start is distinguishable from an idle row with a duration.
+    await seek.fill("0");
+    await page.waitForFunction(() => document.querySelector("audio").currentTime === 0);
+    await checkResume(row, "Relay", "0:00");
+    await openNote();
+    await returnToLibrary(true);
+    await checkResume(row, "Relay", "0:00");
+    await page.waitForFunction(() => Boolean(document.querySelector("audio")?.currentSrc));
+    assert.equal(await audioDigest(audio), hash(revisedBytes));
+
+    if (!mobile && browser.browserType().name() === "chromium") {
+      await seek.fill("59.8");
+      await page.waitForFunction(() => Math.abs(document.querySelector("audio").currentTime - 59.8) < .02);
+      await activate(await checkResume(row, "Relay", "0:59.80"));
+      await row.locator('.sheet-player[data-phase="ended"]').waitFor();
+      await row.getByRole("button", { name: "Play latest mix of Relay", exact: true }).waitFor();
+      assert.ok(await audio.evaluate(el => el.ended), "The recording must reach its natural end");
+      await openNote();
+      const reads = await page.evaluate(() => window.guestAudioReads);
+      await returnToLibrary(false);
+      await idle(reads);
     }
 
     if (!mobile) {
@@ -190,6 +237,8 @@ async function check(browser, origin, mobile) {
       await row.locator('.sheet-player[data-phase="idle"]').waitFor();
       await page.waitForFunction(() => Math.abs(document.querySelector("audio").currentTime - 5.4) < .02);
       assert.equal(await audioDigest(audio), hash(guideBytes));
+      await checkResume(guide, "Relay guide", "0:05.40");
+      assert.equal(await row.getByRole("button", { name: /^Resume / }).count(), 0);
 
       // If the match check is slow, an audition manually selected on return wins.
       await openNote();
