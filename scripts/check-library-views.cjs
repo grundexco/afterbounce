@@ -23,6 +23,16 @@ async function checkLibraryViews(page, origin) {
   await search.fill(title);
   await button(row, "Open track " + title).click();
   const first = new URL(page.url()).searchParams.get("mix");
+  await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+  const firstUrl = await audio.evaluate(el => el.currentSrc);
+  await button(page.getByRole("navigation", { name: "Breadcrumb" }), project).click();
+  await button(row, "Open track " + title).click();
+  await page.waitForFunction(previous => {
+    const el = document.querySelector("audio");
+    return el?.readyState >= 1 && el.currentSrc.startsWith("blob:") && el.currentSrc !== previous;
+  }, firstUrl);
+  assert.equal(await page.getByRole("alert").filter({ hasText: "This mix could not load" }).count(), 0,
+    "Reopening a playable recording must not report the old object URL as a playback error");
   await page.getByLabel("Playback position", { exact: true }).fill("2");
   await button(page, "Note at 0:02").click();
   await page.getByRole("textbox", { name: "Comment", exact: true }).fill(text);
