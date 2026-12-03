@@ -65,7 +65,23 @@ async function hitCenter(control, label) {
   return target;
 }
 
-async function checkHookAudition(page, mobile) {
+async function assertInvalidTimeVisible(page, field, label) {
+  await field.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+  const id = await field.getAttribute("aria-describedby");
+  assert.ok(id, label + " must describe how to correct the time");
+  const alert = page.getByRole("alert").and(page.locator('[id="' + id + '"]'));
+  const viewport = await page.evaluate(() => ({
+    top: window.visualViewport.offsetTop,
+    bottom: window.visualViewport.offsetTop + window.visualViewport.height,
+  }));
+  for (const [control, name] of [[field, "field"], [alert, "error"]]) {
+    const { y, height } = await hitCenter(control, label + " " + name);
+    assert.ok(y - height / 2 >= viewport.top - 1 && y + height / 2 <= viewport.bottom + 1,
+      label + " " + name + " extends outside the visible viewport");
+  }
+}
+
+async function checkHookAudition(page, mobile, original) {
   const initialSize = page.viewportSize();
   const sizes = [
     { width: 320, height: 568 },
@@ -75,16 +91,18 @@ async function checkHookAudition(page, mobile) {
   if (!mobile) sizes.push(initialSize);
   const adjust = button(page, "Adjust hook");
   const start = page.getByLabel("Hook start seconds");
-  const audio = page.locator("audio");
+  const localCompare = button(page, "Compare hook at edited times");
+  const headerCompare = button(page, "Compare hook");
+  const dialog = page.getByRole("dialog", { name: "Compare hook" });
+  const position = dialog.getByRole("slider", { name: "Comparison position" });
+  const readsBefore = await originalReadCount(page, original);
+  const audio = page.locator(".visualizer-studio > audio");
   const tap = async ({ x, y }) => mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
 
   // Reuse the recordings and draft across layouts. Coordinate input detects
   // controls under the sticky header without Playwright scrolling them first.
   for (const size of sizes) {
     await page.setViewportSize(size);
-    const compact = size.height === 390;
-    const play = button(page, compact ? "Audition hook" : "Play hook");
-    const pause = button(page, compact ? "Pause audition" : "Pause hook");
     for (const theme of ["light", "dark"]) {
       const layout = `${size.width}×${size.height} ${theme}`;
       const firstPass = size === sizes[0] && theme === "light";
@@ -98,7 +116,12 @@ async function checkHookAudition(page, mobile) {
       if (mobile) await adjust.tap();
       else await adjust.press("Enter");
       await start.and(page.locator(":focus")).waitFor();
+      const compact = await button(page, "Audition hook").isVisible();
+      const play = button(page, compact ? "Audition hook" : "Play hook");
+      const pause = button(page, compact ? "Pause audition" : "Pause hook");
       await hitCenter(start, layout + " hook start");
+      assert.equal(await headerCompare.isVisible(), true, layout + " lost the header comparison entry");
+      if (size.width > 600) assert.equal(await localCompare.isVisible(), false, "Desktop duplicated the comparison action");
       assert.equal(await page.getByRole("radio", { name: "Hook", exact: true }).isChecked(), true);
       assert.ok(await audio.evaluate(el => el.paused), layout + " adjustment started playback");
       await hitCenter(play, layout + " initial playback control");
@@ -107,8 +130,11 @@ async function checkHookAudition(page, mobile) {
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("8");
         await tap(await hitCenter(play, layout + " invalid hook playback"));
-        await start.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+        await assertInvalidTimeVisible(page, start, layout + " invalid start");
         assert.ok(await audio.evaluate(el => el.paused), "An invalid hook started playback");
+        await tap(await hitCenter(localCompare, layout + " invalid hook comparison"));
+        await start.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+        assert.equal(await dialog.count(), 0, "A local comparison opened with an invalid hook");
       }
 
       // Moving a paused start earlier must also cue that exact new onset.
@@ -121,6 +147,22 @@ async function checkHookAudition(page, mobile) {
         const audio = document.querySelector("audio");
         return audio.paused && Math.abs(audio.currentTime - cue) < 0.01;
       }, seconds, { polling: 50 });
+      if (size.width <= 600) {
+        const localPoint = await hitCenter(localCompare, layout + " comparison beside the edited range");
+        const before = await page.evaluate(() => scrollY);
+        await tap(localPoint);
+        await position.waitFor();
+        assert.equal(Number(await position.getAttribute("min")), seconds);
+        assert.ok(await dialog.locator("audio").evaluate(el => el.paused));
+        assert.equal(await originalReadCount(page, original), readsBefore, "Local entry read the original audio on open");
+        await page.keyboard.press("Escape");
+        await localCompare.and(page.locator(":focus")).waitFor();
+        await hitCenter(localCompare, layout + " comparison return");
+        await hitCenter(start, layout + " editing position after comparison");
+        assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) <= 44,
+          layout + " comparison close moved the editor more than one control height");
+        assert.ok(await audio.evaluate(el => el.paused), "Comparison exit resumed the studio");
+      }
       await tap(await hitCenter(play, layout + " hook playback"));
       await pause.waitFor();
       await page.waitForFunction(({ seconds, mobile }) => {
@@ -144,7 +186,52 @@ async function checkHookAudition(page, mobile) {
       }
     }
   }
+  // Close the phone keyboard while comparison is open, then return to the
+  // edited end. Rotating to a desktop layout removes the local entry point.
+  const end = page.getByLabel("Hook end seconds");
+  const fullMix = page.getByRole("radio", { name: "Full mix", exact: true });
+  await page.setViewportSize({ width: 320, height: 390 });
+  await page.getByRole("radiogroup", { name: "Preview range" }).getByText("Full mix", { exact: true }).click();
+  await end.click();
+  await end.fill("9");
+  await tap(await hitCenter(localCompare, "comparison with invalid end"));
+  await assertInvalidTimeVisible(page, end, "320×390 invalid end");
+  assert.equal(await dialog.count(), 0);
+  await end.fill("4.1");
+  await tap(await hitCenter(localCompare, "comparison beside edited end"));
+  await position.waitFor();
+  assert.equal(Number(await position.getAttribute("max")), 4.1);
+  assert.ok(await audio.evaluate(el => el.paused), "Comparison started the studio after editing End");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const back = button(dialog, "Back to editing");
+  if (mobile) await back.tap();
+  else await back.press("Enter");
+  await localCompare.and(page.locator(":focus")).waitFor();
+  await hitCenter(localCompare, "comparison return after keyboard dismissal");
+  await hitCenter(end, "edited end after keyboard dismissal");
+  if (!mobile) {
+    await localCompare.press("Enter");
+    await dialog.waitFor();
+    await page.setViewportSize(initialSize);
+    await page.keyboard.press("Escape");
+    await start.and(page.locator(":focus")).waitFor();
+    await hitCenter(start, "desktop return after resizing from phone");
+  }
   await page.setViewportSize(initialSize);
+  assert.ok(await fullMix.isChecked(), "Returning from local comparison changed Full mix");
+  assert.equal(await button(page, "Audition hook").isVisible(), false);
+  await button(page, "Play full mix").click();
+  await button(page, "Pause full mix").waitFor();
+  const fullMixEntry = mobile ? localCompare : headerCompare;
+  if (mobile) await fullMixEntry.tap();
+  else await fullMixEntry.press("Enter");
+  await position.waitFor();
+  assert.equal(Number(await position.getAttribute("max")), 4.1);
+  assert.ok(await audio.evaluate(el => el.paused), "Opening comparison left full-mix playback active");
+  assert.ok(await dialog.locator("audio").evaluate(el => el.paused));
+  await page.keyboard.press("Escape");
+  await fullMixEntry.and(page.locator(":focus")).waitFor();
+  assert.ok(await fullMix.isChecked(), "Comparison changed the studio's preview range");
 }
 
 // The source look and its destination use different WAV bytes. A/B only
@@ -319,7 +406,7 @@ async function checkDelayedOriginal(page, original, mobile) {
   }
 }
 
-async function check(browser, origin, engine) {
+async function check(browser, origin, engine, hookControlsOnly) {
   const mobile = engine === "webkit";
   const context = await browser.newContext({
     ...(mobile ? { ...devices["iPhone 13"], viewport: { width: 320, height: 740 } } : { viewport: { width: 1280, height: 840 } }),
@@ -406,7 +493,13 @@ async function check(browser, origin, engine) {
   assert.ok(await page.locator("audio").evaluate(el => el.paused), "Opening a draft must be silent");
   assert.equal((await storedMix(page, track, revision)).visualizers.length, 0);
 
-  await checkHookAudition(page, mobile);
+  await checkHookAudition(page, mobile, original);
+  if (hookControlsOnly) {
+    assert.deepEqual(cloudWrites, []);
+    assert.deepEqual(errors, []);
+    await context.close();
+    return;
+  }
   await field.fill("Discard this title");
   let warning;
   page.once("dialog", async dialog => { warning = dialog.message(); await dialog.dismiss(); });
@@ -539,10 +632,12 @@ async function check(browser, origin, engine) {
 
 async function main() {
   const [origin = "http://127.0.0.1:3259", engine = "chromium"] = process.argv.slice(2);
+  const hookControlsOnly = process.argv.includes("--hook-controls");
   const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ args: ["--disable-audio-output"] });
   try {
-    await check(browser, origin, engine);
-    console.log(engine + " passed hook audition across themes and viewport sizes, bounded A/B source switching, saved look transfer, guarded cancellation, source audio identity, short revisions and guest isolation.");
+    await check(browser, origin, engine, hookControlsOnly);
+    console.log(engine + " passed responsive hook audition and comparison, keyboard dismissal, focus return and guest isolation.");
+    if (!hookControlsOnly) console.log(engine + " passed bounded A/B source switching, saved look transfer, guarded cancellation, source audio identity and short revisions.");
   } finally {
     await browser.close();
   }
