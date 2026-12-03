@@ -174,3 +174,12 @@ for (const style of ["halation", "slitscan", "filings", "soapfilm", "cymatics", 
     assert.deepEqual(exposure(silence, flat, 0), exposure(silence.map(() => 220), waveform, 0, 12));
   });
 }
+
+test("edge-to-edge keeps optional track credits and legacy posters retain their printed frame", () => {
+  const titles = options => frame("phosphor", true, [360, 640], options)
+    .filter(call => call[0] === "fillText").map(call => call[1]);
+  assert.deepEqual(titles({}), titles({ edgeToEdge: false }));
+  assert.ok(titles({}).includes("AFTERBOUNCE"));
+  assert.deepEqual(titles({ edgeToEdge: true }), ["Afterbounce sound study", "Original mix"]);
+  assert.deepEqual(titles({ edgeToEdge: true, showTitle: false }), []);
+});

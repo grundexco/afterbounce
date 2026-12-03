@@ -420,6 +420,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             ...range,
             settings: {
               style: "dyefront",
+              edgeToEdge: true,
               palette: "sage",
               aspect: "9:16",
               intensity: 0.55,
@@ -1244,6 +1245,14 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   </button>
                 ))}
               </div>
+              <label className="animate-setting">
+                <input
+                  type="checkbox"
+                  checked={draft.settings.edgeToEdge === true}
+                  onChange={(e) => appearance({ edgeToEdge: e.target.checked })}
+                />
+                Edge-to-edge artwork
+              </label>
             </div>
             <div className="inspector-section">
               <label className="intensity-label" htmlFor="motion-intensity">

@@ -120,7 +120,7 @@ test("abstract looks retain their original audio, hook and appearance after a re
   const source = track.current_version_id;
   const styles = ["bloom", "phase", "halation", "slitscan", "filings", "soapfilm", "cymatics", "dyefront", "phosphor"];
   const looks = styles.map(style => store.createVisualizer(source, {
-    ...fields(), settings: { ...settings(), style, palette: "ember" },
+    ...fields(), settings: { ...settings(), style, palette: "ember", edgeToEdge: true },
   }));
   const revised = store.addAudio({ trackId: track.id, label: "Revised mix",
     bytes: wav(880, 2), filename: "revised.wav" });
@@ -200,6 +200,7 @@ test("hook ranges and settings reject invalid values without changing existing r
       { title: "x".repeat(81) },
       { subtitle: "x".repeat(101) },
       { showTitle: "true" },
+      { edgeToEdge: "true" },
     ].map((partial) => ({ settings: { ...settings(), ...partial } })),
   ];
   for (const patch of invalid) {
