@@ -154,8 +154,19 @@ function observeGuestAuditions() {
   window.overlappingAuditions = 0;
   const get = IDBObjectStore.prototype.get;
   IDBObjectStore.prototype.get = function(key) {
-    if (this.name === "audio") window.guestAudioReads.push({ id: key, path: location.pathname });
-    return get.call(this, key);
+    const request = get.call(this, key);
+    if (this.name === "audio") {
+      window.guestAudioReads.push({ id: key, path: location.pathname });
+      if (key === window.holdAudioRead) {
+        window.holdAudioRead = null;
+        request.addEventListener("success", event => {
+          // Delay delivery to the app while keeping the real IDB record and transaction.
+          event.stopImmediatePropagation();
+          window.releaseAudioRead = () => request.onsuccess(event);
+        }, { once: true });
+      }
+    }
+    return request;
   };
   document.addEventListener("playing", () => {
     if ([...document.querySelectorAll("audio")].filter(audio => !audio.paused).length > 1)
@@ -245,6 +256,56 @@ async function checkComparison(page, mobile, original, originalBytes, revisedByt
   assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Folded film, revised");
   await assertRange(page, 1.5, 4.25);
   assert.equal(await page.evaluate(() => window.overlappingAuditions), 0);
+}
+
+async function checkDelayedOriginal(page, original, mobile) {
+  const open = button(page, "Compare hook");
+  const dialog = page.getByRole("dialog", { name: "Compare hook" });
+  const source = dialog.getByRole("button", { name: /Original/i });
+  const revised = dialog.getByRole("button", { name: /Revised/i });
+  const audio = dialog.locator("audio");
+  const activate = control => mobile ? control.tap() : control.click();
+  // Each reopen creates a fresh comparison. Gate its first read until the exact
+  // click cue and any later pause or visibility intent have been checked.
+  for (const intent of ["resume", "pause", "hide"]) {
+    await activate(open);
+    await activate(button(dialog, "Play comparison"));
+    await page.waitForFunction(el => !el.paused && !el.seeking && el.readyState >= 2, await audio.elementHandle());
+    await source.evaluate((el, id) => {
+      window.holdAudioRead = id;
+      window.releaseAudioRead = null;
+      const audio = el.closest("dialog").querySelector("audio");
+      el.addEventListener("click", () => {
+        window.clickCue = audio.currentTime;
+        window.resumeCues = [];
+        audio.addEventListener("playing", () => { if (!audio.paused) window.resumeCues.push(audio.currentTime); });
+      }, { capture: true, once: true });
+    }, original);
+    await activate(source);
+    await page.waitForFunction(() => typeof window.releaseAudioRead === "function");
+    assert.ok(await audio.evaluate(el => el.paused && Math.abs(el.currentTime - window.clickCue) < 0.06),
+      "The outgoing revision advanced while the original was being read");
+    if (intent === "pause") await activate(button(dialog, "Pause comparison"));
+    if (intent === "hide") await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await page.evaluate(async () => {
+      window.releaseAudioRead();
+      window.releaseAudioRead = null;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    if (intent === "resume") {
+      await source.and(page.locator('[aria-pressed="true"]')).waitFor();
+      await page.waitForFunction(() => window.resumeCues.length > 0);
+      assert.ok(await page.evaluate(() => Math.abs(window.resumeCues[0] - window.clickCue) < 0.15),
+        "The original resumed away from the producer’s switch cue");
+    } else {
+      await revised.and(page.locator('[aria-pressed="true"]')).waitFor();
+      await button(dialog, "Play comparison").waitFor();
+      assert.ok(await audio.evaluate(el => el.paused && !window.resumeCues.length),
+        intent + " did not cancel the pending audition");
+    }
+    await activate(button(dialog, "Back to editing"));
+    await open.and(page.locator(":focus")).waitFor();
+  }
 }
 
 async function check(browser, origin, engine) {
@@ -356,6 +417,7 @@ async function check(browser, origin, engine) {
   await field.fill("Folded film, revised");
   const revisedEnd = (await storedMix(page, track, revision)).duration;
   await checkComparison(page, mobile, original, originalAudio, revisedAudio, revisedEnd);
+  await checkDelayedOriginal(page, original, mobile);
   await activate(save);
   await page.waitForURL(url => url.searchParams.has("recipe") && !url.searchParams.has("fromRecipe"));
   const revisedStudio = page.url();

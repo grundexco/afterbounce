@@ -141,6 +141,18 @@ test("a stopped clock rounded down to microseconds replays the fractional hook",
   controller.dispose();
 });
 
+test("pause snapshots the native cue and intent before the clock settles", () => {
+  const { audio, controller } = fixture({ range: { start: 1.5, end: 4 }, initialTime: 2 });
+  controller.togglePlay();
+  audio.ready(12);
+  audio.currentTime = 3.652;
+  const pause = audio.pause.bind(audio);
+  audio.pause = () => { audio.currentTime += 0.006; pause(); };
+  assert.deepEqual(controller.pause(), { time: 3.652, playing: true });
+  assert.deepEqual(controller.pause(), { time: 3.658, playing: false });
+  controller.dispose();
+});
+
 test("a comparison side ending before the hook stays silent", () => {
   const { audio, controller, state } = fixture({ range: { start: 9.25, end: 10 } });
   controller.togglePlay();

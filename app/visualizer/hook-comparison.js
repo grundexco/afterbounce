@@ -17,6 +17,7 @@ export default function HookComparison({ original, revised, originalLabel, revis
   const heading = useRef(null);
   const audio = useRef(null);
   const player = useRef(null);
+  const originalRequest = useRef(null);
   const titleId = useId();
   const [state, setState] = useState(null);
   const [loadOriginal, setLoadOriginal] = useState(false);
@@ -56,6 +57,7 @@ export default function HookComparison({ original, revised, originalLabel, revis
     });
     player.current = controller;
     function pause() {
+      originalRequest.current = null;
       setWaiting(false);
       controller.pause();
     }
@@ -65,6 +67,7 @@ export default function HookComparison({ original, revised, originalLabel, revis
     return () => {
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", pause);
+      originalRequest.current = null;
       if (player.current === controller) {
         controller.dispose();
         player.current = null;
@@ -73,29 +76,46 @@ export default function HookComparison({ original, revised, originalLabel, revis
   }, [start, end, revisedUrl, revisedId, revisedDuration, originalId, originalDuration, volume, guest]);
 
   useEffect(() => {
-    if (!waiting || !originalFile || !player.current) return;
+    const request = originalRequest.current;
+    if (!waiting || !request || !originalFile || !player.current) return;
+    originalRequest.current = null;
     if (originalFile.error) {
       setLoadOriginal(false);
       setError("Couldn’t open the original recording. Select Original to try again.");
-    } else {
+    } else if (!document.hidden) {
       player.current.setB({ id: originalId, duration: originalDuration, url: originalFile.url });
-      player.current.switchTo("b");
+      switchAtCue("b", request);
     }
     setWaiting(false);
   }, [originalFile, waiting, originalId, originalDuration]);
 
+  function switchAtCue(side, snapshot) {
+    player.current.switchTo(side);
+    if (snapshot) {
+      player.current.seek(snapshot.time);
+      if (snapshot.playing && !document.hidden) player.current.togglePlay();
+    }
+  }
+
   function select(side) {
     setError("");
+    const pending = originalRequest.current;
     if (guest && side === "b" && !originalFile?.url) {
+      if (pending) return;
+      // Freeze the outgoing media clock during the click. The local file read
+      // may take longer than the rest of the hook.
+      originalRequest.current = player.current.pause();
       setWaiting(true);
       setLoadOriginal(true);
       return;
     }
+    originalRequest.current = null;
     setWaiting(false);
     if (side === "b" && guest) player.current.setB({ id: originalId, duration: originalDuration, url: originalFile.url });
-    player.current.switchTo(side);
+    switchAtCue(side, pending);
   }
   function close() {
+    originalRequest.current = null;
     player.current?.dispose();
     player.current = null;
     dialog.current.close();
@@ -145,6 +165,7 @@ export default function HookComparison({ original, revised, originalLabel, revis
         <button type="button" disabled={!state} aria-label={engaged ? "Pause comparison" : "Play comparison"}
           onClick={() => {
             if (engaged) {
+              originalRequest.current = null;
               setWaiting(false);
               player.current.pause();
             } else player.current.togglePlay();
@@ -155,7 +176,14 @@ export default function HookComparison({ original, revised, originalLabel, revis
         </button>
         <input type="range" min={start} max={stop} step="any" value={time} disabled={!state}
           aria-label="Comparison position" aria-valuetext={clock(time) + " of " + clock(stop)}
-          onChange={event => player.current.seek(event.currentTarget.valueAsNumber)} />
+          onChange={event => {
+            const next = event.currentTarget.valueAsNumber;
+            if (originalRequest.current) {
+              originalRequest.current.time = next;
+              if (next >= stop) originalRequest.current.playing = false;
+            }
+            player.current.seek(next);
+          }} />
         <span aria-hidden="true">{clock(time)}</span>
       </div>
       <p role="status" className={error || state?.message ? "hook-compare-status" : "hook-compare-announcement"}>
