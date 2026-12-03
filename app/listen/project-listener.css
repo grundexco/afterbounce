@@ -1,0 +1,95 @@
+.listen-room {
+  width: min(100% - clamp(32px, 8vw, 112px), 60rem);
+  margin-inline: auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.listen-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: clamp(16px, 3vw, 28px);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -.055em;
+}
+.listen-main {
+  flex: 1;
+  min-width: 0;
+  padding-block: clamp(24px, 5vw, 56px);
+}
+.listen-title { margin-bottom: clamp(20px, 4vw, 40px); }
+.listen-title p, .listen-title > span, .listen-track p, .listen-number,
+.listen-room footer, .listen-status, .listen-empty, .listen-state p { color: var(--muted); }
+.listen-title p, .listen-title > span, .listen-track p { font-size: .875rem; }
+.listen-title > span, .listen-number { font-variant-numeric: tabular-nums; }
+.listen-title h1, .listen-state h1 {
+  margin: .2em 0;
+  max-width: 28ch;
+  font-size: clamp(2.1rem, 6vw, 4.75rem);
+  line-height: 1.06;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+.listen-sequence {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.listen-sequence > li {
+  display: grid;
+  grid-template-columns: 2.3ch minmax(8rem, .8fr) minmax(12rem, 1.2fr);
+  align-items: center;
+  gap: clamp(12px, 2.5vw, 28px);
+  padding: 18px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.listen-number {
+  align-self: start;
+  padding-top: .25em;
+  font: 500 .82rem/1.5 ui-monospace, monospace;
+}
+.listen-track { min-width: 0; overflow-wrap: anywhere; }
+.listen-track h2 {
+  font-size: clamp(1.12rem, 2.4vw, 1.5rem);
+  line-height: 1.23;
+  letter-spacing: -.03em;
+}
+.listen-track p { margin-top: .2em; }
+.listen-sequence > li[aria-current=true] .listen-number,
+.listen-sequence > li[aria-current=true] h2 { color: var(--mint); }
+.listen-status:not(:empty), .listen-state p { margin-top: 14px; }
+.listen-retry { margin-top: 12px; }
+.listen-room footer {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  font-size: .75rem;
+}
+.listen-room .review-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 36rem) {
+  .listen-sequence > li {
+    grid-template-columns: 2.3ch minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 15px 2px;
+  }
+  .listen-sequence .sheet-player { grid-column: 2; }
+}
+@media (orientation: landscape) and (max-height: 28rem) {
+  .listen-brand { padding-block: 10px; }
+  .listen-main { padding-block: 14px; }
+  .listen-title { margin-bottom: 10px; }
+  .listen-title h1, .listen-state h1 { font-size: 2.1rem; }
+}
