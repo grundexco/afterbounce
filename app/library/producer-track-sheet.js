@@ -15,9 +15,12 @@ function SheetNote({ entry, onOpen }) {
   const time = formatCueTime(note.time);
   return (
     <button type="button" className="sheet-note" onClick={() => onOpen(entry)}>
-      <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
+      <span className="sheet-note-context">
+        <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
+        <span className="sheet-note-source">{source} · {mix.id === track.current_version_id ? "Latest" : "Earlier recording"}</span>
+      </span>
       <span className="sheet-note-body">{note.body}</span>
-      <span className="sheet-note-source">{source} <span aria-hidden="true">↗</span></span>
+      <span className="sheet-note-arrow" aria-hidden="true">↗</span>
     </button>
   );
 }

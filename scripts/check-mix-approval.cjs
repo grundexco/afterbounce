@@ -107,6 +107,7 @@ async function checkTrackSheet(page, { first, second, note, revisedAudio }) {
   const row = sheet.getByRole("listitem", { name: "Relay", exact: true });
   const feedback = row.getByRole("button", { name: new RegExp(note) });
   await feedback.waitFor();
+  assert.match(await feedback.innerText(), /Mix 1 · Earlier recording/);
   assert.match(await row.innerText(), /1 open note/i);
   assert.match(await row.getByRole("button", { name: /^Open Approved · Mix / }).innerText(), /Mix 1/);
 
