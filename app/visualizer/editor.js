@@ -288,7 +288,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [loop, setLoop] = useState(true),
     [auditionMix, setAuditionMix] = useState(false),
     [volume, setVolume] = useState(0.75),
-    [animate, setAnimate] = useState(true),
+    [animate, setAnimate] = useState(false),
     [rangeEditing, setRangeEditing] = useState({}),
     [rangeEpoch, setRangeEpoch] = useState(0);
   const audio = useRef(null),
@@ -312,10 +312,23 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   latest.current = { draft, loop: !auditionMix && loop, playing, animate };
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setAnimate(!preference.matches);
-    const changed = () => setAnimate(!preference.matches);
-    preference.addEventListener("change", changed);
-    return () => preference.removeEventListener("change", changed);
+    const root = document.documentElement;
+    let lastReduced;
+    function sync() {
+      const reduced = preference.matches || root.dataset.motion === "reduce";
+      // A palette change can rewrite data-motion. Keep a deliberate preview
+      // override until the effective motion preference actually changes.
+      if (reduced !== lastReduced) setAnimate(!reduced);
+      lastReduced = reduced;
+    }
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-motion"] });
+    preference.addEventListener("change", sync);
+    return () => {
+      observer.disconnect();
+      preference.removeEventListener("change", sync);
+    };
   }, []);
   useEffect(() => {
     let active = true;

@@ -347,6 +347,24 @@ async function check(browser, origin, engine) {
   await page.goto(studio.href);
   await link(page, "Back to library").waitFor();
   assert.equal(await backToGallery.count(), 0);
+  // An app-level motion preference also reaches an already-open studio. A
+  // producer can opt into this preview without a palette change undoing it.
+  const animation = page.getByRole("checkbox", { name: "Animate preview" });
+  assert.equal(await animation.isChecked(), false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await animation.and(page.locator(":checked")).waitFor();
+  const settings = await context.newPage();
+  await settings.goto(new URL("/settings/appearance?guest=1", origin).href);
+  await settings.getByRole("checkbox", { name: /Reduce interface motion/ }).check();
+  await animation.and(page.locator(":not(:checked)")).waitFor();
+  await animation.check();
+  await settings.getByRole("radio", { name: "Graphite" }).check();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "graphite");
+  assert.ok(await animation.isChecked(), "Changing palette must preserve explicit animation");
+  await settings.close();
+  await page.reload();
+  await animation.waitFor();
+  assert.equal(await animation.isChecked(), false, "A fresh studio honors the saved preference");
   // Grow the same collection through the studio, then find a look by its name,
   // preset and original mix from a more recent revision.
   for (const title of ["Dusk étude", "Afterimage", "Crossfade"]) {
