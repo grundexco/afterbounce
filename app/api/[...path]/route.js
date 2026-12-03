@@ -31,6 +31,10 @@ async function handle(req, context) {
       if (p.length === 1 && method === "GET") return json(store.listProjects());
       if (p.length === 1 && method === "POST")
         return json(store.saveProject((await req.json()).name));
+      if (p.length === 3 && p[2] === "order" && method === "PUT") {
+        const fields = await req.json().catch(() => { throw new AppError("Invalid request details."); });
+        return json(store.setProjectOrder(p[1], fields));
+      }
       if (p.length === 2 && method === "PATCH")
         return json(store.saveProject((await req.json()).name, p[1]));
       if (

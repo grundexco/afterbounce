@@ -324,3 +324,31 @@ test("project filing survives revisions and moving a track preserves its exact s
   assert.throws(() => store.saveProject(" "));
   assert.throws(() => store.fileTrack("missing", track.id));
 });
+
+test("project order allows exact retries and keeps membership, revisions and other projects intact", async () => {
+  const p = store.saveProject("Album sequence"), other = store.saveProject("Outtakes");
+  const add = (title) => store.addAudio({ title, filename: "mix.wav", bytes: wav(), projectId: p.id }).id;
+  const a = add("Intro"), b = add("Tune"), c = add("Outro");
+  const path = "projects/" + p.id + "/order";
+  const put = (expected_track_ids, track_ids) => PUT(request(path, {
+    method: "PUT", body: JSON.stringify({ expected_track_ids, track_ids }),
+  }), context(path));
+  const order = (id = p.id) => store.listProjects().find((row) => row.id === id).track_ids;
+
+  assert.deepEqual(order(), [a, b, c]);
+  assert.deepEqual(await (await put([a, b, c], [c, a, b])).json(), { track_ids: [c, a, b] });
+  assert.equal((await put([a, b, c], [c, a, b])).status, 200);
+  assert.equal((await put([a, b, c], [b, c, a])).status, 409);
+  for (const invalid of [[a, b, b], [a, b], [a, b, randomUUID()], null])
+    assert.equal((await put([c, a, b], invalid)).status, 400);
+  store.fileTrack(p.id, a);
+  store.addAudio({ trackId: a, filename: "revision.wav", bytes: wav(220) });
+  assert.deepEqual(order(), [c, a, b]);
+  store.fileTrack(other.id, c);
+  assert.equal((await put([c, a, b], [a, c, b])).status, 409);
+  assert.deepEqual(order(), [a, b]);
+  assert.deepEqual(order(other.id), [c]);
+  store.fileTrack(p.id, c);
+  assert.deepEqual(order(), [a, b, c]);
+  assert.deepEqual(order(other.id), []);
+});
