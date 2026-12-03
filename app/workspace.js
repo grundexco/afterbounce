@@ -13,6 +13,7 @@ import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
+import ListeningLinkActions from "./share/listening-link-actions";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
@@ -2139,42 +2140,12 @@ export default function Workspace({
                 : "This listening room opens on this Mac."}
             </p>
           </div>
-          <label className="field">
-            Listening link
-            <input
-              readOnly
-              value={
-                typeof window !== "undefined"
-                  ? window.location.origin + "/share/" + track.share_token
-                  : ""
-              }
-            />
-          </label>
-          <div className="modal-actions">
-            <button
-              className="button primary"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(
-                    window.location.origin + "/share/" + track.share_token,
-                  );
-                  setToast("Listening link copied.");
-                } catch {
-                  setToast("Select and copy the link above.");
-                }
-              }}
-            >
-              Copy link
-            </button>
-            <a
-              className="button secondary"
-              href={"/share/" + track.share_token}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open listening room
-            </a>
-          </div>
+          <ListeningLinkActions
+            key={track.share_token}
+            hosted={hosted}
+            token={track.share_token}
+            title={track.title}
+          />
           <label className="download-setting">
             <input
               type="checkbox"

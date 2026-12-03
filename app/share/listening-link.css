@@ -1,0 +1,35 @@
+.listening-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.listening-link-actions .button {
+  min-height: 44px;
+}
+
+.listening-link-actions .device-share-icon,
+.listening-link-actions .copy-link-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  mask: var(--link-icon) center / contain no-repeat;
+}
+
+.device-share-icon { --link-icon: url("/icons/lucide/share.svg"); }
+.copy-link-icon { --link-icon: url("/icons/lucide/copy.svg"); }
+
+.listening-link-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.listening-link-status:not(:empty) { margin-top: 8px; }
+
+@media (max-width: 480px) {
+  .listening-link-actions > button { flex: 1 1 auto; }
+  .listening-link-actions > a { flex-basis: 100%; }
+}
