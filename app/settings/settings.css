@@ -448,18 +448,18 @@ html[data-mode="light"] .palette-choice:has(:checked) {
   box-shadow: 0 0 0 1px var(--mint);
 }
 html[data-mode="light"] .palette-sample {
-  --swatch: #cce9df;
-  --sample-ink: #096352;
+  --swatch: #b1cbbf;
+  --sample-ink: #085343;
   color: var(--sample-ink);
 }
 html[data-mode="light"] .palette-graphite .palette-sample {
-  --swatch: #dfe6ef;
-  --sample-ink: #415572;
+  --swatch: #bac7d4;
+  --sample-ink: #374b66;
   color: var(--sample-ink);
 }
 html[data-mode="light"] .palette-amber .palette-sample {
-  --swatch: #f2e4c9;
-  --sample-ink: #815118;
+  --swatch: #d6c4a8;
+  --sample-ink: #6a4319;
   color: var(--sample-ink);
 }
 
@@ -490,13 +490,13 @@ html[data-mode="light"] .palette-amber .palette-sample {
   flex: none;
   border: 1px solid currentColor;
   border-radius: 50%;
-  background: #fbfdfd;
+  background: #d5dddb;
 }
 .preferences .mode-options input[value="dark"] + span::before {
   background: #213437;
 }
 .preferences .mode-options input[value="system"] + span::before {
-  background: linear-gradient(90deg, #fbfdfd 50%, #213437 50%);
+  background: linear-gradient(90deg, #d5dddb 50%, #213437 50%);
 }
 .preferences .mode-picker legend,
 .preferences .palette-picker legend {

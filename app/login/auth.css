@@ -216,5 +216,5 @@ html[data-mode="light"] .auth-action:enabled:hover {
   background: color-mix(in srgb, var(--mint) 82%, var(--text));
 }
 html[data-mode="light"] .auth-alert {
-  color: #933b23;
+  color: var(--error-ink);
 }

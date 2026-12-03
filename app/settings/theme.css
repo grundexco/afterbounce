@@ -6,6 +6,10 @@
   --glass-blur: 16px;
   --studio-light: color-mix(in srgb, var(--mint) 8%, transparent);
   --studio-reflection: rgb(231 244 255 / 3%);
+  --display-face: color-mix(in srgb, var(--bg) 87%, var(--mint));
+  --display-edge: color-mix(in srgb, var(--line) 80%, black);
+  --display-ink: var(--mint);
+  --display-glint: rgb(230 245 234 / 9%);
 }
 html[data-theme="graphite"] {
   --bg: #141518;
@@ -78,29 +82,33 @@ html[data-motion="reduce"] *::after {
 
 html[data-mode="light"] {
   color-scheme: light;
-  --bg: #f2f6f6;
-  --surface: #fbfdfd;
-  --panel: #e5edef;
-  --line: #b8c9cb;
-  --control-line: #75898b;
-  --text: #172a2d;
-  --muted: #465d60;
-  --mint: #096352;
-  --darkmint: #cce9df;
-  --on-accent: #fff;
-  --glass-rim: #b3cace;
-  --glass-highlight: rgb(255 255 255 / 95%);
+  --bg: #bfcac9;
+  --surface: #d5dddb;
+  --panel: #b5c2c1;
+  --line: #93a5a3;
+  --control-line: #607674;
+  --text: #172826;
+  --muted: #394d4b;
+  --mint: #085343;
+  --darkmint: #b1cbbf;
+  --on-accent: #f2f6f3;
+  --glass-rim: #96aaa6;
+  --glass-highlight: rgb(242 248 242 / 67%);
   --glass-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 2px #28495315, 0 12px 28px -17px #28495356;
-  --studio-light: color-mix(in srgb, var(--darkmint) 90%, transparent);
-  --studio-reflection: #d1e2f3aa;
+  --studio-light: color-mix(in srgb, var(--mint) 7%, transparent);
+  --studio-reflection: rgb(220 231 229 / 32%);
+  --display-face: #a9bcb0;
+  --display-edge: #718578;
+  --display-ink: #1d382e;
+  --display-glint: rgb(238 247 229 / 34%);
 }
 html[data-mode="light"][data-theme="graphite"] {
-  --mint: #415572;
-  --darkmint: #dfe6ef;
+  --mint: #374b66;
+  --darkmint: #bac7d4;
 }
 html[data-mode="light"][data-theme="amber"] {
-  --mint: #815118;
-  --darkmint: #f2e4c9;
+  --mint: #6a4319;
+  --darkmint: #d6c4a8;
 }
 
 /* Light falls across the studio behind the controls. Content keeps its own
