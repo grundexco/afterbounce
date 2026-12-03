@@ -32,7 +32,7 @@ async function main() {
     const specimens = [
       ["Start", 0, "Intro"], ["Kick", 9, "Shorten this kick."],
       ["Snare", 9, "Keep the snare."], ["Bass", 9.5, "Move the bass here."],
-      ["Resize", 10.4, "A separate desktop cue. Keep the release on the snare short enough for the next kick to come through clearly."], ["Outro", duration, "Last frame"],
+      ["Mara V.", 10.4, "A separate desktop cue. Keep the release on the snare short enough for the next kick to come through clearly."], ["Outro", duration, "Last frame"],
     ];
     for (const [author, time, body] of specimens) {
       const saved = await request.post(api("versions/" + mix + "/comments"), { data: { author, time, body } });
@@ -53,6 +53,36 @@ async function main() {
     const play = listener.getByRole("button", { name: "Play", exact: true });
     const pause = listener.getByRole("button", { name: "Pause", exact: true });
     assert.equal(await caption.count(), 0);
+    // A paused listener can read the timing and text before deciding to play.
+    await seek.fill("9.5");
+    await caption.getByText("Move the bass here.", { exact: true }).waitFor();
+    assert.ok(await listener.locator("audio").evaluate(el => el.paused));
+    await seek.fill("6");
+    await caption.waitFor({ state: "hidden" });
+    const browse = timeline.getByRole("button", { name: "Browse 6 timeline notes" });
+    await browse.tap();
+    const rows = timeline.locator(".timeline-preview-list button[data-cue]");
+    assert.equal(await rows.count(), 6);
+    await rows.first().and(listener.locator(":focus")).waitFor();
+    const listedTimes = await rows.locator("time").evaluateAll(times => times.map(time => time.dateTime));
+    assert.deepEqual(listedTimes, specimens.map(([, time]) => `PT${time}S`));
+    await rows.first().press("End");
+    await rows.last().and(listener.locator(":focus")).waitFor();
+    await rows.last().press("ArrowUp");
+    await rows.nth(4).and(listener.locator(":focus")).waitFor();
+    await listener.keyboard.press("Escape");
+    await browse.and(listener.locator(":focus")).waitFor();
+    assert.ok(await listener.locator("audio").evaluate(el => el.paused && el.currentTime === 6));
+
+    await owner.reload();
+    const ownerTimeline = owner.getByRole("region", { name: "Timeline comments" });
+    await ownerTimeline.getByRole("button", { name: "Browse 6 timeline notes" }).click();
+    await ownerTimeline.getByRole("button", { name: /Last frame/ }).click();
+    const selected = owner.getByRole("region", { name: "Selected note" });
+    await selected.getByText("Last frame", { exact: true }).waitFor();
+    await selected.getByRole("button", { name: "Close selected note" }).click();
+    await ownerTimeline.getByRole("button", { name: "Browse 6 timeline notes" }).and(owner.locator(":focus")).waitFor();
+
     await listener.locator("audio").evaluate(el => { el.playbackRate = 0.5; });
     await seek.fill("9");
     await play.click();
@@ -129,7 +159,7 @@ async function main() {
     await opening.and(listener.locator(":focus")).waitFor();
     assert.ok(await listener.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await listener.setViewportSize({ width: 1440, height: 900 });
-    const separate = timeline.getByRole("button", { name: "Hear Resize’s note at 0:10.40" });
+    const separate = timeline.getByRole("button", { name: "Hear Mara V.’s note at 0:10.40 (MV)" });
     await separate.focus();
     await listener.setViewportSize({ width: 320, height: 568 });
     await cluster.and(listener.locator(":focus")).waitFor();
@@ -165,14 +195,19 @@ async function main() {
     await listener.waitForFunction(id => document.querySelector("audio")?.currentSrc.includes(id), revisedMix);
     assert.equal(await timeline.count(), 0, "Earlier comments leaked onto the revision");
     const history = listener.getByRole("group", { name: "Mix history" });
+    const permissions = await request.patch(api("tracks/" + trackId), { data: { allow_comments: false } });
+    assert.ok(permissions.ok());
+    await listener.reload();
     await history.getByRole("button").filter({ hasText: "6 notes" }).click();
-    await opening.click();
+    await browse.tap();
+    await timeline.getByRole("button", { name: /Play from 0:00 Start Intro/ }).tap();
+    assert.equal(await listener.getByRole("textbox", { name: "Comment", exact: true }).count(), 0);
     await listener.waitForFunction(id => {
       const el = document.querySelector("audio");
       return el && !el.paused && new URL(el.currentSrc).pathname.endsWith("/" + id) && el.currentTime < 1;
     }, mix);
     assert.deepEqual(errors, []);
-    console.log("Passed playhead comments on shared and library waveforms, timeline grouping, keyboard and touch preview, source-bound replay, endpoint controls and seek geometry.");
+    console.log("Passed paused scrub and playback comments, chronological browsing, keyboard and touch selection, focus return, listen-only permissions and original-mix replay.");
   } finally {
     await browser.close();
   }

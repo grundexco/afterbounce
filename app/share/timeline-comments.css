@@ -10,6 +10,11 @@
   min-width: 24px; height: 23px; padding-inline: 4px; border: 1px solid currentColor;
   border-radius: 6px; font: 700 11px/1 ui-monospace, monospace; letter-spacing: .02em;
 }
+.timeline-marker:not([data-cluster]) span { border-radius: 50%; min-width: 24px; height: 24px; }
+.timeline-marker[data-cluster] span::before {
+  content: ""; position: absolute; top: 3px; bottom: -3px; left: 4px; right: -3px;
+  border: solid var(--display-ink); border-width: 0 1px 1px 0; border-radius: 0 0 6px 0;
+}
 .timeline-marker .timeline-cue-leader {
   position: absolute; top: -1px; left: 0; width: 100%; height: 12px;
   overflow: visible; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 1;
@@ -72,3 +77,13 @@
 @media (forced-colors: active) {
   .timeline-marker[aria-expanded="true"] span { color: HighlightText; background: Highlight; }
 }
+
+.timeline-browse {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 44px; padding: 5px 8px; font: inherit; font-size: 12px;
+  color: inherit; background: transparent; border: 0; border-top: 1px solid var(--display-edge);
+}
+.timeline-browse > span { font-weight: 650; }
+.timeline-browse[aria-expanded="true"] svg { transform: rotate(180deg); }
+.timeline-browse[aria-expanded="true"], .timeline-browse:hover { background: var(--display-face); }
+.timeline-replay[aria-current="true"] { box-shadow: inset 3px 0 currentColor; }

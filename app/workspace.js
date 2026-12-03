@@ -283,6 +283,7 @@ export default function Workspace({
     [modal, setModal] = useState(null);
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
+    [previewScrub, setPreviewScrub] = useState(false),
     [volume, setVolume] = useState(0.75);
   const defaultAuthor = shared
     ? ""
@@ -584,6 +585,7 @@ export default function Workspace({
   useEffect(() => {
     setTime(0);
     setPlaying(false);
+    setPreviewScrub(false);
     setNote("");
     setNoteTime(null);
     setShowResolved(false);
@@ -1732,7 +1734,7 @@ export default function Workspace({
                           }
                           onPlay={event => {
                             if (comparing) event.currentTarget.pause();
-                            else setPlaying(true);
+                            else { setPlaying(true); setPreviewScrub(false); }
                           }}
                           onPause={() => setPlaying(false)}
                           onEnded={() => setPlaying(false)}
@@ -1772,11 +1774,14 @@ export default function Workspace({
                             value={Math.min(time, version.duration)}
                             aria-label="Playback position"
                             aria-valuetext={preciseTime(time) + " of " + preciseTime(version.duration)}
-                            onChange={(e) => seek(Number(e.target.value))}
+                            onChange={(e) => {
+                              seek(Number(e.target.value));
+                              setPreviewScrub(Boolean(audio.current?.paused));
+                            }}
                           />
                         </div>
                         <TimelineComments key={version.id} comments={version.comments} duration={version.duration}
-                          playbackTime={playing ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
+                          browsable playbackTime={playing || previewScrub ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
                       </div>
                       {activeNote && (
                         <section className="cue-readout" aria-label="Selected note" aria-describedby="selected-note-time selected-note-author"
