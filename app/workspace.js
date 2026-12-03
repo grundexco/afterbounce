@@ -277,6 +277,7 @@ export default function Workspace({
   const { query, sort, tagFilter } = options;
   const [filter, setFilter] = useState("all"),
     [modal, setModal] = useState(null);
+  const [comparisonEntry, setComparisonEntry] = useState(null);
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
     [previewScrub, setPreviewScrub] = useState(false),
@@ -308,8 +309,7 @@ export default function Workspace({
     leavingNotes = useRef(false),
     noteScope = useRef(null),
     noteTrigger = useRef(null),
-    compareResume = useRef(null),
-    auditionStart = useRef(0);
+    compareResume = useRef(null);
   const activeLocation = useRef("");
   const returnedPosition = useRef(null);
   const sheetPlayback = useRef(null);
@@ -908,26 +908,32 @@ export default function Workspace({
     return true;
   }
   const otherMixes = track?.versions.filter((v) => v.id !== version?.id) || [];
+  const latestOtherMix = otherMixes.find(mix => mix.id === track.current_version_id);
   const compareTarget =
     otherMixes.find((v) => v.id === comparisonId) ||
-    otherMixes.find((v) => v.id === track.current_version_id) ||
+    latestOtherMix ||
     otherMixes[0];
-  function openComparison(event) {
+  function openComparison(event, note = null) {
     const element = audio.current;
-    if (!element) return;
-    const entryTime = element.currentTime;
+    const target = note ? latestOtherMix : compareTarget;
+    if (!element || !target) return;
+    const entryTime = readPlayhead();
     element.pause();
     // Pin the review clock as its output buffer drains after pausing.
     if (element.readyState >= 1) element.currentTime = entryTime;
-    auditionStart.current = entryTime;
+    setComparisonEntry({ sourceId: version.id, targetId: target.id, note, returnTime: entryTime });
     event.currentTarget.focus();
     setModal("compare");
   }
   function closeComparison() {
     const element = audio.current;
-    if (element && Math.abs(element.currentTime - auditionStart.current) > .01)
-      element.currentTime = auditionStart.current;
+    if (element && version?.id === comparisonEntry.sourceId) {
+      if (Math.abs(element.currentTime - comparisonEntry.returnTime) > .000001)
+        element.currentTime = comparisonEntry.returnTime;
+      setTime(comparisonEntry.returnTime);
+    }
     setModal(null);
+    setComparisonEntry(null);
   }
   function compareMix() {
     if (!compareTarget || !audio.current) return;
@@ -1048,6 +1054,11 @@ export default function Workspace({
     if (el.paused) startPlayback(el);
   }
   const activeNote = version?.comments.find((c) => c.id === activeNoteId);
+  const compareNoteAction = !shared && activeNote && latestOtherMix && (
+    <button type="button" className="cue-compare" onClick={event => openComparison(event, activeNote)}>
+      Compare this note with latest
+    </button>
+  );
 
   function closeSelectedNote(event) {
     const origin = noteTrigger.current;
@@ -1855,10 +1866,13 @@ export default function Workspace({
                           </button>
                           <p tabIndex={0}>{activeNote.body}</p>
                           {!shared && (
-                            <a className="cue-studio-link" href={studioLink(version.id, { note: activeNote.id })}
-                              onClick={guardLeave}>
-                              Make visualizer from note <span aria-hidden="true">↗</span>
-                            </a>
+                            <div className="cue-actions">
+                              {compareNoteAction}
+                              <a className="cue-studio-link" href={studioLink(version.id, { note: activeNote.id })}
+                                onClick={guardLeave}>
+                                Make visualizer from note <span aria-hidden="true">↗</span>
+                              </a>
+                            </div>
                           )}
                         </section>
                       )}
@@ -2075,6 +2089,7 @@ export default function Workspace({
                                   >
                                     {formatNoteTime(c.time)}
                                   </button>
+                                  {c.id === activeNoteId && compareNoteAction}
                                   <span>{date(c.created_at)}</span>
                                 </div>
                                 <p id={"note-text-" + c.id}>{c.body}</p>
@@ -2224,9 +2239,9 @@ export default function Workspace({
           {toast}
         </div>
       )}
-      {comparing && !shared && compareTarget && (
-        <MixComparison key={version.id} Dialog={Modal} track={track} version={version}
-          firstB={compareTarget} sourceA={audioUrl(version)} initialTime={auditionStart.current}
+      {comparing && !shared && comparisonEntry && (
+        <MixComparison key={comparisonEntry.sourceId} Dialog={Modal} track={track} version={version}
+          entry={comparisonEntry} sourceA={version && audioUrl(version)}
           volume={volume} guest={guest} onClose={closeComparison} />
       )}
       {modal === "project-link" && !guest && !shared && currentProject && (

@@ -1764,15 +1764,21 @@ dialog::backdrop {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.cue-readout button {
+.cue-readout > button {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
 }
-.cue-studio-link {
+.cue-actions {
   grid-column: 1 / -1;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+}
+.cue-compare,
+.cue-studio-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1783,6 +1789,15 @@ dialog::backdrop {
   text-decoration: underline;
   text-underline-offset: .2em;
 }
+.cue-compare {
+  text-align: start;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding-inline: 10px;
+  background: var(--surface);
+}
+.cue-compare:hover { border-color: var(--mint); }
 .wave-markers button[aria-pressed="true"] span {
   outline: 2px solid #f1bc8f;
   outline-offset: 3px;

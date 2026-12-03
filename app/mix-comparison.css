@@ -9,6 +9,24 @@
   overflow-wrap: anywhere;
   margin-top: -8px;
 }
+.audition-note {
+  border-inline-start: 2px solid var(--mint);
+  padding-inline-start: 10px;
+  overflow-wrap: anywhere;
+}
+.audition-note > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.audition-note time { font-variant-numeric: tabular-nums; }
+.audition-note p {
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.audition-limit { color: var(--muted); font-size: 13px; }
 .audition-sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
