@@ -3,8 +3,6 @@ const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { chromium, firefox, webkit } = require("playwright-core");
 
-const origin = new URL(process.argv[2] || "http://127.0.0.1:3250");
-const engine = process.argv[3] || "chromium";
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 
 async function upload(page, audio, revision) {
@@ -26,7 +24,7 @@ async function upload(page, audio, revision) {
   return new URL(page.url()).searchParams.get("mix");
 }
 
-async function check(page) {
+async function check(page, origin) {
   await page.goto(new URL("/try", origin).href);
   const originalFile = await page.request.get(new URL("/demo/audio/original", origin).href);
   const revisedFile = await page.request.get(new URL("/demo/audio/revision", origin).href);
@@ -231,6 +229,8 @@ async function checkTrackSheet(page, { first, second, note, laterNote, revisedAu
 }
 
 async function main() {
+  const origin = new URL(process.argv[2] || "http://127.0.0.1:3250");
+  const engine = process.argv[3] || "chromium";
   const browser = await ({ chromium, firefox, webkit }[engine]).launch({
     executablePath: process.env.BROWSER_EXECUTABLE || undefined,
   });
@@ -247,7 +247,7 @@ async function main() {
       if (url.hostname.endsWith(".supabase.co") || url.pathname.startsWith("/api/")) remoteCalls.push(url.pathname);
     });
     page.setDefaultTimeout(12000);
-    await check(page);
+    await check(page, origin);
     assert.deepEqual(errors, []);
     assert.deepEqual(remoteCalls, []);
     console.log("Passed library preview audio identity, responsive playback, original feedback cues and return focus, exact-mix approval and draft protection.");
@@ -256,4 +256,5 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { upload };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
