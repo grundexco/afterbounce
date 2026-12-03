@@ -1,6 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 const testDirectory = mkdtempSync(path.join(tmpdir(), "afterbounce-test-"));
@@ -43,7 +44,7 @@ test("revision preserves immutable source, old comments, and a stable share link
   const track = make(),
     v1 = track.current_version_id;
   const shared = store.shareTrack(track.id);
-  store.commentOnVersion(v1, {
+  const sourceNote = store.commentOnVersion(v1, {
     author: "Artist",
     body: "Change this intro",
     time: 1,
@@ -54,6 +55,7 @@ test("revision preserves immutable source, old comments, and a stable share link
     filename: "revision.wav",
     label: "Short intro",
     change_note: "  Cut two bars from the intro.  ",
+    addressed_comment_id: sourceNote.id,
   });
   assert.notEqual(v1, revised.current_version_id);
   assert.equal(revised.versions.length, 2);
@@ -72,6 +74,14 @@ test("revision preserves immutable source, old comments, and a stable share link
   assert.equal(reopened.versions.find((v) => v.id === v1).comments.length, 2);
   assert.equal(reopened.versions[0].comments.length, 0);
   assert.deepEqual(
+    reopened.versions.map((mix) => mix.addressed_comment_id),
+    [sourceNote.id, null],
+  );
+  const originalNote = reopened.versions[1].comments.find((c) => c.id === sourceNote.id);
+  assert.equal(originalNote.resolved, 0);
+  store.resolveComment(sourceNote.id, true);
+  assert.equal(store.getShared(shared.share_token).versions[0].addressed_comment_id, sourceNote.id);
+  assert.deepEqual(
     reopened.versions.map((mix) => mix.change_note),
     ["Cut two bars from the intro.", ""],
   );
@@ -79,6 +89,26 @@ test("revision preserves immutable source, old comments, and a stable share link
     store.versionById(v1).media_key,
     store.versionById(revised.current_version_id).media_key,
   );
+});
+test("an invalid feedback reference leaves the library and media files untouched", async () => {
+  const track = make("Mix being revised");
+  const other = make("Different track");
+  const note = store.commentOnVersion(other.current_version_id, {
+    author: "Artist", body: "Try this", time: 1,
+  });
+  const beforeLibrary = store.library();
+  const beforeMedia = readdirSync(store.MEDIA_DIR).sort();
+  for (const [trackId, noteId] of [[track.id, note.id], [track.id, randomUUID()], [null, note.id]]) {
+    const form = new FormData();
+    form.set("file", new File([wav(733)], "candidate.wav", { type: "audio/wav" }));
+    form.set("title", "Candidate");
+    form.set("addressed_comment_id", noteId);
+    if (trackId) form.set("trackId", trackId);
+    const response = await POST(request("upload", { method: "POST", body: form }), context("upload"));
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(store.library(), beforeLibrary);
+  assert.deepEqual(readdirSync(store.MEDIA_DIR).sort(), beforeMedia);
 });
 test("failed revision does not change the current mix", () => {
   const track = make("Failure test");

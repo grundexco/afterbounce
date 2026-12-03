@@ -5,11 +5,14 @@ insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),('000
 insert into storage.objects(bucket_id,name,metadata) values
 ('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000001.wav','{"size":4096,"mimetype":"audio/wav"}'),
 ('afterbounce-audio','00000000-0000-4000-8000-000000000002/20000000-0000-4000-8000-000000000001.wav','{"size":4096,"mimetype":"audio/wav"}'),
+('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000003.wav','{"size":4096,"mimetype":"audio/wav"}'),
 ('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000002.wav','{"size":4096,"mimetype":"audio/wav"}');
 set local role service_role;
 do $$
 declare alice uuid := '00000000-0000-4000-8000-000000000001'; bob uuid := '00000000-0000-4000-8000-000000000002';
   original uuid := '10000000-0000-4000-8000-000000000001'; revision uuid := '10000000-0000-4000-8000-000000000002'; other uuid := '20000000-0000-4000-8000-000000000001';
+  sibling_mix uuid := '10000000-0000-4000-8000-000000000003';
+  source_note uuid; sibling_note uuid; foreign_note uuid; bad_ref text;
   track uuid; bob_track uuid; token uuid; details jsonb := jsonb_build_object('size',4096,'duration',2.000625,'filename','hook.wav','mime','audio/wav','title','Test mix','peaks',to_jsonb(array_fill(0,array[160])));
 begin
   track := public.ab_finish_upload(alice,original,null,alice||'/'||original||'.wav',details);
@@ -18,20 +21,43 @@ begin
   begin perform public.ab_finish_upload(alice,revision,bob_track,alice||'/'||revision||'.wav',details); raise exception 'Cross-owner revision accepted'; exception when no_data_found then null; end;
   perform public.ab_share(alice,track,true);
   select share_token into token from public.ab_tracks where id=track;
-  perform public.ab_guest_note(token,original,'Test listener','Original note',1.0);
+  source_note := public.ab_guest_note(token,original,'Test listener','Original note',1.0);
+  perform public.ab_finish_upload(alice,sibling_mix,null,alice||'/'||sibling_mix||'.wav',details);
+  insert into public.ab_comments(owner_id,version_id,author,body,time) values
+    (alice,sibling_mix,'Producer','Other track',1.0) returning id into sibling_note;
+  insert into public.ab_comments(owner_id,version_id,author,body,time) values
+    (bob,other,'Producer','Other owner',1.0) returning id into foreign_note;
   begin perform public.ab_guest_note(token,other,'Test listener','Wrong mix',1.0); raise exception 'Cross-track comment accepted'; exception when no_data_found then null; end;
   if (select change_note from public.ab_versions where id=original) <> '' then raise exception 'Missing note did not default to empty'; end if;
+  if exists(select 1 from public.ab_revision_feedback) then raise exception 'Old clients unexpectedly linked feedback'; end if;
+  foreach bad_ref in array array[sibling_note::text,foreign_note::text,gen_random_uuid()::text,'malformed'] loop
+    begin
+      perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details || jsonb_build_object('addressed_comment_id',bad_ref));
+      raise exception 'Invalid revision feedback accepted';
+    exception when sqlstate 'AB001' then null;
+    end;
+  end loop;
+  begin
+    perform public.ab_finish_upload(alice,revision,null,alice||'/'||revision||'.wav',details || jsonb_build_object('addressed_comment_id',source_note));
+    raise exception 'First upload accepted feedback reference';
+  exception when sqlstate 'AB001' then null;
+  end;
+  if exists(select 1 from public.ab_versions where id=revision) or (select count(*) from public.ab_tracks) <> 3 then
+    raise exception 'Invalid feedback reference partially saved an upload';
+  end if;
   begin
     perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details || jsonb_build_object('change_note',repeat('x',501)));
     raise exception 'Oversized change note accepted';
   exception when check_violation then null;
   end;
   if (select current_version_id from public.ab_tracks where id=track) <> original then raise exception 'Invalid revision changed current mix'; end if;
-  perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details || jsonb_build_object('change_note','  Drier snare  '));
+  perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details || jsonb_build_object('change_note','  Drier snare  ','addressed_comment_id',source_note));
   if (select change_note from public.ab_versions where id=revision) <> 'Drier snare' then raise exception 'Revision note missing'; end if;
   update public.ab_versions set change_note='Shorter snare decay' where id=revision;
   perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details);
   if (select change_note from public.ab_versions where id=revision) <> 'Shorter snare decay' then raise exception 'Upload replay overwrote note edit'; end if;
+  if (select comment_id from public.ab_revision_feedback where version_id=revision) is distinct from source_note then raise exception 'Revision lost its feedback reference'; end if;
+  if not exists(select 1 from public.ab_comments where id=source_note and version_id=original and time=1 and not resolved) then raise exception 'Source note changed on linking'; end if;
   if (select current_version_id from public.ab_tracks where id=track) <> revision or (select count(*) from public.ab_comments where version_id=original) <> 1 then raise exception 'Revision continuity failed'; end if;
   perform public.ab_share(alice,track,false);
   begin perform public.ab_guest_note(token,original,'Test listener','Revoked link',1.0); raise exception 'Revoked comment accepted'; exception when no_data_found then null; end;
@@ -39,11 +65,13 @@ end $$;
 set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
 do $$ begin
-  if (select count(*) from public.ab_tracks) <> 1 or (select count(*) from public.ab_versions) <> 1 or exists(select 1 from public.ab_comments) then raise exception 'Owner isolation failed'; end if;
+  if (select count(*) from public.ab_tracks) <> 1 or (select count(*) from public.ab_versions) <> 1 or (select count(*) from public.ab_comments) <> 1 or exists(select 1 from public.ab_comments where owner_id <> auth.uid()) then raise exception 'Owner isolation failed'; end if;
+  if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted direct link grants'; end if;
   if has_function_privilege(current_user,'public.ab_finish_upload(uuid,uuid,uuid,text,jsonb)','execute') or has_table_privilege(current_user,'public.ab_tracks','update') then raise exception 'Untrusted mutation grants'; end if;
 end $$;
 set local role anon;
 do $$ begin
+  if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted anonymous link grants'; end if;
   if has_table_privilege(current_user,'public.ab_tracks','select') or has_function_privilege(current_user,'public.ab_guest_note(uuid,uuid,text,text,double precision)','execute') then raise exception 'Untrusted anonymous grants'; end if;
 end $$;
 rollback;

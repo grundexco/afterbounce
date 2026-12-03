@@ -72,6 +72,7 @@ async function browserCheck() {
     });
     const revision = await storeGuestMix(audio, {
       trackId: track.id, label: "Revised", change_note: "  Kick up 2 dB.  ", bpm: 125,
+      addressed_comment_id: note.id,
     }, scan);
     if (revision.versions[0].change_note !== "Kick up 2 dB.")
       throw Error("Revision handoff was not saved");
@@ -125,6 +126,9 @@ async function browserCheck() {
     throw Error("Exact-mix handoff after reload");
   if (
     track.versions[1].comments[0].id !== noteId ||
+    track.versions[1].comments[0].resolved ||
+    track.versions[0].addressed_comment_id !== noteId ||
+    track.versions[1].addressed_comment_id !== null ||
     track.versions[0].comments.length
   )
     throw Error("Original note isolation");
@@ -151,11 +155,14 @@ async function browserCheck() {
     tx.objectStore("audio").put(audio.slice(0, audio.size, audio.type), legacyKey);
     // Previously saved tracks have no handoff field.
     delete track.versions[1].change_note;
+    delete track.versions[1].addressed_comment_id;
     tx.objectStore("tracks").put(track);
   });
   oldLibrary.close();
-  if ((await api("tracks/" + track.id)).versions[1].change_note !== "" ||
-      (await api("library"))[0].versions[1].change_note !== "")
+  const reopened = (await api("tracks/" + track.id)).versions[1];
+  const listed = (await api("library"))[0].versions[1];
+  if (reopened.change_note !== "" || listed.change_note !== "" ||
+      reopened.addressed_comment_id !== null || listed.addressed_comment_id !== null)
     throw Error("Missing default on a guest mix saved before handoffs");
   const writers = await Promise.allSettled(
     ["First draft", "Other draft"].map((change_note) =>
@@ -184,6 +191,27 @@ async function browserCheck() {
       .length !== 1
   )
     throw Error("Lost update");
+  const other = await storeGuestMix(audio, { title: "Unrelated" }, scan);
+  for (const fields of [
+    { title: "Initial mix", addressed_comment_id: noteId },
+    { trackId: other.id, addressed_comment_id: noteId },
+    { trackId: track.id, addressed_comment_id: crypto.randomUUID() },
+  ]) {
+    try {
+      await storeGuestMix(audio, fields, scan);
+      throw Error("Invalid source note unexpectedly accepted");
+    } catch (error) {
+      if (error.status !== 400) throw error;
+    }
+  }
+  const afterRejection = await api("library");
+  if (afterRejection.length !== 2 ||
+      afterRejection.find((item) => item.id === track.id).current_version_id !== track.current_version_id ||
+      afterRejection.find((item) => item.id === other.id).versions.length !== 1)
+    throw Error("Rejected source note changed the library");
+  await api("comments/" + noteId, "PATCH", { resolved: true });
+  if ((await api("tracks/" + track.id)).versions[0].addressed_comment_id !== noteId)
+    throw Error("Resolving the original note lost its revision link");
   await api("library", "DELETE");
   if ((await api("library")).length || (await api("projects")).length)
     throw Error("Clear browser workspace");

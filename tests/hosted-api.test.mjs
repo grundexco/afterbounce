@@ -27,11 +27,26 @@ test("hosted storage metadata accepts canonical audio and validates a decoded wa
     bpm: "135",
   };
   assert.equal(uploadMetadata(metadata).change_note, "");
+  assert.equal(uploadMetadata(metadata).addressed_comment_id, null);
   assert.equal(uploadMetadata(metadata).mime, "audio/wav");
   assert.equal(uploadMetadata(metadata).duration, 2.000625);
   assert.throws(() => uploadMetadata({ ...metadata, peaks: [0.1] }));
   assert.throws(() => uploadMetadata({ ...metadata, duration: 601 }));
   assert.throws(() => audioFile({ ...metadata, size: 52428801 }));
+});
+
+test("revision metadata accepts one optional note reference and keeps it immutable after upload", () => {
+  const source = "A0000000-0000-4000-8000-000000000001";
+  const metadata = {
+    filename: "mix.wav", size: 32, duration: 2, peaks: Array(160).fill(0.2), trackId: id,
+  };
+  const fields = (value) => uploadMetadata({ ...metadata, addressed_comment_id: value });
+  assert.equal(fields(source).addressed_comment_id, source.toLowerCase());
+  for (const blank of ["", null, undefined]) assert.equal(fields(blank).addressed_comment_id, null);
+  for (const invalid of [true, [source], {}, "bad"]) assert.throws(() => fields(invalid), { status: 400 });
+  assert.throws(() => uploadMetadata({ ...metadata, trackId: null, title: "First mix", addressed_comment_id: source }), { status: 400 });
+  assert.throws(() => versionPatch({ addressed_comment_id: source }), { status: 400 });
+  assert.deepEqual(versionPatch({ bpm: 90, addressed_comment_id: source }), { bpm: 90 });
 });
 
 test("mix note edits validate text without replacing other version details", () => {
@@ -112,7 +127,10 @@ test("listening links check download permission before requesting a signed URL a
         },
       ]);
     if (url.pathname === "/rest/v1/ab_tracks")
-      return Response.json([{ id, title: "Test", versions: [] }]);
+      return Response.json([{ id, title: "Test", versions: [
+        { created_at: "2026-12-02", comments: [], feedback: { comment_id: id } },
+        { created_at: "2026-12-01", comments: [], feedback: null },
+      ] }]);
     throw new Error("Unexpected remote request");
   });
   let response = await query(`audio/${id}?share=${id}&download=1`);
@@ -123,6 +141,11 @@ test("listening links check download permission before requesting a signed URL a
   assert.equal(response.status, 200);
   assert.equal(calls[1].searchParams.get("share_token"), `eq.${id}`);
   assert.match(calls[1].searchParams.get("select"), /,change_note,/);
+  assert.match(calls[1].searchParams.get("select"), /feedback:ab_revision_feedback\(comment_id\)/);
+  const { versions } = await response.json();
+  assert.equal(versions[0].addressed_comment_id, id);
+  assert.equal(versions[1].addressed_comment_id, null);
+  assert.ok(!Object.hasOwn(versions[0], "feedback"));
   assert.doesNotMatch(
     calls[1].searchParams.get("select"),
     /owner_id,|media_key|visualizers|share_token/,
