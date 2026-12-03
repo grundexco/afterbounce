@@ -1,14 +1,27 @@
 .sheet-player {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas: "transport waveform clock";
   align-items: center;
   column-gap: 10px;
   min-width: 0;
+}
+.sheet-player::before {
+  content: "";
+  grid-area: 1 / 2 / 2 / 4;
+  align-self: stretch;
+  pointer-events: none;
+  border: 1px solid var(--display-edge, var(--line));
+  border-radius: 5px;
+  background-color: var(--display-face, var(--panel));
+  box-shadow: inset 0 2px 2px color-mix(in srgb, var(--display-edge, var(--line)) 50%, transparent),
+    inset 0 -1px 0 var(--display-glint, var(--glass-highlight));
 }
 .sheet-player-toggle {
   --disc-face: var(--surface);
   --disc-edge: color-mix(in srgb, var(--mint) 34%, var(--surface));
   position: relative;
+  grid-area: transport;
   display: grid;
   place-items: center;
   width: 44px;
@@ -47,17 +60,18 @@
   border-style: dashed;
 }
 .sheet-player-wave {
+  grid-area: waveform;
+  margin-inline-start: 7px;
   min-width: 0;
   height: 44px;
   position: relative;
   display: grid;
   align-items: center;
-  color: var(--muted);
-  border-radius: 4px;
-  background-color: color-mix(in srgb, var(--bg) 80%, var(--surface));
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--muted) 20%, transparent) 1px, transparent 1px);
-  background-size: 25% 100%;
-  box-shadow: inset 0 1px 0 var(--glass-rim, var(--line));
+  color: color-mix(in srgb, var(--display-ink, var(--text)) 85%, var(--display-face, var(--panel)));
+  background-image: linear-gradient(to right, color-mix(in srgb, currentColor 21%, transparent) 1px, transparent 1px);
+  background-size: 25% 24px;
+  background-position: left center;
+  background-repeat: repeat-x;
 }
 .sheet-player-wave svg {
   width: 100%;
@@ -67,7 +81,7 @@
   stroke-width: .7;
 }
 .sheet-player-wave-played {
-  color: var(--mint);
+  color: var(--display-ink, var(--text));
   clip-path: inset(0 calc(100% - var(--sheet-progress)) 0 0);
 }
 .sheet-player-wave::after {
@@ -77,7 +91,7 @@
   left: clamp(0px, var(--sheet-progress), calc(100% - 2px));
   height: 32px;
   width: 2px;
-  background: var(--mint);
+  background: var(--display-ink, var(--text));
   opacity: 0;
 }
 .sheet-player:not([data-phase="idle"]) .sheet-player-wave::after,
@@ -97,10 +111,14 @@
   outline: 2px solid var(--mint);
   outline-offset: 1px;
 }
-.sheet-player-clock {
+.sheet-player :is(.sheet-player-clock, .audition-clock) {
+  grid-area: clock;
+  position: relative;
   min-width: 4ch;
-  color: var(--text);
-  font: 500 12px/1.2 ui-monospace, monospace;
+  padding-inline: 7px 9px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--display-ink, var(--text)) 22%, transparent);
+  color: var(--display-ink, var(--text));
+  font: 600 12px/1.2 ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -111,6 +129,8 @@
   overflow-wrap: anywhere;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .sheet-player::before { box-shadow: none; }
+  .sheet-player-wave { background-image: none; color: var(--display-ink, var(--text)); }
   .sheet-player-toggle { background-image: none; box-shadow: none; }
   .sheet-player-toggle::before { display: none; }
 }
