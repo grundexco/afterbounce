@@ -1,13 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { visualizerStyles } from "../lib/visualizer-styles.mjs";
 import { drawVisualizer, PALETTES } from "../lib/visualizer-renderer.js";
 
 // Capture drawing commands without browser, graphics, or audio dependencies.
+class Gradient {
+  stops = [];
+  addColorStop(offset, color) {
+    assert.ok(Number.isFinite(offset) && offset >= 0 && offset <= 1);
+    this.stops.push([offset, color]);
+  }
+}
 function canvas() {
   const calls = [];
   const ctx = {
     calls,
     font: "10px sans-serif",
+    createLinearGradient() { return new Gradient(); },
     measureText(text) {
       const size = Number(this.font.match(/([\d.]+)px/)?.[1] || 10);
       return { width: String(text).length * size * 0.55 };
@@ -19,6 +28,9 @@ function canvas() {
     "clearRect",
     "fillRect",
     "beginPath",
+    "rect",
+    "clip",
+    "fill",
     "moveTo",
     "lineTo",
     "stroke",
@@ -67,7 +79,7 @@ function frame(style, loud = false, size = [360, 640], extra = {}) {
 }
 
 test("all visual styles are deterministic and react to actual audio samples", () => {
-  for (const style of ["orbit", "ribbon", "bars"]) {
+  for (const style of Object.keys(visualizerStyles)) {
     assert.deepEqual(frame(style, true), frame(style, true));
     assert.notDeepEqual(frame(style, false), frame(style, true));
   }
@@ -80,7 +92,7 @@ test("every palette and aspect renders finite geometry and restores the context"
       [400, 400],
       [640, 360],
     ]) {
-      for (const style of ["orbit", "ribbon", "bars"]) {
+      for (const style of Object.keys(visualizerStyles)) {
         const calls = frame(style, true, size, { palette });
         assert.equal(calls[0][0], "save");
         assert.equal(calls.at(-1)[0], "restore");

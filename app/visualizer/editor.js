@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
+import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import StyleSample from "./style-sample";
 import { frameSizes } from "../../lib/export-hook";
 import {
@@ -14,11 +15,6 @@ import {
 } from "../../lib/hook-range";
 import "./visualizer.css";
 
-const STYLES = [
-  { id: "orbit", name: "Orbit", detail: "Circular · immersive" },
-  { id: "ribbon", name: "Ribbon", detail: "Fluid · layered" },
-  { id: "bars", name: "Signal", detail: "Graphic · rhythmic" },
-];
 const COLORS = [
   ["sage", "Sage", "#b2d8c6"],
   ["ember", "Ember", "#eeb78f"],
@@ -797,7 +793,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               ref={canvas}
               role="img"
               aria-label={
-                STYLES.find((s) => s.id === draft.settings.style).name +
+                (visualizerStyles[draft.settings.style]?.name || "Orbit") +
                 " audio-reactive visualizer preview for " +
                 draft.settings.title
               }
@@ -984,13 +980,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             <div className="inspector-section">
               <h3>Motion style</h3>
               <div className="style-options">
-                {STYLES.map((s) => (
+                {Object.entries(visualizerStyles).map(([id, s]) => (
                   <button
-                    key={s.id}
-                    aria-pressed={draft.settings.style === s.id}
-                    onClick={() => appearance({ style: s.id })}
+                    key={id}
+                    aria-pressed={draft.settings.style === id}
+                    onClick={() => appearance({ style: id })}
                   >
-                    <StyleSample style={s.id} palette={draft.settings.palette} />
+                    <StyleSample style={id} palette={draft.settings.palette} />
                     <span>
                       <strong>{s.name}</strong>
                       <small>{s.detail}</small>

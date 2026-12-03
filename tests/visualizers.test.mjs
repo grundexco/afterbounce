@@ -115,6 +115,20 @@ test("saved visualizer reopens on its exact mix after a revision and a process r
   assert.equal(restarted.sourceKey, sourceKey);
 });
 
+test("abstract looks retain their original audio, hook and appearance after a revision", () => {
+  const track = make();
+  const source = track.current_version_id;
+  const looks = ["bloom", "phase"].map(style => store.createVisualizer(source, {
+    ...fields(), settings: { ...settings(), style, palette: "ember" },
+  }));
+  const revised = store.addAudio({ trackId: track.id, label: "Revised mix",
+    bytes: wav(880, 2), filename: "revised.wav" });
+  assert.notEqual(revised.current_version_id, source);
+  for (const look of looks) assert.deepEqual(store.visualizerById(look.id), look);
+  assert.deepEqual(looks.map(look => look.settings.style), ["bloom", "phase"]);
+  assert.ok(looks.every(look => look.version_id === source && look.start === 0.5 && look.end === 1.5));
+});
+
 test("updates preserve source identity and reject stale concurrent saves", () => {
   const track = make(),
     other = make("Other track");

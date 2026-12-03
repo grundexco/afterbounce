@@ -523,7 +523,7 @@
 .style-sample {
   display: block;
   flex: 0 0 auto;
-  width: 72px;
+  width: 76px;
   max-width: 100%;
   height: auto;
   border-radius: 3px;
@@ -954,7 +954,7 @@
     padding: 25px 22px;
   }
   .style-options {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
     gap: 7px;
   }
   .style-options > button {

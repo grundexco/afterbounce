@@ -45,6 +45,7 @@ import {
 } from "../lib/library-view.mjs";
 import { readSettingsReturn, saveSettingsReturn, workspaceReturnHref } from "../lib/settings-return.mjs";
 import { guestResetKey } from "../lib/producer-profile.mjs";
+import { visualizerStyles } from "../lib/visualizer-styles.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
 
@@ -1865,9 +1866,7 @@ export default function Workspace({
                                       : ""}{" "}
                                     · {preciseTime(recipe.start)}–
                                     {preciseTime(recipe.end)} ·{" "}
-                                    {recipe.settings.style === "bars"
-                                      ? "Signal"
-                                      : recipe.settings.style}
+                                    {visualizerStyles[recipe.settings.style]?.name || recipe.settings.style}
                                   </small>
                                 </div>
                                 <span>Open →</span>
