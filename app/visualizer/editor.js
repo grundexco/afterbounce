@@ -284,6 +284,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [saved, setSaved] = useState(null),
     [baseline, setBaseline] = useState("");
   const [noteOrigin, setNoteOrigin] = useState("");
+  const [returnNoteId, setReturnNoteId] = useState(null);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(true),
@@ -384,6 +385,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           setDraft(initial);
           setSaved(record);
           setNoteOrigin(origin);
+          setReturnNoteId(recipeId ? params.get("returnNote") : params.get("note"));
           setBaseline(JSON.stringify(initial));
           setTime(initial.start);
           setAuditionMix(false);
@@ -631,10 +633,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       setDraft(next);
       setBaseline(JSON.stringify(next));
       setNotice("Saved to " + version.label + ".");
+      const savedQuery = new URLSearchParams(contextQuery);
+      savedQuery.set("recipe", result.id);
+      if (returnNoteId) savedQuery.set("returnNote", returnNoteId);
       window.history.replaceState(
         null,
         "",
-        location.pathname + "?recipe=" + result.id + (contextQuery ? "&" + contextQuery : ""),
+        location.pathname + "?" + savedQuery,
       );
     } catch (e) {
       setError(e.message);
@@ -655,6 +660,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }
   const backQuery = new URLSearchParams(contextQuery);
   if (track) { backQuery.set("track", track.id); backQuery.set("mix", versionId); }
+  if (draft && returnNoteId) backQuery.set("returnNote", returnNoteId);
   const libraryHref = libraryPath + (backQuery.size ? "?" + backQuery : "");
   if (loading)
     return (
@@ -711,9 +717,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           href={libraryHref}
           onClick={back}
           className="studio-back"
-          aria-label="Back to library"
+          aria-label={returnNoteId ? "Back to note" : "Back to library"}
         >
-          <span aria-hidden="true">←</span> Library
+          <span aria-hidden="true">←</span> {returnNoteId ? "Back to note" : "Library"}
         </a>
         <div className="studio-heading">
           <span>AFTERBOUNCE / VISUALIZER</span>

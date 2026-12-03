@@ -296,6 +296,7 @@ export default function Workspace({
     [showResolved, setShowResolved] = useState(false),
     [activeNoteId, setActiveNoteId] = useState(null),
     [reviewNoteId, setReviewNoteId] = useState(null),
+    [studioReturnId, setStudioReturnId] = useState(null),
     [fromMixId, setFromMixId] = useState(null),
     [busy, setBusy] = useState(false);
   const lastDefaultAuthor = useRef(defaultAuthor);
@@ -320,6 +321,7 @@ export default function Workspace({
   const collectionHeading = useRef(null);
   const librarySearch = useRef(null);
   const mixHeading = useRef(null);
+  const selectedNotePanel = useRef(null);
   const lastReviewRow = useRef(null);
   const noteFocus = useRef(null);
   const [projects, setProjects] = useState([]);
@@ -397,15 +399,17 @@ export default function Workspace({
     return from && version.comments.some((c) => c.id === from.addressed_comment_id)
       ? from : null;
   }, [track, version, fromMixId]);
+  const cueId = studioReturnId || reviewNoteId;
   const reviewCue = version?.id === versionId
-    ? version?.comments.find((c) => c.id === reviewNoteId &&
-        (!c.resolved || c.id === returnMix?.addressed_comment_id))
+    ? version?.comments.find((c) => c.id === cueId && (studioReturnId
+        ? Number.isFinite(c.time) && c.time >= 0 && c.time <= version.duration
+        : !c.resolved || c.id === returnMix?.addressed_comment_id))
     : null;
   noteScope.current = {
     versionId: version?.id,
     trackId: track?.id,
     body: note,
-    reviewNoteId,
+    cueId,
     sheetOrigin,
   };
   const refresh = useCallback(async () => {
@@ -473,16 +477,24 @@ export default function Workspace({
         const view = Object.hasOwn(collectionLabels, search.get("view"))
           ? search.get("view")
           : "all";
-        const cue = search.get("mix") && search.get("track") && search.get("note");
+        const exactMix = search.get("mix") && search.get("track");
+        const studioNote = exactMix && search.get("returnNote");
+        const cue = !studioNote && exactMix ? search.get("note") : null;
+        if (studioNote) {
+          compareResume.current = null;
+          audio.current?.pause();
+        }
+        setStudioReturnId(studioNote);
         const originRow = view === "review" && state?.afterbounceReviewRow;
         const returning = !search.get("track") && previousOrigin?.folder === folder &&
           previousOrigin.view === view ? previousOrigin : null;
         setSheetOrigin(search.get("track") ? state?.afterbounceSheetOrigin || null : returning);
-        if (event || cue || place) {
+        if (event || cue || studioNote || place) {
           focusDestination.current = {
             row: returning?.trackId || place?.sheetPreview?.trackId || noteScope.current?.trackId,
             queueRow: originRow || lastReviewRow.current,
             cue,
+            studioNote,
           };
         }
         if (view === "review" && (originRow || cue)) lastReviewRow.current = originRow || cue;
@@ -555,9 +567,16 @@ export default function Workspace({
     noteTrigger.current = null;
   }, [version?.id]);
   useEffect(() => {
-    if (reviewNoteId && version && version.id === versionId && !reviewCue) {
+    if (cueId && version && !reviewCue && (studioReturnId || version.id === versionId)) {
       setReviewNoteId(null);
-      setActiveNoteId((current) => current === reviewNoteId ? null : current);
+      if (studioReturnId) {
+        setActiveNoteId(null);
+        setVersionId(version.id);
+        setToast(version.id === versionId ? "This note is no longer available on this mix." :
+          "The source mix is unavailable. The current mix is open.");
+        if (audio.current?.readyState >= 1) audio.current.currentTime = 0;
+        setTime(0);
+      } else setActiveNoteId((current) => current === cueId ? null : current);
       writeLocation(projectId, filter, track.id, version.id, true);
       return;
     }
@@ -568,10 +587,10 @@ export default function Workspace({
       el.currentTime = Math.min(reviewCue.time, el.duration);
       setTime(el.currentTime);
     }
-  }, [reviewNoteId, version?.id, reviewCue?.id, reviewCue?.time]);
+  }, [cueId, studioReturnId, version?.id, reviewCue?.id, reviewCue?.time]);
   useEffect(() => {
-    if (reviewCue?.resolved && returnMix) setShowResolved(true);
-  }, [reviewCue?.id, reviewCue?.resolved, returnMix?.id]);
+    if (reviewCue?.resolved && (returnMix || studioReturnId)) setShowResolved(true);
+  }, [reviewCue?.id, reviewCue?.resolved, returnMix?.id, studioReturnId]);
   useEffect(() => {
     if (audio.current) audio.current.volume = volume;
   }, [volume, version?.id]);
@@ -625,6 +644,7 @@ export default function Workspace({
   }
   function writeLocation(folder, view, item, mix, replace = false, cue = null, fromMix = null) {
     if (shared) return;
+    setStudioReturnId(null);
     returnedPosition.current = null;
     setRestoredPreview(null);
     const url = new URL(window.location.href);
@@ -634,6 +654,7 @@ export default function Workspace({
       track: item,
       mix,
       note: cue,
+      returnNote: null,
       fromMix,
     })) {
       if (value) url.searchParams.set(key, value);
@@ -671,8 +692,10 @@ export default function Workspace({
         if (browsing) setSheetOrigin(null);
         return;
       }
-      const { row, queueRow, cue, handoff, approval } = request;
+      const { row, queueRow, cue, studioNote, handoff, approval } = request;
       const cueButton = cue && document.getElementById("note-cue-" + cue);
+      const returnedPanel = studioNote && studioNote === reviewCue?.id && selectedNotePanel.current;
+      if (studioNote && studioNote === reviewCue?.id && activeNoteId !== studioNote) return;
       // Resolved feedback becomes visible on the render that opens its history.
       if (cue && cue === reviewCue?.id && !cueButton) return;
       const destination = browsing && !shared
@@ -683,7 +706,7 @@ export default function Workspace({
           collectionHeading.current
         : (approval && document.getElementById("approved-mix-status")) ||
           (handoff && document.getElementById("open-source-feedback")) ||
-          cueButton || mixHeading.current;
+          returnedPanel || cueButton || mixHeading.current;
       if (destination) {
         destination.focus();
         focusDestination.current = null;
@@ -691,7 +714,7 @@ export default function Workspace({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [browsing, shared, projectId, selected, version?.id, reviewCue?.id, reviewNoteId, showResolved, loading, modal, filter, sheetOrigin]);
+  }, [browsing, shared, projectId, selected, version?.id, reviewCue?.id, reviewNoteId, activeNoteId, showResolved, loading, modal, filter, sheetOrigin]);
   function adjustView(changes) {
     const next = { ...options, ...changes };
     setOptions(next);
@@ -911,7 +934,10 @@ export default function Workspace({
     document.getElementById(author.trim() ? "note-body" : "note-author")?.focus();
   }
   function rememberCue(id) {
-    if (!returnMix && (shared || (filter !== "review" && !reviewNoteId))) return;
+    if (!returnMix && (shared || (filter !== "review" && !reviewNoteId))) {
+      if (studioReturnId) writeLocation(projectId, filter, track.id, version.id, true);
+      return;
+    }
     setReviewNoteId(id);
     writeLocation(projectId, filter, track.id, version.id, true, id, returnMix?.id);
   }
@@ -1063,7 +1089,7 @@ export default function Workspace({
     await action(async () => {
       await api("comments/" + comment.id, "PATCH", { resolved: !comment.resolved });
       if (noteScope.current?.versionId !== sourceMix || comment.resolved) return;
-      if (noteScope.current.reviewNoteId === comment.id) rememberCue(null);
+      if (noteScope.current.cueId === comment.id) rememberCue(null);
       setActiveNoteId((current) => current === comment.id ? null : current);
       if (!showResolved && (document.activeElement === trigger || document.activeElement === document.body))
         noteFocus.current = { mix: sourceMix, note: comment.id, trigger };
@@ -1704,9 +1730,10 @@ export default function Workspace({
                           activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
                       </div>
                       {activeNote && (
-                        <section className="cue-readout" aria-label="Selected note">
-                          <time>{noteTimestamp(activeNote.time)}</time>
-                          <strong>{activeNote.author}</strong>
+                        <section className="cue-readout" aria-label="Selected note" aria-describedby="selected-note-time selected-note-author"
+                          tabIndex={-1} ref={selectedNotePanel}>
+                          <time id="selected-note-time">{noteTimestamp(activeNote.time)}</time>
+                          <strong id="selected-note-author">{activeNote.author}{activeNote.resolved ? " · Resolved" : ""}</strong>
                           <button
                             type="button"
                             aria-label="Close selected note"
