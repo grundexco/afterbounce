@@ -25,6 +25,10 @@
   min-width: 0;
   margin-inline: var(--rail-inset);
 }
+.producer-shell > .identity-menu:has(> .identity-panel) {
+  /* Keep account actions above save confirmations while the menu is open. */
+  z-index: 11;
+}
 .producer-shell > main {
   grid-area: 1 / 2;
 }
