@@ -129,10 +129,16 @@
 .reuse-link:focus-visible, .studio-handoff h2:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .studio-handoff { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
 .studio-handoff > header, .studio-handoff > p { grid-column: 1; }
-.adjust-draft-hook {
+.handoff-actions {
   grid-column: 2;
   grid-row: 1 / 4;
   align-self: center;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.adjust-draft-hook, .compare-draft-hook {
   min-height: 44px;
   background: transparent;
   color: var(--mint);
@@ -144,7 +150,17 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.adjust-draft-hook:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.compare-draft-hook {
+  border: 1px solid var(--studio-line);
+  border-radius: 7px;
+  background: var(--panel);
+  padding-inline: 12px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.compare-draft-hook:hover { background: var(--surface); }
+.adjust-draft-hook:focus-visible, .compare-draft-hook:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 @media (max-width: 600px) {
   .studio-handoff { display: block; }
   .adjust-draft-hook { padding-inline: 0; }

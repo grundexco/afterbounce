@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
+import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import StyleSample from "./style-sample";
 import useHookAuditionLayout from "./use-hook-audition-layout";
@@ -283,6 +284,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [baseline, setBaseline] = useState("");
   const [noteOrigin, setNoteOrigin] = useState("");
   const [transfer, setTransfer] = useState(null);
+  const [comparingHook, setComparingHook] = useState(false);
+  const compareTrigger = useRef(null);
   const destinationHeading = useRef(null);
   const hookStartField = useRef(null);
   const transferLink = useRef(null);
@@ -312,7 +315,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     lastClock = useRef(0);
   const hookLayout = useHookAuditionLayout(Boolean(transfer) && !loading && !auditionMix, hookStartField, transport);
   const version = track?.versions.find((v) => v.id === versionId);
+  const originalMix = transfer && track?.versions.find(mix => mix.id === transfer.sourceId);
   const guestSource = useGuestAudio(guest && draft ? version?.id : null);
+  const revisedUrl = guest ? guestSource?.url : version && "/api/audio/" + version.id;
   const dirty =
     !!draft &&
     (JSON.stringify(draft) !== baseline ||
@@ -392,6 +397,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           const originalQuery = new URLSearchParams(scope);
           originalQuery.set("recipe", recipe.id);
           handoff = {
+            sourceId: source.id,
             sourceLabel: feedbackMixLabel(owner.versions, source),
             name: recipe.name,
             previous: { start: recipe.start, end: recipe.end },
@@ -613,6 +619,20 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     }
     hookLayout.focusStart();
   }
+  function focusInvalidHookTime() {
+    const input = hookStartField.current?.closest(".hook-controls")?.querySelector('input[aria-invalid="true"]');
+    input?.focus();
+    return Boolean(input);
+  }
+  function openHookComparison() {
+    if (focusInvalidHookTime()) return;
+    pausePreview();
+    setComparingHook(true);
+  }
+  function closeHookComparison() {
+    setComparingHook(false);
+    compareTrigger.current?.focus({ preventScroll: true });
+  }
   function setHookAtPlayhead() {
     const position = audio.current?.currentTime ?? time;
     const range = presetHook(
@@ -654,14 +674,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       pausePreview();
       return;
     }
-    if (!auditionMix) {
-      const invalidTime = hookStartField.current?.closest(".hook-controls")
-        ?.querySelector('input[aria-invalid="true"]');
-      if (invalidTime) {
-        invalidTime.focus();
-        return;
-      }
-    }
+    if (!auditionMix && focusInvalidHookTime()) return;
     const request = Symbol();
     playbackRequest.current = request;
     try {
@@ -695,7 +708,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   async function save(asNew = false) {
     if (Object.values(rangeEditing).some(Boolean)) {
       setError("Finish entering a valid hook time before saving.");
-      document.querySelector('.time-field input[aria-invalid="true"]')?.focus();
+      focusInvalidHookTime();
       return;
     }
     if (!draft.name.trim()) {
@@ -787,13 +800,14 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       <audio
         ref={audio}
         crossOrigin="anonymous"
-        src={guest ? guestSource?.url : "/api/audio/" + version.id}
+        src={revisedUrl}
         preload="metadata"
         onLoadedMetadata={(e) => {
           e.currentTarget.currentTime = draft.start;
         }}
         onPlay={e => {
-          if (playbackRequest.current && !e.currentTarget.paused) setPlaying(true);
+          if (comparingHook) pausePreview();
+          else if (playbackRequest.current && !e.currentTarget.paused) setPlaying(true);
         }}
         onPause={e => {
           const el = e.currentTarget;
@@ -897,11 +911,23 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           <p>Using “{transfer.name}” from {transfer.sourceLabel}.</p>
           <p id="revision-draft-range">{adjusted ? "Hook adjusted from " + preciseTime(transfer.previous.start) + "–" +
             preciseTime(transfer.previous.end) + " to fit this mix. " : ""}
-            Starting range <strong>{preciseTime(transfer.proposed.start)}–{preciseTime(transfer.proposed.end)}</strong>.
+            Selected hook <strong>{preciseTime(draft.start)}–{preciseTime(draft.end)}</strong>.
           </p>
-          <button type="button" className="adjust-draft-hook" disabled={saving}
-            onClick={adjustTransferredHook}>Adjust hook</button>
+          <div className="handoff-actions">
+            <button type="button" className="adjust-draft-hook" disabled={saving}
+              onClick={adjustTransferredHook}>Adjust hook</button>
+            <button type="button" className="compare-draft-hook" ref={compareTrigger}
+              aria-haspopup="dialog" disabled={saving || !originalMix || !revisedUrl}
+              onPointerDown={e => e.currentTarget.focus({ preventScroll: true })}
+              onClick={openHookComparison}>Compare hook</button>
+          </div>
         </section>
+      )}
+      {comparingHook && originalMix && (
+        <HookComparison original={originalMix} revised={version}
+          originalLabel={transfer.sourceLabel} revisedLabel={mixLabel}
+          start={draft.start} end={draft.end} volume={volume}
+          guest={guest} revisedUrl={revisedUrl} onClose={closeHookComparison} />
       )}
       {error && (
         <div className="studio-message error" role="alert">
@@ -1289,7 +1315,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           {saved && (
             <ExportPanel
               key={version.id}
-              sourceUrl={guest ? guestSource?.url : "/api/audio/" + version.id}
+              sourceUrl={revisedUrl}
               dirty={dirty}
               recipe={saved}
               pausePreview={pausePreview}
