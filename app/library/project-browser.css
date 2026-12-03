@@ -407,6 +407,8 @@
   min-width: 0;
 }
 .library-index .track-row-text strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--text);
   font-size: 15px;
   line-height: 1.35;

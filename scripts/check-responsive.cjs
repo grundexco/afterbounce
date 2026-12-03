@@ -43,13 +43,15 @@ async function guestChecks(page) {
   await dialog.locator("input[type=file]").setInputFiles({
     name: "Relay.wav", mimeType: "audio/wav", buffer: await fixture.body(),
   });
+  const trackTitle = "Relay — Midnight Boulevard Studio Session Drums";
+  await dialog.getByLabel("Track title", { exact: true }).fill(trackTitle);
   const mixName = "LeadVocal_MainPass_WithDoubles_01_DRY_MIX_24bit_WetTail_AltRevision_ReleaseReference";
   await dialog.locator("summary").filter({ hasText: "Mix name and tags" }).click();
   await dialog.getByLabel("Mix name", { exact: true }).fill(mixName);
   const add = button(dialog, "Add to library");
   await sweep(page, "upload with a selected file", add);
   await add.click();
-  await page.getByRole("heading", { name: "Relay", exact: true }).waitFor();
+  await page.getByRole("heading", { name: trackTitle, exact: true }).waitFor();
   await button(page, "Guest library").click();
 
   const search = page.getByLabel("Search library", { exact: true });
@@ -61,9 +63,12 @@ async function guestChecks(page) {
     await reach(search);
     await reach(page.getByLabel("Sort tracks", { exact: true }));
     await reach(row);
+    assert.ok(await row.getByText(trackTitle, { exact: true }).evaluate(node =>
+      node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1),
+      "The end of the track title must be visible at " + size.join("×"));
   }
   await row.click();
-  await page.getByRole("heading", { name: "Relay", exact: true }).waitFor();
+  await page.getByRole("heading", { name: trackTitle, exact: true }).waitFor();
   await resize(page, [922, 375], "scrolled mix");
   await page.evaluate(() => window.scrollTo(0, 320));
   const trigger = page.getByRole("button", { name: /^Account menu for/ });
@@ -102,7 +107,7 @@ async function guestChecks(page) {
   const note = page.getByRole("button", { name: /Bring the percussion up here/ });
   await sweep(page, "review queue", note);
   await note.click();
-  await page.getByRole("heading", { name: "Relay", exact: true }).waitFor();
+  await page.getByRole("heading", { name: trackTitle, exact: true }).waitFor();
   // A project name may be one uninterrupted identifier from a producer’s file system.
   const project = "W".repeat(80);
   await button(page, "Move to project").click();
