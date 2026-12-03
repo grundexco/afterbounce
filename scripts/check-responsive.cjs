@@ -100,6 +100,26 @@ async function guestChecks(page) {
   await sweep(page, "review queue", note);
   await note.click();
   await page.getByRole("heading", { name: "Relay", exact: true }).waitFor();
+  // A project name may be one uninterrupted identifier from a producer’s file system.
+  const project = "W".repeat(80);
+  await button(page, "Move to project").click();
+  await button(dialog, "+ New project").click();
+  await dialog.getByLabel("Project name").fill(project);
+  await button(dialog, "Create project").click();
+  await dialog.waitFor({ state: "hidden" });
+  const folder = page.locator(".track-folder");
+  assert.equal(await folder.innerText(), project);
+  for (const size of [[320, 568], [761, 768], [922, 900]]) {
+    await resize(page, size, "mix filed in a long project");
+    await reach(folder);
+    await folder.click();
+    await reach(button(dialog, project));
+    assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "Project picker scrolls horizontally");
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: project, exact: true }).click();
+  await sweep(page, "long project heading", page.getByRole("heading", { name: project, exact: true }));
+
   for (const [path, title] of [
     ["/profile", "Profile"], ["/settings/account", "Account"],
     ["/settings/appearance", "Appearance"], ["/settings/subscription", "Subscription"],

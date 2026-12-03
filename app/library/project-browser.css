@@ -527,7 +527,12 @@
   border-radius: 5px;
   padding: 12px;
 }
+.project-picker {
+  grid-template-columns: minmax(0, 1fr);
+}
 .project-picker button {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
   padding: 12px;
   background: var(--surface);
@@ -582,11 +587,17 @@
 }
 .mix-room .track-folder {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
   align-items: center;
   gap: 6px;
   padding: 3px 0;
   color: var(--muted);
   font-size: 12px;
+}
+.mix-room .track-folder svg {
+  flex-shrink: 0;
 }
 .mix-room .track-folder:hover {
   color: var(--mint);
@@ -631,6 +642,10 @@
 }
 .collection-heading > div {
   min-width: 0;
+}
+.collection-heading h1,
+.import-context strong {
+  overflow-wrap: anywhere;
 }
 .project-jacket.large {
   width: clamp(55px, 7vw, 85px);
