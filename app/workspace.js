@@ -15,7 +15,7 @@ import ReviewQueueRows from "./library/review-queue-rows";
 import ProjectLinkDialog from "./library/project-link-dialog";
 import ProjectOrderEditor from "./library/project-order-editor";
 import ProducerTrackSheet, { TrackLayoutPicker } from "./library/producer-track-sheet";
-import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
+import { feedbackMixLabel, formatCueTime as formatTime, formatNoteTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
 import MixComparison from "./mix-comparison";
@@ -50,10 +50,6 @@ import { workspacePath } from "../lib/supabase/destination.js";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
-
-function noteTimestamp(seconds) {
-  return preciseTime(seconds).replace(/\.00$/, "");
-}
 
 const playbackError =
   "Playback could not start. Reload this mix or try another audio export.";
@@ -1800,12 +1796,12 @@ export default function Workspace({
                           />
                         </div>
                         <TimelineComments key={version.id} comments={version.comments} duration={version.duration}
-                          browsable playbackTime={playing || previewScrub ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
+                          browsable playbackTime={playing || previewScrub ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={formatNoteTime} />
                       </div>
                       {activeNote && (
                         <section className="cue-readout" aria-label="Selected note" aria-describedby="selected-note-time selected-note-author"
                           tabIndex={-1} ref={selectedNotePanel}>
-                          <time id="selected-note-time">{noteTimestamp(activeNote.time)}</time>
+                          <time id="selected-note-time">{formatNoteTime(activeNote.time)}</time>
                           <strong id="selected-note-author">{activeNote.author}{activeNote.resolved ? " · Resolved" : ""}</strong>
                           <button
                             type="button"
@@ -1873,7 +1869,7 @@ export default function Workspace({
                             onClick={() => choose(track, addressedFeedback.mix.id, null,
                               addressedFeedback.comment.id, version.id)}
                           >
-                            Open original note · {feedbackMixLabel(track.versions, addressedFeedback.mix)} at {formatTime(addressedFeedback.comment.time)}
+                            Open original note · {feedbackMixLabel(track.versions, addressedFeedback.mix)} at {formatNoteTime(addressedFeedback.comment.time)}
                           </button>
                         </section>
                       )}
@@ -2030,11 +2026,11 @@ export default function Workspace({
                                   <button
                                     className="timestamp"
                                     id={"note-cue-" + c.id}
-                                    aria-label={"Play note at " + noteTimestamp(c.time)}
+                                    aria-label={"Play note at " + formatNoteTime(c.time)}
                                     aria-describedby={"note-text-" + c.id}
                                     onClick={event => selectNote(c, event.currentTarget)}
                                   >
-                                    {noteTimestamp(c.time)}
+                                    {formatNoteTime(c.time)}
                                   </button>
                                   <span>{date(c.created_at)}</span>
                                 </div>
@@ -2092,7 +2088,7 @@ export default function Workspace({
                                 className="review-next-note"
                                 onClick={() => openReviewNote(otherOpenNotes[0])}
                               >
-                                Review next note · {otherOpenNotes[0].mix.label} at {formatTime(otherOpenNotes[0].note.time)}
+                                Review next note · {otherOpenNotes[0].mix.label} at {formatNoteTime(otherOpenNotes[0].note.time)}
                               </button>
                             )}
                             {!shared && reviewing && !otherOpenNotes.length && (

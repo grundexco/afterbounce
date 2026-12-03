@@ -1,4 +1,4 @@
-import { formatCueTime } from "../../lib/review-queue.mjs";
+import { formatNoteTime } from "../../lib/review-queue.mjs";
 import "./review-queue.css";
 
 export default function ReviewQueueRows({ entries, onOpen }) {
@@ -18,7 +18,7 @@ export default function ReviewQueueRows({ entries, onOpen }) {
             >
               <span className="review-cue">
                 <span className="review-sr-only">Open note at </span>
-                {formatCueTime(note.time)}
+                {formatNoteTime(note.time)}
               </span>
               <span className="review-copy">
                 <strong className="review-body">{note.body}</strong>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feedbackMixLabel, formatCueTime, reviewQueue } from "../lib/review-queue.mjs";
+import { feedbackMixLabel, formatCueTime, formatNoteTime, reviewQueue } from "../lib/review-queue.mjs";
 
 const cue = (id, time, body, resolved = false) => ({ id, time, body, author: "Riley", resolved });
 const original = {
@@ -72,6 +72,18 @@ test("Needs review searches the displayed cue and its own mix metadata", () => {
   assert.deepEqual(matches({ query: "0:00" }), ["intro"]);
   assert.equal(formatCueTime(59.999), "0:59");
   assert.equal(formatCueTime(60), "1:00");
+});
+
+test("note labels distinguish fractional cues and search preserves their exact source times", () => {
+  const values = [3, 3.2, 3.8, 59.999, 60.01];
+  const notes = values.map(time => cue(String(time), time, "Hit"));
+  const source = { ...newest, versions: [{ ...current, comments: notes }] };
+  assert.deepEqual(values.map(formatNoteTime), ["0:03", "0:03.20", "0:03.80", "1:00", "1:00.01"]);
+  const search = query => reviewQueue([source], { query }).map(({ note }) => note.time);
+  assert.deepEqual(search("0:03.80"), [3.8]);
+  assert.deepEqual(search("0:03"), [3, 3.2, 3.8]);
+  assert.deepEqual(search("1:00"), [59.999, 60.01]);
+  assert.deepEqual(search("0:59"), [59.999]);
 });
 
 test("review sorts use source tempo or numeric track title and preserve tied cue order", () => {

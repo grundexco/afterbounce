@@ -4,9 +4,8 @@ import { createContext, useContext, useImperativeHandle, useLayoutEffect, useMem
 import WaveformSeek from "./waveform-seek";
 import TimelineComments from "../share/timeline-comments";
 import { guestAudio } from "../../lib/guest-library.mjs";
-import { preciseTime } from "../../lib/hook-range";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
-import { feedbackMixLabel, formatCueTime } from "../../lib/review-queue.mjs";
+import { feedbackMixLabel, formatCueTime, formatNoteTime } from "../../lib/review-queue.mjs";
 import "./track-sheet-player.css";
 
 const Transport = createContext(null);
@@ -259,7 +258,7 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playe
       {showTimeline && version.comments?.length > 0 && (
         <TimelineComments key={id} comments={version.comments} duration={duration}
           playbackTime={state.phase === "playing" ? shownTime : null}
-          formatTime={preciseTime} onSelect={note => playFrom(note.time)} />
+          formatTime={formatNoteTime} onSelect={note => playFrom(note.time)} />
       )}
       {state.message && <span className="sheet-player-message" role="status">{state.message}</span>}
       {loading && <span className="review-sr-only" role="status">Loading latest mix</span>}

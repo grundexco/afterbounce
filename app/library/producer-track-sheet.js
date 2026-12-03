@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatCueTime, reviewQueue } from "../../lib/review-queue.mjs";
+import { formatNoteTime, reviewQueue } from "../../lib/review-queue.mjs";
 import { TrackSheetPlayback, TrackSheetPlayer } from "./track-sheet-player";
 import "./producer-track-sheet.css";
 
@@ -33,7 +33,7 @@ function noteByline(note) {
 function SheetNote({ entry, latest, onOpen, onAudition, onResolve, pending, error, titleId }) {
   const { track, mix, note } = entry;
   const source = ordinal(track, mix);
-  const time = formatCueTime(note.time);
+  const time = formatNoteTime(note.time);
   const earlier = mix.id !== latest.id;
   const bodyId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -151,17 +151,18 @@ function TrackFeedback({ id, titleId, track, latest, notes, compact, expanded, r
   }
 
   const receiptIndex = previousNote ? Math.min(recent.index, notes.length) : -1;
+  const receiptTime = previousNote && formatNoteTime(previousNote.time);
   const receipt = previousNote && (
     <div className="sheet-resolution">
       <div className="sheet-resolution-text">
         <div className="sheet-resolution-heading" role="status">
-          <strong>Resolved · {ordinal(track, previousMix)} at {formatCueTime(previousNote.time)}</strong>
+          <strong>Resolved · {ordinal(track, previousMix)} at {receiptTime}</strong>
           <span className="sheet-note-author" id={id + "-resolved-author"}>{noteByline(previousNote)}</span>
         </div>
         <ResolvedExcerpt key={previousNote.id} body={previousNote.body} id={id + "-resolved-body"} />
       </div>
       <button type="button" className="sheet-undo" ref={undoButton}
-        aria-label={"Undo resolution of note at " + formatCueTime(previousNote.time) + " on " + ordinal(track, previousMix)}
+        aria-label={"Undo resolution of note at " + receiptTime + " on " + ordinal(track, previousMix)}
         aria-describedby={id + "-resolved-author " + id + "-resolved-body"} aria-disabled={!!pending}
         onClick={event => setResolved({ track, mix: previousMix, note: previousNote }, false, event.currentTarget)}>
         {pending === previousNote.id ? "Undoing…" : "Undo"}
