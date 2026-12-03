@@ -1949,6 +1949,7 @@ export default function Workspace({
                     {!shared && (
                       <SavedVisualizers
                         key={track.id}
+                        owner={owner}
                         track={track}
                         returnTo={galleryReturn}
                         onReturnHandled={finishGalleryReturn}

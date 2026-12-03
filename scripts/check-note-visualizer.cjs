@@ -243,6 +243,7 @@ async function check(browser, origin, engine) {
   assert.equal(await expand.getAttribute("aria-expanded"), "false");
   await activate(expand);
   assert.deepEqual(await titles.allTextContents(), allTitles);
+  assert.equal(await gallery.getByRole("searchbox").count(), 0, "Five artworks need no search field");
   assert.equal(await collapse.first().getAttribute("aria-expanded"), "true");
   await activate(collapse.last());
   await assertFocusedInView(page, expand);
@@ -346,6 +347,42 @@ async function check(browser, origin, engine) {
   await page.goto(studio.href);
   await link(page, "Back to library").waitFor();
   assert.equal(await backToGallery.count(), 0);
+  // Grow the same collection through the studio, then find a look by its name,
+  // preset and original mix from a more recent revision.
+  for (const title of ["Dusk étude", "Afterimage", "Crossfade"]) {
+    const previous = page.url();
+    await name.fill(title);
+    await button(page, "Save as a new visualizer").click();
+    await page.waitForURL(url => url.href !== previous && url.searchParams.has("recipe"));
+  }
+  await page.goto(shortMixPage);
+  const showNine = button(gallery, "Show all 9 visualizers");
+  const search = gallery.getByRole("searchbox", { name: "Find saved visualizers" });
+  await activate(showNine);
+  if (engine === "chromium") await search.and(page.locator(":focus")).waitFor();
+  await search.fill("  ETUDE   halation earlier ");
+  assert.deepEqual(await titles.allTextContents(), ["Dusk étude"]);
+  await gallery.getByRole("status").getByText("1 of 9 visualizers", { exact: true }).waitFor();
+  await search.fill("mix 1");
+  assert.equal(await titles.count(), 8, "A portrait aspect must not match another source mix number");
+  await search.fill("unrecorded");
+  await gallery.getByText("No matching visualizers", { exact: true }).waitFor();
+  await activate(button(gallery, "Clear search"));
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await titles.count(), 9);
+  await search.fill("exposure attack");
+  await search.press("ArrowDown");
+  await assertFocusedInView(page, originalLook);
+  await activate(originalLook);
+  await assertRange(page, 3.2, 6);
+  await activate(backToGallery);
+  await assertFocusedInView(page, originalLook);
+  assert.equal(await search.inputValue(), "exposure attack");
+  assert.equal(await titles.count(), 1);
+  assert.equal(new URL(page.url()).searchParams.get("mix"), source);
+  await activate(collapse.last());
+  await assertFocusedInView(page, showNine);
+  assert.equal(await titles.count(), 4);
   assert.deepEqual(cloudWrites, []);
   assert.deepEqual(errors, []);
 
