@@ -24,6 +24,13 @@ async function assertRange(page, start, end) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
+async function assertPausedAt(page, seconds) {
+  await page.waitForFunction(cue => {
+    const audio = document.querySelector("audio");
+    return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - cue) < 0.01;
+  }, seconds);
+}
+
 async function check(browser, origin, engine) {
   const context = await browser.newContext({
     ...(engine === "webkit" ? devices["iPhone 13"] : { viewport: { width: 1280, height: 840 } }),
@@ -40,6 +47,14 @@ async function check(browser, origin, engine) {
       cloudWrites.push(url.pathname);
   });
   await page.goto(new URL("/try", origin).href);
+  const projectName = "Night drive — original mixes and late-session revisions";
+  await button(page, "+ New project").click();
+  const projectForm = page.getByRole("dialog");
+  await projectForm.getByLabel("Project name").fill(projectName);
+  await button(projectForm, "Create project").click();
+  await page.getByRole("heading", { name: projectName, exact: true }).waitFor();
+  const projectId = new URL(page.url()).searchParams.get("project");
+  assert.ok(projectId);
   const audio = tone(6, 8000);
   const source = await upload(page, audio, false);
   const sourcePage = page.url();
@@ -75,17 +90,51 @@ async function check(browser, origin, engine) {
   assert.ok(target?.height >= 44 && target.width >= 44, "The note action should have a full touch target");
   await activate(fromNote);
   await assertRange(page, 3.2, 6);
+  const backToNote = link(page, "Back to note");
+  const noteReturn = new URL(await backToNote.getAttribute("href"), origin);
+  const returnTarget = await backToNote.boundingBox();
+  assert.ok(returnTarget?.height >= 44 && returnTarget.width >= 44, "The studio return needs a full touch target");
+  assert.equal(noteReturn.searchParams.get("track"), new URL(sourcePage).searchParams.get("track"));
+  assert.equal(noteReturn.searchParams.get("project"), projectId);
+  assert.equal(noteReturn.searchParams.get("mix"), source);
+  assert.equal(noteReturn.searchParams.get("returnNote"), noteUrl.searchParams.get("note"));
   await page.getByRole("button", { name: /Halation/ }).click();
   await page.getByLabel("Visualizer name").fill("Attack exposure");
+  let warning;
+  page.once("dialog", async dialog => {
+    warning = dialog.message();
+    await dialog.dismiss();
+  });
+  await activate(backToNote);
+  assert.match(warning, /without saving/);
+  assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Attack exposure");
   await button(page, "Save visualizer").click();
   await page.waitForURL(url => url.searchParams.has("recipe"));
   const recipe = new URL(page.url()).searchParams.get("recipe");
   assert.ok(!new URL(page.url()).searchParams.has("note"));
 
-  await page.goto(sourcePage);
+  // Feedback can be resolved in another tab while its visualizer is open.
+  const library = await context.newPage();
+  await library.goto(sourcePage);
+  const comment = library.locator(".comment").filter({ hasText: "Start the hook on this attack." });
+  await button(comment, "Resolve note").click();
+  await comment.waitFor({ state: "hidden" });
+  await library.close();
+  await page.reload();
+  await activate(backToNote);
+  await selected.getByText("Start the hook on this attack.", { exact: true }).waitFor();
+  await selected.and(page.locator(":focus")).waitFor();
+  assert.equal(await page.getByLabel("Show resolved").isChecked(), true);
+  assert.equal(new URL(page.url()).searchParams.get("mix"), source);
+  assert.equal(new URL(page.url()).searchParams.get("project"), projectId);
+  await assertPausedAt(page, 3.2);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await rail.getByRole("button", { name: /note at 0:06$/ }).click();
   await fromNote.click();
   await assertRange(page, 5.5, 6);
+  await activate(backToNote);
+  await selected.getByText("Use the tail of this take.", { exact: true }).waitFor();
+  await assertPausedAt(page, 6);
 
   const wrongMix = new URL(noteUrl);
   wrongMix.pathname = "/try/visualizer/" + revision;
@@ -94,6 +143,17 @@ async function check(browser, origin, engine) {
   const back = new URL(await link(page, "Return to source mix").getAttribute("href"), origin);
   assert.equal(back.searchParams.get("mix"), revision);
   assert.equal(await button(page, "Save visualizer").count(), 0);
+
+  const missingReturn = new URL(noteReturn);
+  missingReturn.searchParams.set("mix", revision);
+  await page.goto(missingReturn.href);
+  await page.getByText("This note is no longer available on this mix.", { exact: true }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), revision);
+  assert.equal(await selected.count(), 0);
+  await assertPausedAt(page, 0);
+  await link(page, "Make visualizer").click();
+  await link(page, "Back to library").waitFor();
+  assert.equal(await backToNote.count(), 0);
 
   await page.goto(revisionPage);
   const third = await upload(page, tone(0.375, 4500), true);
@@ -108,6 +168,8 @@ async function check(browser, origin, engine) {
   assert.equal(new URL(page.url()).searchParams.get("recipe"), recipe);
   assert.equal(new URL(page.url()).pathname, noteUrl.pathname);
   await assertRange(page, 3.2, 6);
+  await link(page, "Back to library").waitFor();
+  assert.equal(await backToNote.count(), 0, "A standalone saved recipe has its own library return");
   await page.getByRole("button", { name: /Halation/, pressed: true }).waitFor();
   await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
   const digest = await page.locator("audio").evaluate(async el => {
@@ -133,10 +195,13 @@ async function check(browser, origin, engine) {
 async function main() {
   const origin = process.argv[2] || "http://127.0.0.1:3259";
   const engine = process.argv[3] || "chromium";
-  const browser = await ({ chromium, webkit }[engine]).launch();
+  // Chromium's silent output device keeps the media clock running on headless hosts.
+  const browser = engine === "chromium"
+    ? await chromium.launch({ args: ["--disable-audio-output"] })
+    : await webkit.launch();
   try {
     await check(browser, origin, engine);
-    console.log(engine + " passed exact-note and end-of-mix hooks, wrong-source recovery, saved art/audio, and guest isolation.");
+    console.log(engine + " passed note hooks, paused project and resolved-note return, unsaved edits, missing cues, standalone recipes and guest isolation.");
   } finally {
     await browser.close();
   }

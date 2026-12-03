@@ -326,7 +326,7 @@ async function checkGuestCopy(page, origin, signIn) {
 
   // Studio must resolve the copied note against its new private mix, including
   // older revisions whose labels match the current one.
-  await page.goto(origin + "/?" + new URLSearchParams({ track: copy.id, mix: middle.id }));
+  await page.goto(origin + "/?" + new URLSearchParams({ view: "review", track: copy.id, mix: middle.id }));
   const copiedNote = middle.comments[0];
   await page.locator(".comment").filter({ hasText: copiedNote.body }).getByRole("button", { name: /^Play note at/ }).click();
   await link(page, "Make visualizer from note").click();
@@ -334,6 +334,16 @@ async function checkGuestCopy(page, origin, signIn) {
   const hookStart = page.getByLabel("Hook start seconds", { exact: true });
   await hookStart.waitFor();
   assert.equal(Number(await hookStart.inputValue()), copiedNote.time);
+  await link(page, "Back to note").click();
+  await page.getByRole("region", { name: "Selected note" }).getByText(copiedNote.body, { exact: true }).waitFor();
+  const returnedMix = new URL(page.url()).searchParams;
+  assert.equal(returnedMix.get("view"), "review");
+  assert.equal(returnedMix.get("track"), copy.id);
+  assert.equal(returnedMix.get("mix"), middle.id);
+  await page.waitForFunction(seconds => {
+    const audio = document.querySelector("audio");
+    return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - seconds) < 0.01;
+  }, copiedNote.time);
 }
 
 // With the local app and local Supabase running, pass the app origin and browser name.
