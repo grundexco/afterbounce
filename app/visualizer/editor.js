@@ -273,18 +273,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   const request = guest ? guestApi : networkRequest;
   const libraryPath = guest ? "/try" : "/";
   const [contextQuery, setContextQuery] = useState("");
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const scope = new URLSearchParams();
-    for (const name of ["project","view"]) if (params.get(name)) scope.set(name, params.get(name));
-    setContextQuery(scope.toString());
-  }, []);
   const [track, setTrack] = useState(null),
     [draft, setDraft] = useState(null),
     [saved, setSaved] = useState(null),
     [baseline, setBaseline] = useState("");
   const [noteOrigin, setNoteOrigin] = useState("");
-  const [returnNoteId, setReturnNoteId] = useState(null);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(true),
@@ -327,6 +320,17 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   useEffect(() => {
     let active = true;
     async function load() {
+      const params = new URLSearchParams(location.search);
+      const recipeId = params.get("recipe");
+      const scope = new URLSearchParams();
+      for (const name of ["project", "view"]) {
+        if (params.get(name)) scope.set(name, params.get(name));
+      }
+      const noteId = recipeId ? params.get("returnNote") : params.get("note");
+      const tileId = recipeId && params.get("returnRecipe");
+      if (noteId) scope.set("returnNote", noteId);
+      else if (tileId) scope.set("returnRecipe", tileId);
+      setContextQuery(scope.toString());
       try {
         const owner = await request(
           "versions/" + encodeURIComponent(versionId) + "/track",
@@ -336,10 +340,10 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           throw new Error(
             "This source mix could not be found. Return to your library to choose another mix.",
           );
-        const params = new URLSearchParams(location.search),
-          recipeId = params.get("recipe");
         let initial, origin = "", record = null;
         if (recipeId) {
+          // A deleted gallery item can still return to its source track.
+          if (active && scope.has("returnRecipe")) setTrack(owner);
           record = await request("visualizers/" + recipeId);
           if (record.version_id !== versionId)
             throw new Error(
@@ -348,7 +352,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           initial = recipeDraft(record);
         } else {
           let range;
-          const noteId = params.get("note");
           if (noteId !== null) {
             const note = mix.comments?.find(comment => comment.id === noteId);
             if (!note || !Number.isFinite(note.time) || note.time < 0 || note.time > mix.duration) {
@@ -385,7 +388,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           setDraft(initial);
           setSaved(record);
           setNoteOrigin(origin);
-          setReturnNoteId(recipeId ? params.get("returnNote") : params.get("note"));
           setBaseline(JSON.stringify(initial));
           setTime(initial.start);
           setAuditionMix(false);
@@ -635,7 +637,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       setNotice("Saved to " + version.label + ".");
       const savedQuery = new URLSearchParams(contextQuery);
       savedQuery.set("recipe", result.id);
-      if (returnNoteId) savedQuery.set("returnNote", returnNoteId);
       window.history.replaceState(
         null,
         "",
@@ -660,7 +661,10 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }
   const backQuery = new URLSearchParams(contextQuery);
   if (track) { backQuery.set("track", track.id); backQuery.set("mix", versionId); }
-  if (draft && returnNoteId) backQuery.set("returnNote", returnNoteId);
+  else backQuery.delete("returnRecipe");
+  if (!draft) backQuery.delete("returnNote");
+  const returnAction = backQuery.has("returnNote") ? "Back to note" :
+    backQuery.has("returnRecipe") ? "Back to gallery" : null;
   const libraryHref = libraryPath + (backQuery.size ? "?" + backQuery : "");
   if (loading)
     return (
@@ -676,7 +680,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         <h1>Unable to open visualizer</h1>
         <p role="alert">{error}</p>
         <a href={libraryHref} className="button primary">
-          {version ? "Return to source mix" : "Return to library"}
+          {returnAction || (version ? "Return to source mix" : "Return to library")}
         </a>
         <footer>Made for MIS325.</footer>
       </main>
@@ -717,9 +721,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           href={libraryHref}
           onClick={back}
           className="studio-back"
-          aria-label={returnNoteId ? "Back to note" : "Back to library"}
+          aria-label={returnAction || "Back to library"}
         >
-          <span aria-hidden="true">←</span> {returnNoteId ? "Back to note" : "Library"}
+          <span aria-hidden="true">←</span> {returnAction || "Library"}
         </a>
         <div className="studio-heading">
           <span>AFTERBOUNCE / VISUALIZER</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { preciseTime } from "../../lib/hook-range";
 import { feedbackMixLabel } from "../../lib/review-queue.mjs";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
@@ -8,15 +8,39 @@ import RecipeArtwork from "./recipe-artwork";
 
 const previewCount = 4;
 
-export default function SavedVisualizers({ track, createHref, studioLink, guardLeave }) {
+export default function SavedVisualizers({ track, returnTo, onReturnHandled, createHref, studioLink, guardLeave }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const toggle = useRef(null);
+  const heading = useRef(null);
+  const returnedTile = useRef(null);
   const looks = useMemo(() => track.versions.flatMap(mix =>
     (mix.visualizers || []).map(recipe => ({ mix, recipe }))
   ), [track.versions]);
   const hasMore = looks.length > previewCount;
   const visibleLooks = expanded ? looks : looks.slice(0, previewCount);
+  const returnIndex = returnTo ? looks.findIndex(({ mix, recipe }) =>
+    mix.id === returnTo.mix && recipe.id === returnTo.recipe
+  ) : -1;
+
+  useLayoutEffect(() => {
+    if (!returnTo) return;
+    const needsExpansion = returnIndex >= previewCount;
+    if (expanded !== needsExpansion) {
+      setExpanded(needsExpansion);
+      return;
+    }
+    const initialFocus = document.activeElement;
+    const frame = requestAnimationFrame(() => {
+      const target = returnedTile.current || heading.current;
+      if (target && (document.activeElement === initialFocus || document.activeElement === document.body)) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "center", inline: "nearest" });
+      }
+      onReturnHandled(returnIndex < 0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [returnTo, returnIndex, expanded, onReturnHandled]);
 
   function collapse() {
     const button = toggle.current;
@@ -32,7 +56,7 @@ export default function SavedVisualizers({ track, createHref, studioLink, guardL
   return (
     <section className="saved-visualizers" aria-label="Saved visualizers">
       <header>
-        <h2>Visualizers <span className="recipe-total">{looks.length}</span></h2>
+        <h2 ref={heading} tabIndex={-1}>Visualizers <span className="recipe-total">{looks.length}</span></h2>
         {hasMore && (
           <button type="button" className="recipe-disclosure" ref={toggle}
             aria-controls={listId} aria-expanded={expanded}
@@ -47,9 +71,10 @@ export default function SavedVisualizers({ track, createHref, studioLink, guardL
       </header>
       {looks.length ? (
         <div className="recipe-list" id={listId}>
-          {visibleLooks.map(({ mix, recipe }) => (
+          {visibleLooks.map(({ mix, recipe }, index) => (
             <a key={recipe.id} className="saved-visualizer" onClick={guardLeave}
-              href={studioLink(mix.id, { recipe: recipe.id })}>
+              ref={index === returnIndex ? returnedTile : null}
+              href={studioLink(mix.id, { recipe: recipe.id, returnRecipe: recipe.id })}>
               <RecipeArtwork recipe={recipe} mix={mix} />
               <div>
                 <strong>{recipe.name}</strong>

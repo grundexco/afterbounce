@@ -297,6 +297,7 @@ export default function Workspace({
     [activeNoteId, setActiveNoteId] = useState(null),
     [reviewNoteId, setReviewNoteId] = useState(null),
     [studioReturnId, setStudioReturnId] = useState(null),
+    [galleryReturn, setGalleryReturn] = useState(null),
     [fromMixId, setFromMixId] = useState(null),
     [busy, setBusy] = useState(false);
   const lastDefaultAuthor = useRef(defaultAuthor);
@@ -481,6 +482,8 @@ export default function Workspace({
         const exactMix = search.get("mix") && search.get("track");
         const studioNote = exactMix && search.get("returnNote");
         const cue = !studioNote && exactMix ? search.get("note") : null;
+        const recipe = exactMix && !studioNote && !cue && search.get("returnRecipe");
+        setGalleryReturn(recipe ? { mix: search.get("mix"), recipe } : null);
         if (studioNote) {
           compareResume.current = null;
           audio.current?.pause();
@@ -490,7 +493,9 @@ export default function Workspace({
         const returning = !search.get("track") && previousOrigin?.folder === folder &&
           previousOrigin.view === view ? previousOrigin : null;
         setSheetOrigin(search.get("track") ? state?.afterbounceSheetOrigin || null : returning);
-        if (event || cue || studioNote || place) {
+        if (recipe) {
+          focusDestination.current = null;
+        } else if (event || cue || studioNote || place) {
           focusDestination.current = {
             row: returning?.trackId || place?.sheetPreview?.trackId || noteScope.current?.trackId,
             queueRow: originRow || lastReviewRow.current,
@@ -646,6 +651,7 @@ export default function Workspace({
   function writeLocation(folder, view, item, mix, replace = false, cue = null, fromMix = null) {
     if (shared) return;
     setStudioReturnId(null);
+    setGalleryReturn(null);
     returnedPosition.current = null;
     setRestoredPreview(null);
     const url = new URL(window.location.href);
@@ -656,6 +662,7 @@ export default function Workspace({
       mix,
       note: cue,
       returnNote: null,
+      returnRecipe: null,
       fromMix,
     })) {
       if (value) url.searchParams.set(key, value);
@@ -677,6 +684,20 @@ export default function Workspace({
     if (item) setSheetOrigin(window.history.state?.afterbounceSheetOrigin || null);
     activeLocation.current = url.href;
   }
+  const finishGalleryReturn = useCallback((missing) => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("returnRecipe");
+    if (missing) {
+      setToast("This saved visualizer is no longer available on this mix.");
+      if (version?.id && version.id !== versionId) {
+        url.searchParams.set("mix", version.id);
+        setVersionId(version.id);
+      }
+    }
+    window.history.replaceState(window.history.state, "", url);
+    activeLocation.current = url.href;
+    setGalleryReturn(null);
+  }, [version?.id, versionId]);
   function projectSleeve(p) {
     const first = tracks.findLast((t) => p.track_ids.includes(t.id));
     return first ? <Cover track={first} small /> : <FolderIcon size={25} />;
@@ -1902,6 +1923,8 @@ export default function Workspace({
                       <SavedVisualizers
                         key={track.id}
                         track={track}
+                        returnTo={galleryReturn}
+                        onReturnHandled={finishGalleryReturn}
                         createHref={studioLink(version.id, { start: time.toFixed(2) })}
                         studioLink={studioLink}
                         guardLeave={guardLeave}
