@@ -593,7 +593,7 @@ h1 {
   margin-top: 14px;
   padding-top: 12px;
 }
-.mix-handoff h3 {
+.mix-handoff :is(h2, h3) {
   margin: 0 0 3px;
   color: var(--mint);
   font-size: 12px;
@@ -801,12 +801,12 @@ h1 {
   justify-content: space-between;
   gap: 10px;
 }
-.notes h3 {
+.notes-heading :is(h2, h3) {
   font-size: 16px;
   font-weight: 550;
   letter-spacing: -0.2px;
 }
-.notes h3 span {
+.notes-heading :is(h2, h3) span {
   font-size: 11px;
   margin-left: 7px;
   color: #8fa396;
@@ -1605,7 +1605,7 @@ dialog::backdrop {
   .transport {
     gap: 8px;
   }
-  .notes-heading h3 {
+  .notes-heading :is(h2, h3) {
     font-size: 16px;
   }
   .notes-caption {
@@ -1887,7 +1887,7 @@ html[data-mode="light"] {
     .breadcrumb, .breadcrumb span, .local-label, .button.quiet, .icon-button,
     .list-label, .track-row, .track-row-text > span, .track-row-text b, .library-foot,
     .metadata, .time span, .volume, .section-label,
-    .version-tab small, .notes h3 span, .show-resolved, .notes-caption,
+    .version-tab small, .notes-heading :is(h2, h3) span, .show-resolved, .notes-caption,
     .empty-notes, .empty-notes p, .comment-meta > span, .composer-top label > span,
     .composer-mix, .field-help, .upload-zone span,
     .local-callout p, .empty, .no-results, .modal-description, .review-hint) {

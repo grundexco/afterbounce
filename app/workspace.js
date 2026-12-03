@@ -21,6 +21,7 @@ import MixApproval from "./mix-approval";
 import MixComparison from "./mix-comparison";
 import TrackShareDialog from "./share/track-share-dialog";
 import TimelineComments from "./share/timeline-comments";
+import RecipeArtwork from "./visualizer/recipe-artwork";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
@@ -354,6 +355,7 @@ export default function Workspace({
     ? workspacePath("/guest-copy/" + track.id, { mix: version.id })
     : null;
   const canComment = !shared || track?.allow_comments !== false;
+  const MixSectionHeading = shared ? "h3" : "h2";
   let linkMessage = linkTarget?.message;
   if (linkTarget?.mix && version) {
     if (version.id !== linkTarget.mix)
@@ -1784,13 +1786,13 @@ export default function Workspace({
                       </div>
                       {version.change_note && (
                         <section className="mix-handoff" aria-label="What changed">
-                          <h3>What changed</h3>
+                          <MixSectionHeading>What changed</MixSectionHeading>
                           <p>{version.change_note}</p>
                         </section>
                       )}
                       {addressedFeedback && (
                         <section className="mix-handoff linked-feedback" aria-label="Feedback addressed">
-                          <h3>Feedback addressed</h3>
+                          <MixSectionHeading>Feedback addressed</MixSectionHeading>
                           <p>{addressedFeedback.comment.body}</p>
                           <span className="feedback-credit">{addressedFeedback.comment.author}</span>
                           <button
@@ -1903,7 +1905,7 @@ export default function Workspace({
                         aria-label="Saved visualizers"
                       >
                         <header>
-                          <h3>Visualizers</h3>
+                          <h2>Visualizers</h2>
                           <a
                             onClick={guardLeave}
                             href={studioLink(version.id, {
@@ -1914,31 +1916,33 @@ export default function Workspace({
                           </a>
                         </header>
                         {track.versions.some((v) => v.visualizers?.length) ? (
-                          track.versions.flatMap((v) =>
-                            (v.visualizers || []).map((recipe) => (
-                              <a
-                                key={recipe.id}
-                                className="saved-visualizer"
-                                onClick={guardLeave}
-                                href={studioLink(v.id, { recipe: recipe.id })}
-                              >
-                                <span>{recipe.settings.aspect}</span>
-                                <div>
-                                  <strong>{recipe.name}</strong>
-                                  <small>
-                                    {v.label}
-                                    {v.id !== track.current_version_id
-                                      ? " · Earlier mix"
-                                      : ""}{" "}
-                                    · {preciseTime(recipe.start)}–
-                                    {preciseTime(recipe.end)} ·{" "}
-                                    {visualizerStyles[recipe.settings.style]?.name || recipe.settings.style}
-                                  </small>
-                                </div>
-                                <span>Open →</span>
-                              </a>
-                            )),
-                          )
+                          <div className="recipe-list">
+                            {track.versions.flatMap((v) =>
+                              (v.visualizers || []).map((recipe) => (
+                                <a
+                                  key={recipe.id}
+                                  className="saved-visualizer"
+                                  onClick={guardLeave}
+                                  href={studioLink(v.id, { recipe: recipe.id })}
+                                >
+                                  <RecipeArtwork recipe={recipe} mix={v} />
+                                  <div>
+                                    <strong>{recipe.name}</strong>
+                                    <small>
+                                      {visualizerStyles[recipe.settings.style]?.name || recipe.settings.style}
+                                      {" · "}{recipe.settings.aspect}
+                                    </small>
+                                    <small>
+                                      {feedbackMixLabel(track.versions, v)}
+                                      {" · "}{v.id === track.current_version_id ? "Current mix" : "Earlier mix"}
+                                      {" · "}<span className="recipe-range">{preciseTime(recipe.start)}–{preciseTime(recipe.end)}</span>
+                                    </small>
+                                  </div>
+                                  <span className="recipe-open" aria-hidden="true">→</span>
+                                </a>
+                              )),
+                            )}
+                          </div>
                         ) : (
                           <p className="visualizer-empty">
                             Choose a hook and give it a visual. Saved settings
@@ -1949,9 +1953,9 @@ export default function Workspace({
                     )}
                     <section className="notes">
                       <div className="notes-heading">
-                        <h3 id="conversation-title" tabIndex={-1}>
+                        <MixSectionHeading id="conversation-title" tabIndex={-1}>
                           Conversation <span>{visibleNotes.length}</span>
-                        </h3>
+                        </MixSectionHeading>
                         <label className="show-resolved">
                           <input
                             type="checkbox"

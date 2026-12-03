@@ -746,6 +746,7 @@
   margin-top: 60px;
 }
 .saved-visualizers {
+  container: saved-looks / inline-size;
   padding: 0 0 23px;
   margin-bottom: 23px;
   border-bottom: 1px solid var(--line);
@@ -756,7 +757,7 @@
   align-items: center;
   margin-bottom: 12px;
 }
-.saved-visualizers h3 {
+.saved-visualizers h2 {
   font-size: 15px;
   font-weight: 550;
 }
@@ -766,42 +767,80 @@
   text-decoration: underline;
 }
 .saved-visualizer {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 13px;
-  padding: 12px 0;
-  border-top: 1px solid #2d3b31;
+  gap: 12px;
+  padding: 10px 3px;
+  border-top: 1px solid var(--line);
 }
 .saved-visualizer:hover {
-  background: #243229;
+  background: var(--panel);
 }
-.saved-visualizer > span:first-child {
-  width: 32px;
-  height: 37px;
-  border: 1px solid #536e5d;
-  display: grid;
-  place-items: center;
-  font-size: 10px;
-  color: #abc8b5;
+.saved-visualizer:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.recipe-artwork {
+  display: block;
+  width: 76px;
+  height: 72px;
+  padding: 3px;
+  overflow: hidden;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 86%, var(--muted));
+}
+.recipe-artwork canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .saved-visualizer > div {
-  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .saved-visualizer strong {
   display: block;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 .saved-visualizer small {
-  font-size: 11px;
-  color: #9db3a5;
-  margin-top: 3px;
-}
-.saved-visualizer > span:last-child {
+  display: block;
   font-size: 12px;
-  color: #b2d8c6;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.recipe-range {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.recipe-open {
+  color: var(--mint);
+  padding-inline-end: 3px;
+}
+@container saved-looks (min-width: 42rem) {
+  .recipe-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .saved-visualizer {
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    border-top: none;
+    padding: 0 0 8px;
+  }
+  .recipe-artwork {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 136px;
+    padding: 6px;
+  }
 }
 .visualizer-empty {
   font-size: 12px;
@@ -1120,8 +1159,7 @@ html[data-mode="light"] {
   }
 
   .visualizer-stage,
-  .export-panel,
-  .saved-visualizer {
+  .export-panel {
     border-color: var(--line);
   }
 
@@ -1136,13 +1174,12 @@ html[data-mode="light"] {
       .hook-controls label > span, .range-dash, .hook-help, .hook-ruler,
       .style-options small, .palette-options small, .intensity-label > span,
       .intensity-captions, .save-details p, .studio-footer, .studio-state p,
-      .saved-visualizer small, .visualizer-empty, .export-panel p, .export-hint) {
+      .visualizer-empty, .export-panel p, .export-hint) {
     color: var(--muted);
   }
 
   :is(.studio-back:hover, .studio-heading > span, .studio-step, .hook-length,
-      .save-details .text-button, .export-panel .text-button, .saved-visualizers > header a,
-      .saved-visualizer > span) {
+      .save-details .text-button, .export-panel .text-button, .saved-visualizers > header a) {
     color: var(--mint);
   }
 
@@ -1194,12 +1231,10 @@ html[data-mode="light"] {
     background: var(--bg);
     color: var(--text);
   }
-  .style-options > button,
-  .saved-visualizer > span:first-child {
+  .style-options > button {
     border-color: var(--line);
   }
-  :is(.hook-presets button, .aspect-options button, .style-options > button,
-      .saved-visualizer):hover {
+  :is(.hook-presets button, .aspect-options button, .style-options > button):hover {
     background: var(--panel);
   }
   :is(.hook-presets, .aspect-options, .style-options) button[aria-pressed="true"] {
