@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { scanAudioFile, validateImport } from "../../lib/audio-scan";
 import { fileTitle, withMood } from "../../lib/audio-metadata.mjs";
+import MixChangeField from "../mix-change-field";
 import "./upload.css";
 
 function reduce(items, action) {
@@ -50,6 +51,7 @@ function queueItem(file, defaults = {}) {
     values: {
       title: fileTitle(file.name),
       label: "",
+      change_note: "",
       bpm: "",
       musical_key: "",
       mood: "",
@@ -261,8 +263,10 @@ export default function UploadForm({
         form.set("file", item.file);
         for (const key of ["title", "label", "bpm", "musical_key"])
           form.set(key, values[key]);
-        if (track) form.set("trackId", track.id);
-        else {
+        if (track) {
+          form.set("trackId", track.id);
+          form.set("change_note", values.change_note);
+        } else {
           form.set("tags", tags);
           if (projectId) form.set("projectId", projectId);
         }
@@ -487,6 +491,20 @@ export default function UploadForm({
               maxLength: 100,
               placeholder: "Mix " + (track.versions.length + 1),
             })}
+          {revision && (
+            <MixChangeField
+              value={active.values.change_note}
+              disabled={disabled || active.state === "saved"}
+              onChange={(event) =>
+                dispatch({
+                  type: "edit",
+                  id: active.id,
+                  name: "change_note",
+                  value: event.target.value,
+                })
+              }
+            />
+          )}
           {!revision && (
             <details className="import-additional">
               <summary>Mix name and tags</summary>

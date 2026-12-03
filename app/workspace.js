@@ -9,6 +9,7 @@ import {
 } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
+import MixChangeField from "./mix-change-field";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
@@ -1433,6 +1434,12 @@ export default function Workspace({
                           />
                         </label>
                       </div>
+                      {version.change_note && (
+                        <section className="mix-handoff" aria-label="What changed">
+                          <h3>What changed</h3>
+                          <p>{version.change_note}</p>
+                        </section>
+                      )}
                     </div>
                     {compareTarget && (
                       <div className="mix-compare">
@@ -2044,6 +2051,8 @@ function EditForm({ track, version, onSave }) {
               "Shorten the tags and mood to 300 characters combined.",
             );
           delete data.mood;
+          if (data.change_note === (version.change_note || ""))
+            delete data.change_note;
           await onSave(data);
         } catch (err) {
           setError(err.message);
@@ -2069,7 +2078,8 @@ function EditForm({ track, version, onSave }) {
         Tags
         <input name="tags" defaultValue={original.tags} maxLength={300} />
       </label>
-      <p className="modal-description">Musical details for {version.label}</p>
+      <p className="modal-description">Mix details for {version.label}</p>
+      <MixChangeField defaultValue={version.change_note || ""} disabled={saving} />
       <div className="form-row">
         <label className="field">
           BPM

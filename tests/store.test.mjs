@@ -53,6 +53,7 @@ test("revision preserves immutable source, old comments, and a stable share link
     bytes: wav(880),
     filename: "revision.wav",
     label: "Short intro",
+    change_note: "  Cut two bars from the intro.  ",
   });
   assert.notEqual(v1, revised.current_version_id);
   assert.equal(revised.versions.length, 2);
@@ -70,6 +71,10 @@ test("revision preserves immutable source, old comments, and a stable share link
   assert.equal(reopened.current_version_id, revised.current_version_id);
   assert.equal(reopened.versions.find((v) => v.id === v1).comments.length, 2);
   assert.equal(reopened.versions[0].comments.length, 0);
+  assert.deepEqual(
+    reopened.versions.map((mix) => mix.change_note),
+    ["Cut two bars from the intro.", ""],
+  );
   assert.notEqual(
     store.versionById(v1).media_key,
     store.versionById(revised.current_version_id).media_key,
@@ -203,6 +208,20 @@ test("multipart upload creates a playable track; metadata and resolution persist
   assert.equal(store.getTrack(t.id).versions[0].comments[0].resolved, 1);
   store.editVersion(t.current_version_id, { bpm: 121, musical_key: "C minor" });
   assert.equal(store.getTrack(t.id).versions[0].bpm, 121);
+  const mixPath = "versions/" + t.current_version_id;
+  const edit = (fields) => PATCH(
+    request(mixPath, { method: "PATCH", body: JSON.stringify(fields) }),
+    context(mixPath),
+  );
+  assert.equal((await edit({ change_note: "  A little less low end.  " })).status, 200);
+  assert.equal((await edit({ bpm: 122 })).status, 200);
+  assert.equal((await edit({ bpm: 100, change_note: "x".repeat(501) })).status, 400);
+  const saved = store.getTrack(t.id).versions[0];
+  assert.equal(saved.change_note, "A little less low end.");
+  assert.equal(saved.bpm, 122);
+  assert.equal(saved.musical_key, "C minor");
+  assert.equal((await edit({ change_note: "" })).status, 200);
+  assert.equal(store.getTrack(t.id).versions[0].change_note, "");
 });
 
 test("project filing survives revisions and moving a track preserves its exact source mix", () => {

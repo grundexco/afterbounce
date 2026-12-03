@@ -20,7 +20,18 @@ begin
   select share_token into token from public.ab_tracks where id=track;
   perform public.ab_guest_note(token,original,'Test listener','Original note',1.0);
   begin perform public.ab_guest_note(token,other,'Test listener','Wrong mix',1.0); raise exception 'Cross-track comment accepted'; exception when no_data_found then null; end;
+  if (select change_note from public.ab_versions where id=original) <> '' then raise exception 'Missing note did not default to empty'; end if;
+  begin
+    perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details || jsonb_build_object('change_note',repeat('x',501)));
+    raise exception 'Oversized change note accepted';
+  exception when check_violation then null;
+  end;
+  if (select current_version_id from public.ab_tracks where id=track) <> original then raise exception 'Invalid revision changed current mix'; end if;
+  perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details || jsonb_build_object('change_note','  Drier snare  '));
+  if (select change_note from public.ab_versions where id=revision) <> 'Drier snare' then raise exception 'Revision note missing'; end if;
+  update public.ab_versions set change_note='Shorter snare decay' where id=revision;
   perform public.ab_finish_upload(alice,revision,track,alice||'/'||revision||'.wav',details);
+  if (select change_note from public.ab_versions where id=revision) <> 'Shorter snare decay' then raise exception 'Upload replay overwrote note edit'; end if;
   if (select current_version_id from public.ab_tracks where id=track) <> revision or (select count(*) from public.ab_comments where version_id=original) <> 1 then raise exception 'Revision continuity failed'; end if;
   perform public.ab_share(alice,track,false);
   begin perform public.ab_guest_note(token,original,'Test listener','Revoked link',1.0); raise exception 'Revoked comment accepted'; exception when no_data_found then null; end;

@@ -52,6 +52,7 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     assert.equal(url, "/api/uploads/complete");
     const details = JSON.parse(init.body);
     assert.equal(details.duration, 3.25);
+    assert.equal(details.change_note, "Drier snare");
     assert.equal(details.versionId, versionId);
     assert.equal(details.peaks.length, 160);
     assert.ok(init.body.length < 1500);
@@ -69,6 +70,7 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
   await assert.rejects(uploadHostedAudio(form), /title/);
   assert.equal(preparations, 0);
   form.set("title", "Test upload");
+  form.set("change_note", "  Drier snare  ");
   await assert.rejects(uploadHostedAudio(form), /Transient failure/);
   form.set("title", "Corrected title");
   assert.deepEqual(await uploadHostedAudio(form), { id: "mix" });

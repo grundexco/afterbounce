@@ -576,6 +576,26 @@ h1 {
   letter-spacing: 1.2px;
   color: #869c8d;
 }
+.mix-handoff {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.mix-handoff h3 {
+  margin: 0 0 3px;
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mix-handoff p {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .waveform {
   position: relative;
   height: 95px;
@@ -971,7 +991,8 @@ dialog::backdrop {
   color: #a8beb0;
   margin: 14px 0;
 }
-.field input {
+.field input,
+.mix-change-field textarea {
   border: 1px solid #415345;
   border-radius: 5px;
   background: #141d17;
@@ -979,6 +1000,26 @@ dialog::backdrop {
   width: 100%;
   font-size: 14px;
   min-width: 0;
+}
+.mix-change-field textarea {
+  resize: vertical;
+  line-height: 1.45;
+  background: var(--bg);
+  border-color: var(--control-line, #59705f);
+}
+.mix-change-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.mix-change-label span,
+.mix-change-field small,
+.mix-change-field textarea::placeholder {
+  color: var(--muted);
+}
+.mix-change-label span,
+.mix-change-field small {
+  font-size: 11px;
 }
 .form-row {
   display: flex;
@@ -1503,7 +1544,8 @@ dialog::backdrop {
     width: max-content;
     max-width: 94vw;
   }
-  .field input {
+  .field input,
+  .mix-change-field textarea {
     font-size: 16px;
   }
 }

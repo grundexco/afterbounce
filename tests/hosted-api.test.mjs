@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { audioFile, uploadMetadata } from "../lib/hosted-validation.mjs";
+import { audioFile, uploadMetadata, versionPatch } from "../lib/hosted-validation.mjs";
 import { GET, POST } from "../app/api/[...path]/route.js";
 
 const id = "00000000-0000-4000-8000-000000000001";
@@ -24,11 +24,21 @@ test("hosted storage metadata accepts canonical audio and validates a decoded wa
     title: "A",
     bpm: "135",
   };
+  assert.equal(uploadMetadata(metadata).change_note, "");
   assert.equal(uploadMetadata(metadata).mime, "audio/wav");
   assert.equal(uploadMetadata(metadata).duration, 2.000625);
   assert.throws(() => uploadMetadata({ ...metadata, peaks: [0.1] }));
   assert.throws(() => uploadMetadata({ ...metadata, duration: 601 }));
   assert.throws(() => audioFile({ ...metadata, size: 52428801 }));
+});
+
+test("mix note edits validate text without replacing other version details", () => {
+  const limit = "a".repeat(500);
+  assert.deepEqual(versionPatch({ change_note: "  " + limit + "\n" }), { change_note: limit });
+  assert.deepEqual(versionPatch({ change_note: "" }), { change_note: "" });
+  assert.deepEqual(versionPatch({ bpm: 90 }), { bpm: 90 });
+  assert.throws(() => versionPatch({ change_note: limit + "x" }), /500/);
+  assert.throws(() => versionPatch({ change_note: {} }), /plain text/);
 });
 
 test("hosted API fails closed without platform credentials, without initializing a local library", async (t) => {
@@ -68,6 +78,7 @@ test("listening links check download permission before requesting a signed URL a
   response = await query(`shared/${id}`);
   assert.equal(response.status, 200);
   assert.equal(calls[1].searchParams.get("share_token"), `eq.${id}`);
+  assert.match(calls[1].searchParams.get("select"), /,change_note,/);
   assert.doesNotMatch(
     calls[1].searchParams.get("select"),
     /owner_id,|media_key|visualizers|share_token/,

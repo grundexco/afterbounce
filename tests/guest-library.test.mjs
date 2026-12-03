@@ -70,7 +70,14 @@ async function browserCheck() {
         showTitle: true,
       },
     });
-    await storeGuestMix(audio, { trackId: track.id, label: "Revised" }, scan);
+    const revision = await storeGuestMix(audio, {
+      trackId: track.id, label: "Revised", change_note: "  Kick up 2 dB.  ", bpm: 125,
+    }, scan);
+    if (revision.versions[0].change_note !== "Kick up 2 dB.")
+      throw Error("Revision handoff was not saved");
+    await api("versions/" + revision.current_version_id, "PATCH", {
+      change_note: "Kick up 2 dB, with a shorter tail.",
+    });
     sessionStorage.setItem(
       "fixture",
       JSON.stringify({
@@ -104,6 +111,9 @@ async function browserCheck() {
     track.versions[0].label !== "Revised"
   )
     throw Error("Revision selection");
+  if (track.versions[0].change_note !== "Kick up 2 dB, with a shorter tail." ||
+      track.versions[0].bpm !== 125 || track.versions[1].change_note !== "")
+    throw Error("Exact-mix handoff after reload");
   if (
     track.versions[1].comments[0].id !== noteId ||
     track.versions[0].comments.length
@@ -126,12 +136,18 @@ async function browserCheck() {
   });
   const legacyKey = "legacy-blob-format";
   await new Promise((resolve, reject) => {
-    const tx = oldLibrary.transaction("audio", "readwrite");
+    const tx = oldLibrary.transaction(["tracks", "audio"], "readwrite");
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
     tx.objectStore("audio").put(audio.slice(0, audio.size, audio.type), legacyKey);
+    // Previously saved tracks have no handoff field.
+    delete track.versions[1].change_note;
+    tx.objectStore("tracks").put(track);
   });
   oldLibrary.close();
+  if ((await api("tracks/" + track.id)).versions[1].change_note !== "" ||
+      (await api("library"))[0].versions[1].change_note !== "")
+    throw Error("Missing default on a guest mix saved before handoffs");
   const legacy = await guestAudio(legacyKey);
   if (legacy.type !== stored.type || (await legacy.text()) !== (await stored.text()))
     throw Error("A recording from a previous release could not be reopened");
