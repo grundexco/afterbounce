@@ -87,6 +87,7 @@ export default function AccountMenu({
     .map((part) => Array.from(part)[0])
     .join("")
     .toLocaleUpperCase();
+  const workspaceLabel = account ? "Producer" : guest ? "Guest workspace" : "Local workspace";
   const avatar = (
     <span className="identity-avatar" aria-hidden="true">
       {initials}
@@ -171,7 +172,7 @@ export default function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={"Account menu for " + name}
+        aria-label={`Account menu for ${name}, ${workspaceLabel}`}
         onClick={() => (open ? close() : openAt())}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -184,11 +185,7 @@ export default function AccountMenu({
         <span className="identity-label">
           <strong>{name}</strong>
           <small>
-            {account
-              ? "Producer"
-              : guest
-                ? "Guest workspace"
-                : "Local workspace"}
+            {workspaceLabel}
           </small>
         </span>
         <svg

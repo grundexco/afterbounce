@@ -11,6 +11,7 @@
 }
 .producer-shell > .sidebar {
   grid-area: 1 / 1;
+  background-color: var(--navigation-face);
   width: 100%;
   height: 100dvh;
   padding-bottom: calc(56px + var(--account-gap));
@@ -34,7 +35,7 @@
 }
 .producer-shell .topbar {
   gap: 12px;
-  background-color: var(--surface);
+  background-color: var(--navigation-face);
   border-bottom-color: var(--glass-rim, var(--line));
   box-shadow: inset 0 1px var(--glass-highlight, transparent);
 }
@@ -44,7 +45,7 @@
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html[data-mode][data-theme] .producer-shell > .sidebar,
   .producer-shell .topbar {
-    background-color: var(--glass-surface, var(--surface));
+    background-color: var(--navigation-face);
     -webkit-backdrop-filter: blur(var(--glass-blur, 0px));
     backdrop-filter: blur(var(--glass-blur, 0px));
   }

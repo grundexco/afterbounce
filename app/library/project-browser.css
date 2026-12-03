@@ -7,8 +7,9 @@
 }
 .project-shelf {
   margin-bottom: 22px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
+  padding: 10px clamp(12px, 2vw, 22px) 14px;
+  border-block: 1px solid var(--line);
+  background-color: var(--catalog-face);
 }
 .project-shelf > header,
 .import-choices {
@@ -51,6 +52,9 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+.library-index .producer-track-sheet {
+  background-color: var(--reading-face);
 }
 .project-tile > span:nth-child(2) {
   min-width: 0;
