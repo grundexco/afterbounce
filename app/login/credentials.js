@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import { createBrowserSupabase } from "../../lib/supabase/browser.js";
 
 const views = {
+  studio: {
+    title: "Demo studio",
+    description: "Enter the supplied password to hear the recording progress from its first melody to the final master.",
+    action: "Open demo studio",
+  },
   signin: {
     title: "Welcome back",
     description: "Sign in to your producer workspace.",
@@ -29,11 +34,12 @@ const views = {
 export default function Credentials({
   next,
   linkError,
+  demoEmail,
   initialMode = "signin",
   publicEmailEnabled = false,
 }) {
   const [mode, setMode] = useState(initialMode);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(demoEmail || "");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -46,7 +52,7 @@ export default function Credentials({
         : "We couldn’t verify that link. Sign in or request a fresh link."
       : "",
   );
-  const view = views[mode];
+  const view = demoEmail ? views.studio : views[mode];
   const usePassword = mode === "register" || mode === "signin";
   function switchMode(target) {
     setMode(target);
@@ -61,7 +67,7 @@ export default function Credentials({
     setError("");
     setMessage("");
     const auth = createBrowserSupabase().auth;
-    const address = email.trim();
+    const address = demoEmail || email.trim();
     const callback = new URL("/auth/callback", window.location.origin);
     callback.searchParams.set("next", next);
     try {
@@ -152,6 +158,7 @@ export default function Credentials({
           <input
             disabled={!ready || busy}
             type="email"
+            readOnly={Boolean(demoEmail)}
             name="email"
             autoComplete="email"
             required
@@ -185,33 +192,35 @@ export default function Credentials({
           {busy ? "Please wait…" : view.action}
         </button>
       </form>
-      <div className="auth-actions">
-        {mode === "signin" && (message || linkError || error) && (
+      {!demoEmail && (
+        <div className="auth-actions">
+          {mode === "signin" && (message || linkError || error) && (
+            <button
+              className="auth-inline"
+              disabled={!ready || busy}
+              onClick={() => switchMode("resend")}
+            >
+              Request a new confirmation
+            </button>
+          )}
           <button
             className="auth-inline"
             disabled={!ready || busy}
-            onClick={() => switchMode("resend")}
+            onClick={() => switchMode(mode === "signin" ? "register" : "signin")}
           >
-            Request a new confirmation
+            {mode === "signin" ? "Create an account" : "Back to sign in"}
           </button>
-        )}
-        <button
-          className="auth-inline"
-          disabled={!ready || busy}
-          onClick={() => switchMode(mode === "signin" ? "register" : "signin")}
-        >
-          {mode === "signin" ? "Create an account" : "Back to sign in"}
-        </button>
-        {mode === "signin" && (
-          <button
-            className="auth-inline"
-            disabled={!ready || busy}
-            onClick={() => switchMode("recover")}
-          >
-            Forgot password?
-          </button>
-        )}
-      </div>
+          {mode === "signin" && (
+            <button
+              className="auth-inline"
+              disabled={!ready || busy}
+              onClick={() => switchMode("recover")}
+            >
+              Forgot password?
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
