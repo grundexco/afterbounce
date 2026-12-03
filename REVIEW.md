@@ -1,5 +1,13 @@
 # Afterbounce verification
 
+## Linking a revision to feedback — December 2, 2026
+
+With three synthetic mixes, a producer linked the second upload to a note at 0:02 on the first recording and left the third upload unlinked. The source opened paused at 0:02, including after resolution. Back to revision returned to the second upload. Cancelling a switch preserved an unsent draft.
+
+Chromium and WebKit exercised the guest workflow at phone and desktop widths in light and dark modes. Keyboard checks included 320px light and 390px dark. Opening a resolved source and reloading focused its timestamp. Returning focused the original-note button. Guest sessions made zero private API requests.
+
+Storage checks covered older SQLite and IndexedDB mixes, references to unrelated tracks, unchanged resolution status, and a lost upload acknowledgment. Disposable PostgreSQL tests exercised owner isolation, atomic finalization and retention of the first saved reference on retry.
+
 ## Finding unresolved feedback — December 2, 2026
 
 The original review list showed the latest mix’s metadata even when an earlier recording needed attention. After resolving the last visible note, the conversation gave no direct route to open feedback on another mix.

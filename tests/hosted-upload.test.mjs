@@ -27,10 +27,13 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     finalizations = 0;
   const size = 5 * 1024 * 1024,
     versionId = "10000000-0000-4000-8000-000000000001";
+  const originalNote = "10000000-0000-4000-8000-000000000002";
+  const replacementNote = "10000000-0000-4000-8000-000000000003";
   t.mock.method(globalThis, "fetch", async (input, init) => {
     const url = String(input);
     if (url === "/api/uploads/prepare") {
       preparations++;
+      assert.equal(JSON.parse(init.body).addressed_comment_id, originalNote);
       assert.ok(init.body.length < 1024);
       return Response.json({
         versionId,
@@ -57,9 +60,16 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     assert.equal(details.peaks.length, 160);
     assert.ok(init.body.length < 1500);
     finalizations++;
-    if (finalizations === 2) assert.equal(details.title, "Corrected title");
-    if (finalizations === 1)
+    if (finalizations === 1) {
+      assert.equal(details.addressed_comment_id, originalNote);
+      return Response.json({ error: "Note unavailable" }, { status: 400 });
+    }
+    assert.equal(details.addressed_comment_id, replacementNote);
+    if (finalizations === 2)
       return Response.json({ error: "Transient failure" }, { status: 503 });
+    if (finalizations === 3)
+      return Response.json({ error: "Retry later" }, { status: 429 });
+    assert.equal(details.title, "Corrected title");
     return Response.json({ id: "mix" });
   });
   const form = new FormData();
@@ -70,12 +80,18 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
   await assert.rejects(uploadHostedAudio(form), /title/);
   assert.equal(preparations, 0);
   form.set("title", "Test upload");
+  form.set("trackId", "10000000-0000-4000-8000-000000000004");
+  form.set("addressed_comment_id", originalNote);
   form.set("change_note", "  Drier snare  ");
-  await assert.rejects(uploadHostedAudio(form), /Transient failure/);
+  await assert.rejects(uploadHostedAudio(form), /Note unavailable/);
+  form.set("addressed_comment_id", replacementNote);
+  await assert.rejects(uploadHostedAudio(form), { message: "Transient failure", feedbackLocked: true });
+  form.delete("addressed_comment_id");
+  await assert.rejects(uploadHostedAudio(form), { message: "Retry later", feedbackLocked: true });
   form.set("title", "Corrected title");
   assert.deepEqual(await uploadHostedAudio(form), { id: "mix" });
   assert.deepEqual(
     { preparations, transfers, finalizations },
-    { preparations: 1, transfers: 1, finalizations: 2 },
+    { preparations: 1, transfers: 1, finalizations: 4 },
   );
 });

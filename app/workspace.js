@@ -271,6 +271,7 @@ export default function Workspace({
     [showResolved, setShowResolved] = useState(false),
     [activeNoteId, setActiveNoteId] = useState(null),
     [reviewNoteId, setReviewNoteId] = useState(null),
+    [fromMixId, setFromMixId] = useState(null),
     [busy, setBusy] = useState(false);
   const lastDefaultAuthor = useRef(defaultAuthor);
   useEffect(() => {
@@ -313,8 +314,24 @@ export default function Workspace({
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
   const guestSource = useGuestAudio(guest ? version?.id : null);
+  const addressedFeedback = useMemo(() => {
+    if (!version?.addressed_comment_id) return null;
+    for (const mix of track.versions) {
+      if (mix.id === version.id) continue;
+      const comment = mix.comments.find((c) => c.id === version.addressed_comment_id);
+      if (comment) return { mix, comment };
+    }
+    return null;
+  }, [track, version]);
+  const returnMix = useMemo(() => {
+    if (!fromMixId || !version) return null;
+    const from = track.versions.find((v) => v.id === fromMixId);
+    return from && version.comments.some((c) => c.id === from.addressed_comment_id)
+      ? from : null;
+  }, [track, version, fromMixId]);
   const reviewCue = version?.id === versionId
-    ? version?.comments.find((c) => c.id === reviewNoteId && !c.resolved)
+    ? version?.comments.find((c) => c.id === reviewNoteId &&
+        (!c.resolved || c.id === returnMix?.addressed_comment_id))
     : null;
   noteScope.current = {
     versionId: version?.id,
@@ -378,6 +395,7 @@ export default function Workspace({
         }
         if (cue) lastReviewRow.current = cue;
         setReviewNoteId(cue);
+        setFromMixId(search.get("fromMix"));
         setProjectId(folder);
         setFilter(view);
         setOptions(readLibraryView(owner, folder, view));
@@ -454,6 +472,9 @@ export default function Workspace({
     }
   }, [reviewNoteId, version?.id, reviewCue?.id, reviewCue?.time]);
   useEffect(() => {
+    if (reviewCue?.resolved && returnMix) setShowResolved(true);
+  }, [reviewCue?.id, reviewCue?.resolved, returnMix?.id]);
+  useEffect(() => {
     if (audio.current) audio.current.volume = volume;
   }, [volume, version?.id]);
   useEffect(() => {
@@ -488,7 +509,7 @@ export default function Workspace({
     }
     leavingNotes.current = true;
   }
-  function writeLocation(folder, view, item, mix, replace = false, cue = null) {
+  function writeLocation(folder, view, item, mix, replace = false, cue = null, fromMix = null) {
     if (shared) return;
     const url = new URL(window.location.href);
     for (const [key, value] of Object.entries({
@@ -497,6 +518,7 @@ export default function Workspace({
       track: item,
       mix,
       note: cue,
+      fromMix,
     })) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
@@ -512,20 +534,24 @@ export default function Workspace({
   useEffect(() => {
     if (loading || modal || !focusDestination.current) return;
     const frame = requestAnimationFrame(() => {
-      const { row, queueRow, cue } = focusDestination.current || {};
-      const destination = browsing
+      const { row, queueRow, cue, handoff } = focusDestination.current || {};
+      const cueButton = cue && document.getElementById("note-cue-" + cue);
+      // Resolved feedback becomes visible on the render that opens its history.
+      if (cue && cue === reviewCue?.id && !cueButton) return;
+      const destination = browsing && !shared
         ? (filter === "review" && queueRow && (document.getElementById("review-row-" + queueRow) ||
             document.querySelector(".review-row"))) ||
           (row && document.getElementById("library-row-" + row)) ||
           collectionHeading.current
-        : (cue && document.getElementById("note-cue-" + cue)) || mixHeading.current;
+        : (handoff && document.getElementById("open-source-feedback")) ||
+          cueButton || mixHeading.current;
       if (destination) {
         destination.focus();
         focusDestination.current = null;
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [browsing, projectId, selected, version?.id, reviewNoteId, loading, modal, filter]);
+  }, [browsing, shared, projectId, selected, version?.id, reviewCue?.id, reviewNoteId, showResolved, loading, modal, filter]);
   function adjustView(changes) {
     const next = { ...options, ...changes };
     setOptions(next);
@@ -545,6 +571,7 @@ export default function Workspace({
     setSelected(null);
     setVersionId(null);
     setReviewNoteId(null);
+    setFromMixId(null);
     const sameParent = !browsing && folder === projectId && view === filter;
     const restored = nextOptions || (sameParent ? options : defaultView);
     setOptions(restored);
@@ -568,6 +595,7 @@ export default function Workspace({
   function revealUpload(saved) {
     focusDestination.current = {};
     setReviewNoteId(null);
+    setFromMixId(null);
     setBrowsing(false);
     if (modal !== "revision" && projectId)
       setProjects((folders) =>
@@ -585,7 +613,7 @@ export default function Workspace({
       !browsing,
     );
   }
-  function choose(t, id, atPosition = null, cue = null) {
+  function choose(t, id, atPosition = null, cue = null, fromMix = null) {
     const nextVersion = id || t.current_version_id;
     if (track?.id === t.id && version?.id === nextVersion && !cue) return;
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
@@ -593,13 +621,15 @@ export default function Workspace({
     if (browsing || cue) focusDestination.current = { cue };
     if (cue) lastReviewRow.current = cue;
     setReviewNoteId(cue);
+    setFromMixId(fromMix);
     compareResume.current = atPosition;
     setComparisonId(atPosition ? version.id : null);
     setBrowsing(false);
-    writeLocation(projectId, filter, t.id, nextVersion, !browsing, cue);
+    writeLocation(projectId, filter, t.id, nextVersion, !browsing, cue, fromMix);
     setSelected(t.id);
     setVersionId(nextVersion);
     setError("");
+    return true;
   }
   const otherMixes = track?.versions.filter((v) => v.id !== version?.id) || [];
   const compareTarget =
@@ -675,12 +705,12 @@ export default function Workspace({
     }
   }
   function rememberCue(id) {
-    if (shared || (filter !== "review" && !reviewNoteId)) return;
+    if (!returnMix && (shared || (filter !== "review" && !reviewNoteId))) return;
     setReviewNoteId(id);
-    writeLocation(projectId, filter, track.id, version.id, true, id);
+    writeLocation(projectId, filter, track.id, version.id, true, id, returnMix?.id);
   }
   function selectNote(comment) {
-    rememberCue(comment.resolved ? null : comment.id);
+    rememberCue(comment.resolved && comment.id !== returnMix?.addressed_comment_id ? null : comment.id);
     setActiveNoteId(comment.id);
     const el = audio.current;
     if (!el) return;
@@ -1532,6 +1562,22 @@ export default function Workspace({
                           <p>{version.change_note}</p>
                         </section>
                       )}
+                      {addressedFeedback && (
+                        <section className="mix-handoff linked-feedback" aria-label="Feedback addressed">
+                          <h3>Feedback addressed</h3>
+                          <p>{addressedFeedback.comment.body}</p>
+                          <span className="feedback-credit">{addressedFeedback.comment.author}</span>
+                          <button
+                            id="open-source-feedback"
+                            type="button"
+                            className="feedback-link"
+                            onClick={() => choose(track, addressedFeedback.mix.id, null,
+                              addressedFeedback.comment.id, version.id)}
+                          >
+                            Open original note · {addressedFeedback.mix.label} at {formatTime(addressedFeedback.comment.time)}
+                          </button>
+                        </section>
+                      )}
                     </div>
                     {compareTarget && (
                       <div className="mix-compare">
@@ -1676,6 +1722,17 @@ export default function Workspace({
                         Notes on <strong>{version.label}</strong> · click a
                         timestamp to hear the moment.
                       </p>
+                      {returnMix && (
+                        <button
+                          type="button"
+                          className="feedback-link"
+                          onClick={() => {
+                            if (choose(track, returnMix.id)) focusDestination.current = { handoff: true };
+                          }}
+                        >
+                          Back to revision · {returnMix.label}
+                        </button>
+                      )}
                       {visibleNotes.length ? (
                         <div className="comment-list">
                           {visibleNotes.map((c) => (
@@ -1975,6 +2032,7 @@ export default function Workspace({
           <UploadForm
             guest={guest}
             track={modal === "revision" ? track : null}
+            feedbackVersions={modal === "revision" ? track?.versions : undefined}
             startWithDemo={modal === "demo"}
             initialFiles={modal === "upload" ? initialFiles : undefined}
             projectId={modal === "upload" ? projectId : undefined}

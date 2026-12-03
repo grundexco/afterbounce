@@ -596,6 +596,29 @@ h1 {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.feedback-credit {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.feedback-link {
+  display: block;
+  padding: 6px 0;
+  min-height: 36px;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.feedback-link:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
 .waveform {
   position: relative;
   height: 95px;

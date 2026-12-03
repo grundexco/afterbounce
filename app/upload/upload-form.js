@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { scanAudioFile, validateImport } from "../../lib/audio-scan";
 import { fileTitle, withMood } from "../../lib/audio-metadata.mjs";
 import MixChangeField from "../mix-change-field";
+import FeedbackPicker from "./feedback-picker";
 import "./upload.css";
 
 function reduce(items, action) {
@@ -52,6 +53,7 @@ function queueItem(file, defaults = {}) {
       title: fileTitle(file.name),
       label: "",
       change_note: "",
+      addressed_comment_id: "",
       bpm: "",
       musical_key: "",
       mood: "",
@@ -81,6 +83,7 @@ function Waveform({ peaks }) {
 
 export default function UploadForm({
   track = null,
+  feedbackVersions = [],
   guest = false,
   onSave,
   busy = false,
@@ -267,6 +270,8 @@ export default function UploadForm({
         if (track) {
           form.set("trackId", track.id);
           form.set("change_note", values.change_note);
+          if (values.addressed_comment_id)
+            form.set("addressed_comment_id", values.addressed_comment_id);
         } else {
           form.set("tags", tags);
           if (projectId) form.set("projectId", projectId);
@@ -292,6 +297,7 @@ export default function UploadForm({
             state: "saveFailed",
             stage: "Save failed",
             error: err.message,
+            feedbackLocked: err.feedbackLocked ?? current.feedbackLocked,
           },
         });
       } else setError(err.message);
@@ -505,6 +511,17 @@ export default function UploadForm({
                   value: event.target.value,
                 })
               }
+            />
+          )}
+          {revision && (
+            <FeedbackPicker
+              versions={feedbackVersions}
+              value={active.values.addressed_comment_id}
+              disabled={disabled || active.state === "saved"}
+              locked={active.feedbackLocked}
+              onChange={(value) => dispatch({
+                type: "edit", id: active.id, name: "addressed_comment_id", value,
+              })}
             />
           )}
           {!revision && (
