@@ -56,6 +56,7 @@ function canvas() {
         ctx.globalAlpha,
         ctx.fillStyle,
         ctx.strokeStyle,
+        ctx.lineWidth,
       ]);
     };
   }
@@ -153,21 +154,23 @@ test("empty audio and invalid dimensions are safe; hidden titles do not leak", (
   );
 });
 
-test("Halation exposes distinct bands and the waveform while zero intensity holds the image still", () => {
-  const silence = new Uint8Array(128), flat = new Uint8Array(128).fill(128);
-  function exposure(frequencyData, timeData = flat, intensity = 0.7, time = 0) {
-    const ctx = canvas();
-    drawVisualizer(ctx, { width: 160, height: 96, artOnly: true, frequencyData, timeData, time,
-      settings: { style: "halation", intensity } });
-    return ctx.calls;
-  }
-  const neutral = exposure(silence);
-  for (const [start, end] of [[0, 7], [7, 40], [40, 128]]) {
-    const spectrum = silence.slice();
-    spectrum.fill(200, start, end);
-    assert.notDeepEqual(exposure(spectrum), neutral);
-  }
-  const waveform = Uint8Array.from(flat, (_, i) => 128 + 70 * Math.sin(i / 4));
-  assert.notDeepEqual(exposure(silence, waveform), neutral);
-  assert.deepEqual(exposure(silence, flat, 0), exposure(silence.map(() => 220), waveform, 0, 12));
-});
+for (const style of ["halation", "slitscan", "filings"]) {
+  test(`${style} responds to each band and the waveform while zero intensity holds the image still`, () => {
+    const silence = new Uint8Array(128), flat = new Uint8Array(128).fill(128);
+    function exposure(frequencyData, timeData = flat, intensity = 0.7, time = 0) {
+      const ctx = canvas();
+      drawVisualizer(ctx, { width: 160, height: 96, artOnly: true, frequencyData, timeData, time,
+        settings: { style, intensity } });
+      return ctx.calls;
+    }
+    const neutral = exposure(silence);
+    for (const [start, end] of [[0, 7], [7, 40], [40, 128]]) {
+      const spectrum = silence.slice();
+      spectrum.fill(200, start, end);
+      assert.notDeepEqual(exposure(spectrum), neutral);
+    }
+    const waveform = Uint8Array.from(flat, (_, i) => 128 + 70 * Math.sin(i / 4));
+    assert.notDeepEqual(exposure(silence, waveform), neutral);
+    assert.deepEqual(exposure(silence, flat, 0), exposure(silence.map(() => 220), waveform, 0, 12));
+  });
+}
