@@ -118,7 +118,7 @@ test("saved visualizer reopens on its exact mix after a revision and a process r
 test("abstract looks retain their original audio, hook and appearance after a revision", () => {
   const track = make();
   const source = track.current_version_id;
-  const styles = ["bloom", "phase", "halation", "slitscan", "filings"];
+  const styles = ["bloom", "phase", "halation", "slitscan", "filings", "soapfilm", "cymatics"];
   const looks = styles.map(style => store.createVisualizer(source, {
     ...fields(), settings: { ...settings(), style, palette: "ember" },
   }));
