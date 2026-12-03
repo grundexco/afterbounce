@@ -324,8 +324,17 @@ async function checkGuestCopy(page, origin, signIn) {
   assert.equal(writes.length, writeCount, "Opening the existing copy must not upload it again");
   assert.equal((await privateLibrary()).length, 1);
 
-  // Studio must resolve the copied note against its new private mix, including
-  // older revisions whose labels match the current one.
+  // Measure the gallery in its own tab; the preceding mix may still be loading metadata.
+  const galleryPage = await page.context().newPage();
+  try {
+    await checkPrivateGallery(galleryPage, origin, copy, middle);
+  } finally {
+    await galleryPage.close();
+  }
+}
+
+async function checkPrivateGallery(page, origin, copy, middle) {
+  // Studio must resolve the copied note on its original private mix, even with duplicate labels.
   const audioPaths = [];
   const trackAudio = req => {
     const path = new URL(req.url()).pathname;
@@ -336,10 +345,11 @@ async function checkGuestCopy(page, origin, signIn) {
   const savedLook = page.getByRole("link", { name: /Attack study/ });
   await savedLook.scrollIntoViewIfNeeded();
   await savedLook.locator("canvas").waitFor();
-  await page.waitForFunction(() => {
+  await page.waitForFunction(id => {
     const audio = document.querySelector("audio");
-    return audio?.readyState >= 1 && audio.paused && audio.currentTime === 0;
-  });
+    return audio?.readyState >= 1 && audio.paused && audio.currentTime === 0 &&
+      new URL(audio.currentSrc).pathname === "/api/audio/" + id;
+  }, middle.id);
   page.off("request", trackAudio);
   assert.ok(audioPaths.every(path => path === "/api/audio/" + middle.id),
     "A saved preview must not request a different private recording");
