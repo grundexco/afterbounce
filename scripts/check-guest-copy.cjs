@@ -241,7 +241,7 @@ async function checkGuestCopy(page, origin, signIn) {
     assert.equal(response.status(), 401, "Private audio must require its owner to sign in");
     const otherPage = await signedOut.newPage();
     await otherPage.goto(origin + "/try");
-    await otherPage.getByRole("heading", { name: /library/i }).first().waitFor();
+    await button(otherPage, "Choose audio files").waitFor();
     assert.ok(!(await guestRecord(otherPage, source.id)), "Guest source leaked into another context");
   } finally {
     await signedOut.close();
@@ -330,13 +330,13 @@ async function checkGuestCopy(page, origin, signIn) {
   // Measure the gallery in its own tab; the preceding mix may still be loading metadata.
   const galleryPage = await page.context().newPage();
   try {
-    await checkPrivateGallery(galleryPage, origin, copy, middle, hashes[0]);
+    await checkPrivateGallery(galleryPage, origin, copy, middle, hashes);
   } finally {
     await galleryPage.close();
   }
 }
 
-async function checkPrivateGallery(page, origin, copy, middle, latestHash) {
+async function checkPrivateGallery(page, origin, copy, middle, hashes) {
   // Studio must resolve the copied note on its original private mix, even with duplicate labels.
   const audioPaths = [];
   const trackAudio = req => {
@@ -401,8 +401,34 @@ async function checkPrivateGallery(page, origin, copy, middle, latestHash) {
     const audio = document.querySelector("audio");
     return audio?.readyState >= 1 && audio.paused && new URL(audio.currentSrc).pathname === "/api/audio/" + id;
   }, latest.id);
-  assert.equal(digest(await checkedBody(page, origin + "/api/audio/" + latest.id)), latestHash);
+  assert.equal(digest(await checkedBody(page, origin + "/api/audio/" + latest.id)), hashes[0]);
   await page.getByLabel("Visualizer name").fill("Revised attack study");
+  await hookStart.fill("0.75");
+  await hookStart.press("Enter");
+  const compare = button(page, "Compare hook");
+  const pair = page.getByRole("dialog", { name: "Compare hook" });
+  audioPaths.length = 0;
+  page.on("request", trackAudio);
+  await compare.press("Enter");
+  await pair.getByRole("button", { name: /Original/ }).press("Enter");
+  assert.ok(!audioPaths.includes("/api/audio/" + source.id), "Choosing a paused source downloaded private audio");
+  await button(pair, "Play comparison").press("Enter");
+  for (const [id, hash, switchSide] of [[source.id, hashes.at(-1), false], [latest.id, hashes[0], true]]) {
+    if (switchSide) await pair.getByRole("button", { name: /Revised/ }).press("Enter");
+    await page.waitForFunction(id => {
+      const audio = document.querySelector("dialog audio");
+      return audio?.readyState >= 2 && !audio.paused &&
+        new URL(audio.currentSrc).pathname === "/api/audio/" + id && audio.currentTime >= 0.74;
+    }, id);
+    const url = await pair.locator("audio").evaluate(audio => audio.currentSrc);
+    assert.equal(digest(await checkedBody(page, url)), hash);
+    assert.equal(await page.locator(".visualizer-studio > audio").evaluate(audio => audio.paused), true);
+  }
+  await button(pair, "Back to editing").press("Enter");
+  await compare.and(page.locator(":focus")).waitFor();
+  page.off("request", trackAudio);
+  assert.equal(Number(await hookStart.inputValue()), 0.75);
+  assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Revised attack study");
   await button(page, "Save visualizer").press("Enter");
   await page.waitForURL(url => url.pathname === "/visualizer/" + latest.id && url.searchParams.has("recipe"));
   const persisted = await (await page.request.get(origin + "/api/tracks/" + copy.id)).json();
@@ -410,6 +436,7 @@ async function checkPrivateGallery(page, origin, copy, middle, latestHash) {
   assert.equal(transferred.length, 1);
   const result = transferred[0], original = source.visualizers[0];
   assert.equal(result.version_id, latest.id);
+  assert.equal(result.start, 0.75);
   assert.equal(result.id, new URL(page.url()).searchParams.get("recipe"));
   assert.notEqual(result.id, original.id);
   assert.deepEqual(result.settings, original.settings);

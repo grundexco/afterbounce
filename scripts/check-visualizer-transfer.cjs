@@ -30,9 +30,9 @@ async function storedMix(page, track, mix) {
   return version;
 }
 
-async function assertAudio(page, expected) {
-  await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
-  const actual = await page.locator("audio").evaluate(async audio => {
+async function assertAudio(page, expected, audio = page.locator("audio")) {
+  await page.waitForFunction(element => element.readyState >= 1 && !!element.currentSrc, await audio.elementHandle());
+  const actual = await audio.evaluate(async audio => {
     if (!audio.currentSrc.startsWith("blob:")) throw new Error("Expected guest audio");
     const bytes = await (await fetch(audio.currentSrc)).arrayBuffer();
     const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -147,6 +147,106 @@ async function checkHookAudition(page, mobile) {
   await page.setViewportSize(initialSize);
 }
 
+// The source look and its destination use different WAV bytes. A/B only
+// reads the older blob when asked, even in a library with matching mix names.
+function observeGuestAuditions() {
+  window.guestAudioReads = [];
+  window.overlappingAuditions = 0;
+  const get = IDBObjectStore.prototype.get;
+  IDBObjectStore.prototype.get = function(key) {
+    if (this.name === "audio") window.guestAudioReads.push({ id: key, path: location.pathname });
+    return get.call(this, key);
+  };
+  document.addEventListener("playing", () => {
+    if ([...document.querySelectorAll("audio")].filter(audio => !audio.paused).length > 1)
+      window.overlappingAuditions++;
+  }, true);
+}
+
+async function originalReadCount(page, original) {
+  return page.evaluate(id => window.guestAudioReads.filter(read => read.id === id && read.path === location.pathname).length, original);
+}
+
+async function checkComparison(page, mobile, original, originalBytes, revisedBytes, revisedEnd) {
+  const open = button(page, "Compare hook");
+  const dialog = page.getByRole("dialog", { name: "Compare hook" });
+  const revised = dialog.getByRole("button", { name: /Revised/i });
+  const source = dialog.getByRole("button", { name: /Original/i });
+  const position = dialog.getByRole("slider", { name: "Comparison position" });
+  const preview = page.locator(".visualizer-studio > audio");
+  const audio = dialog.locator("audio");
+  const activate = control => mobile ? control.tap() : control.press("Enter");
+  assert.equal(await originalReadCount(page, original), 0, "The unopened comparison read the original recording");
+  await activate(button(page, "Play hook"));
+  await button(page, "Pause hook").waitFor();
+  await activate(open);
+  await dialog.waitFor();
+  const returnTime = await preview.evaluate(el => el.currentTime);
+  assert.ok(await preview.evaluate(el => el.paused), "Opening comparison left the editor playing");
+  assert.ok(await audio.evaluate(el => el.paused));
+  assert.equal(await originalReadCount(page, original), 0, "Opening on Revised loaded the original audio");
+  assert.equal(await revised.getAttribute("aria-pressed"), "true");
+  assert.match(await revised.innerText(), /Mix 2/);
+  assert.match(await source.innerText(), /Mix 1/);
+  assert.equal(Number(await position.getAttribute("min")), 1.5);
+  assert.equal(Number(await position.getAttribute("max")), revisedEnd);
+  assert.match(await dialog.locator("footer").innerText(), /Save destination[\s\S]*Mix 2/);
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Hook comparison overflows the viewport");
+  for (const control of [source, revised, button(dialog, "Play comparison"), button(dialog, "Back to editing")])
+    await hitCenter(control, "Hook comparison control");
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  const issues = await dialog.evaluate(async el => (await window.axe.run(el)).violations.map(rule => ({ id: rule.id, targets: rule.nodes.map(node => node.target) })));
+  assert.deepEqual(issues, [], "Hook comparison accessibility");
+
+  // Paused swaps retain the chosen cue and must not start a stream.
+  await position.fill("2.15");
+  const cue = Number(await position.inputValue());
+  await activate(source);
+  await source.and(page.locator('[aria-pressed="true"]')).waitFor();
+  assert.equal(Number(await position.inputValue()), cue);
+  assert.ok(await audio.evaluate(el => el.paused));
+  assert.ok(await originalReadCount(page, original) > 0);
+  await activate(button(dialog, "Play comparison"));
+  await assertAudio(page, originalBytes, audio);
+  await page.waitForFunction(el => !el.paused && !el.seeking, await audio.elementHandle());
+  const originalTime = await audio.evaluate(el => el.currentTime);
+  await activate(revised);
+  await revised.and(page.locator('[aria-pressed="true"]')).waitFor();
+  await assertAudio(page, revisedBytes, audio);
+  await page.waitForFunction(el => !el.paused && !el.seeking, await audio.elementHandle());
+  assert.ok(Math.abs(await audio.evaluate(el => el.currentTime) - originalTime) < 1, "Changing side lost the hook playhead");
+  await activate(source);
+  await activate(revised);
+  await revised.and(page.locator('[aria-pressed="true"]')).waitFor();
+  await assertAudio(page, revisedBytes, audio);
+  await activate(button(dialog, "Pause comparison"));
+  assert.ok(await audio.evaluate(el => el.paused), "Rapid switching ignored Pause");
+
+  // The original recording continues beyond the edited destination hook.
+  // A real Chromium audio clock must stop at that interior boundary and replay from the start.
+  await activate(source);
+  await source.and(page.locator('[aria-pressed="true"]')).waitFor();
+  await position.fill("4.05");
+  await activate(button(dialog, "Play comparison"));
+  if (!mobile) {
+    await button(dialog, "Play comparison").waitFor();
+    assert.ok(await audio.evaluate(el => el.paused && Math.abs(el.currentTime - 4.25) < 0.01));
+    await activate(button(dialog, "Play comparison"));
+    await page.waitForFunction(el => !el.paused && el.currentTime >= 1.5 && el.currentTime < 2.5, await audio.elementHandle());
+  }
+  const outgoing = await audio.elementHandle();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await open.and(page.locator(":focus")).waitFor();
+  assert.ok(await outgoing.evaluate(el => el.paused && !el.hasAttribute("src")), "Closed comparison held an audio stream");
+  await outgoing.dispose();
+  assert.equal(await page.locator("audio").count(), 1);
+  assert.ok(await preview.evaluate((el, time) => el.paused && Math.abs(el.currentTime - time) < 0.02, returnTime));
+  assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Folded film, revised");
+  await assertRange(page, 1.5, 4.25);
+  assert.equal(await page.evaluate(() => window.overlappingAuditions), 0);
+}
+
 async function check(browser, origin, engine) {
   const mobile = engine === "webkit";
   const context = await browser.newContext({
@@ -156,6 +256,7 @@ async function check(browser, origin, engine) {
   await context.addInitScript(() => localStorage.setItem("afterbounce.appearance.v1",
     JSON.stringify({ mode: "system", palette: "fern", motion: "reduce" })));
   context.setDefaultTimeout(mobile ? 30000 : 15000);
+  await context.addInitScript(observeGuestAuditions);
   const page = await context.newPage();
   const errors = [], cloudWrites = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -253,9 +354,12 @@ async function check(browser, origin, engine) {
   await assertRange(page, 2.5, 4.25);
   await setSeconds(page, "start", 1.5);
   await field.fill("Folded film, revised");
+  const revisedEnd = (await storedMix(page, track, revision)).duration;
+  await checkComparison(page, mobile, original, originalAudio, revisedAudio, revisedEnd);
   await activate(save);
   await page.waitForURL(url => url.searchParams.has("recipe") && !url.searchParams.has("fromRecipe"));
-  const copiedRecipe = new URL(page.url()).searchParams.get("recipe");
+  const revisedStudio = page.url();
+  const copiedRecipe = new URL(revisedStudio).searchParams.get("recipe");
   assert.notEqual(copiedRecipe, sourceRecipe);
   await page.reload();
   await assertAudio(page, revisedAudio);
@@ -285,6 +389,20 @@ async function check(browser, origin, engine) {
   await openDraft();
   await assertRange(page, 0, 0.375);
   await assertAudio(page, tinyAudio);
+  const compare = button(page, "Compare hook");
+  const comparison = page.getByRole("dialog", { name: "Compare hook" });
+  const position = comparison.getByRole("slider", { name: "Comparison position" });
+  const originalSide = comparison.getByRole("button", { name: /Original/i });
+  await activate(compare);
+  const tinyEnd = (await storedMix(page, track, shortVersion)).duration;
+  assert.equal(Number(await position.getAttribute("max")), tinyEnd);
+  assert.match(await comparison.innerText(), /0:00\.375/);
+  await position.press("End");
+  assert.ok(Math.abs(Number(await position.inputValue()) - tinyEnd) < 1e-6);
+  await position.press("Home");
+  assert.equal(Number(await position.inputValue()), 0);
+  await activate(button(comparison, "Back to editing"));
+  await compare.and(page.locator(":focus")).waitFor();
   await activate(button(page, "Adjust hook"));
   await page.getByLabel("Hook start seconds").and(page.locator(":focus")).waitFor();
   await assertRange(page, 0, 0.375);
@@ -316,6 +434,31 @@ async function check(browser, origin, engine) {
   await activate(back);
   await transfer.and(page.locator(":focus")).waitFor();
   assert.equal(cleanPrompt, false, "Auditioning an unchanged short hook must leave the draft clean");
+  // A later, longer recording can have a partial overlap or none at all.
+  await page.goto(revisionPage);
+  await upload(page, tone(7, 4300), true);
+  await page.goto(revisedStudio);
+  await openDraft();
+  await setSeconds(page, "end", 6);
+  const start = page.getByLabel("Hook start seconds");
+  await start.fill("invalid");
+  await activate(compare);
+  await start.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+  assert.equal(await comparison.count(), 0, "An invalid edit opened a comparison with stale timing");
+  await setSeconds(page, "start", 3.9);
+  await activate(compare);
+  await activate(originalSide);
+  await originalSide.and(page.locator('[aria-pressed="true"]')).waitFor();
+  assert.equal(Number(await position.getAttribute("min")), 3.9);
+  assert.equal(Number(await position.getAttribute("max")), revisedEnd);
+  await activate(button(comparison, "Back to editing"));
+  await setSeconds(page, "start", 4.5);
+  await activate(compare);
+  assert.ok(await originalSide.isDisabled(), "Off-recording hook offered an unplayable original");
+  assert.equal(Number(await position.getAttribute("min")), 4.5);
+  assert.equal(Number(await position.getAttribute("max")), 6);
+  await activate(button(comparison, "Back to editing"));
+  await assertRange(page, 4.5, 6);
   assert.deepEqual(cloudWrites, []);
   assert.deepEqual(errors, []);
   await context.close();
@@ -326,7 +469,7 @@ async function main() {
   const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ args: ["--disable-audio-output"] });
   try {
     await check(browser, origin, engine);
-    console.log(engine + " passed hook audition across themes and viewport sizes, saved look transfer, guarded cancellation, source audio identity, short revisions and guest isolation.");
+    console.log(engine + " passed hook audition across themes and viewport sizes, bounded A/B source switching, saved look transfer, guarded cancellation, source audio identity, short revisions and guest isolation.");
   } finally {
     await browser.close();
   }
