@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { preciseTime } from "../../lib/hook-range";
 import { guestAudio } from "../../lib/guest-library.mjs";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
 import { feedbackMixLabel, formatCueTime } from "../../lib/review-queue.mjs";
@@ -72,8 +73,10 @@ function openPreview(transport, track, version, publish, start, position) {
       }
     },
     ended() {
+      // Some browsers also fire ended when a paused listener seeks to the final frame.
+      const time = wantsPlay ? 0 : el.currentTime;
       wantsPlay = false;
-      update({ phase: "ended", time: 0 });
+      update({ phase: "ended", time });
     },
     timeupdate() {
       if (pendingSeek == null && !el.ended) update({ time: el.currentTime });
@@ -177,9 +180,9 @@ export function TrackSheetPlayer({ track, version }) {
           <path d={waveform} />
           <path d={waveform} className="sheet-player-wave-played" />
         </svg>
-        <input type="range" min="0" max={duration} step="0.1" value={Math.min(state.time, duration)}
+        <input type="range" min="0" max={duration} step={duration < 0.1 ? Math.min(0.01, duration) : 0.1} value={Math.min(state.time, duration)}
           aria-label={"Seek latest mix of " + track.title}
-          aria-valuetext={formatCueTime(state.time) + " of " + formatCueTime(duration)}
+          aria-valuetext={preciseTime(Math.min(state.time, duration)) + " of " + preciseTime(duration)}
           onChange={handleSeek} />
       </label>
       <span className="sheet-player-clock" aria-hidden="true">
