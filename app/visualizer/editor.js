@@ -419,7 +419,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             name: owner.title.slice(0, 73) + " — hook",
             ...range,
             settings: {
-              style: "orbit",
+              style: "dyefront",
               palette: "sage",
               aspect: "9:16",
               intensity: 0.55,

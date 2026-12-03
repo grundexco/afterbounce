@@ -154,7 +154,7 @@ test("empty audio and invalid dimensions are safe; hidden titles do not leak", (
   );
 });
 
-for (const style of ["halation", "slitscan", "filings", "soapfilm", "cymatics"]) {
+for (const style of ["halation", "slitscan", "filings", "soapfilm", "cymatics", "dyefront", "phosphor"]) {
   test(`${style} responds to each band and the waveform while zero intensity holds the image still`, () => {
     const silence = new Uint8Array(128), flat = new Uint8Array(128).fill(128);
     function exposure(frequencyData, timeData = flat, intensity = 0.7, time = 0) {
