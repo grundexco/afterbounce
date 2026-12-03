@@ -12,6 +12,7 @@ import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
+import ProducerTrackSheet from "./library/producer-track-sheet";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
@@ -1205,7 +1206,7 @@ export default function Workspace({
               >
                 <div className="ledger-toolbar">
                   <div className="ledger-heading">
-                    <h2>{reviewing ? "Open notes" : "Tracks"}</h2>
+                    <h2>{reviewing ? "Open notes" : "Track sheet"}</h2>
                     {(reviewing || query || tagFilter) && (
                       <span role="status">
                         {listCount} {reviewing
@@ -1264,46 +1265,14 @@ export default function Workspace({
                 {reviewing ? (
                   <ReviewQueueRows entries={reviewEntries} onOpen={openReviewNote} />
                 ) : (
-                  <div className="track-list">
-                    {filtered.map((t, index) => {
-                      const v = t.versions.find(
-                        (v) => v.id === t.current_version_id,
-                      );
-                      const projectName = !projectId && projects.find((p) => p.track_ids.includes(t.id))?.name;
-                      return (
-                        <button
-                          className={
-                            "track-row " + (t.id === track?.id ? "selected" : "")
-                          }
-                          key={t.id}
-                          id={"library-row-" + t.id}
-                          onClick={() => choose(t)}
-                        >
-                          <span className="track-index" aria-hidden="true">
-                            {String(index + 1).padStart(2, "0")}
-                          </span>
-                          <Cover track={t} small />
-                          <span className="track-row-text">
-                            <strong>{t.title}</strong>
-                            {projectName && <small>{projectName}</small>}
-                          </span>
-                          <span className="track-facts">
-                            <span>{v.bpm ? v.bpm + " BPM" : "Tempo unset"}</span>
-                            <span className={v.musical_key ? undefined : "unset-key"}>{v.musical_key || "Key unset"}</span>
-                            <span>{formatTime(v.duration)}</span>
-                            <span>{t.versions.length} {t.versions.length === 1 ? "mix" : "mixes"}</span>
-                          </span>
-                          {t.share_token ? (
-                            <Icon name="link" size={15} />
-                          ) : (
-                            <span className="open-cue" aria-hidden="true">
-                              ›
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <ProducerTrackSheet
+                    tracks={filtered}
+                    guest={guest}
+                    projects={projectId ? [] : projects}
+                    onOpenMix={choose}
+                    onOpenNote={openReviewNote}
+                    renderCover={(t) => <Cover track={t} small />}
+                  />
                 )}
                 {!listCount && (
                   <p className="no-results">

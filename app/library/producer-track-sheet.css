@@ -1,0 +1,308 @@
+.producer-track-sheet,
+.sheet-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-track {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+  grid-template-areas:
+    "identity monitor"
+    "versions feedback"
+    "history history";
+  align-items: start;
+  gap: 4px clamp(20px, 4cqi, 60px);
+  padding: 18px 4px 10px;
+  color: var(--text);
+  border-top: 1px solid var(--line);
+}
+
+.sheet-track:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-identity {
+  position: relative;
+  grid-area: identity;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 2px 0;
+  text-align: start;
+}
+
+.sheet-identity .cover {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 3px;
+}
+
+.sheet-title-block {
+  min-width: 0;
+}
+
+.sheet-open-track {
+  display: block;
+  padding: 0;
+  text-align: start;
+}
+
+.sheet-open-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.sheet-identity:has(.sheet-open-track:focus-visible) {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.sheet-track .sheet-open-track:focus-visible {
+  outline: none;
+}
+
+.sheet-title-block strong {
+  display: block;
+  font-size: clamp(18px, 2.35cqi, 25px);
+  font-weight: 620;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.sheet-facts,
+.sheet-source-name,
+.sheet-note-source,
+.sheet-history-state,
+.sheet-history-mix small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sheet-facts {
+  display: block;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
+}
+
+.sheet-monitor {
+  grid-area: monitor;
+  min-width: 0;
+}
+
+.sheet-source {
+  display: flex;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+  margin-bottom: 2px;
+}
+
+.sheet-label {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.sheet-source .sheet-label {
+  font-weight: 580;
+}
+
+.sheet-source-id,
+.sheet-note-cue,
+.sheet-history-number {
+  font: 550 12px/1.5 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.sheet-source-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-versions {
+  grid-area: versions;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.sheet-history-toggle,
+.sheet-approval,
+.sheet-more-notes summary {
+  width: fit-content;
+  min-height: 44px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--muted);
+}
+
+.sheet-history-toggle,
+.sheet-approval {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.sheet-history-toggle svg {
+  transform: rotate(-90deg);
+}
+
+.sheet-history-toggle[aria-expanded="true"] svg {
+  transform: none;
+}
+
+.sheet-approval,
+.sheet-note-cue {
+  color: var(--mint);
+}
+
+.sheet-feedback {
+  grid-area: feedback;
+  align-self: center;
+  min-width: 0;
+}
+
+.sheet-feedback > .sheet-label {
+  display: block;
+}
+
+.sheet-has-notes {
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sheet-note {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  align-content: center;
+  gap: 8px;
+  padding: 6px 0;
+  text-align: start;
+}
+
+.sheet-note-body {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.sheet-note-source {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sheet-more-notes summary {
+  align-content: center;
+  cursor: pointer;
+}
+
+.sheet-history {
+  grid-area: history;
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 12px;
+  margin: 2px 0 8px 5px;
+}
+
+.sheet-history button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  align-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 4px;
+  text-align: start;
+}
+
+.sheet-history li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sheet-history-mix {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.sheet-history-state {
+  text-align: end;
+}
+.sheet-history-number {
+  color: var(--muted);
+}
+
+.sheet-track :is(button, summary):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .sheet-identity:hover strong,
+  .sheet-note:hover .sheet-note-body,
+  .sheet-track :is(.sheet-approval, .sheet-history-toggle, summary):hover {
+    color: var(--mint);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sheet-history button:hover {
+    background: var(--surface);
+  }
+}
+
+@container track-library (max-width: 43rem) {
+  .sheet-track {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "monitor" "feedback" "versions" "history";
+    gap: 6px;
+    padding: 16px 2px 6px;
+  }
+  .sheet-identity .cover {
+    width: 44px;
+    height: 44px;
+  }
+  .sheet-monitor {
+    margin-top: 4px;
+  }
+  .sheet-has-notes {
+    margin-top: 4px;
+  }
+  .sheet-versions {
+    border-top: 1px dotted var(--line);
+  }
+}
+
+@container track-library (max-width: 21rem) {
+  .sheet-history button {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .sheet-history-state {
+    grid-column: 2;
+    text-align: start;
+  }
+  .sheet-history button > :last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
