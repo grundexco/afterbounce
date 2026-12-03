@@ -43,3 +43,12 @@ jobs:
           node scripts/check-responsive.cjs http://127.0.0.1:3259 chromium light
           node scripts/check-mix-approval.cjs http://127.0.0.1:3259 chromium
           node scripts/check-project-order.cjs http://127.0.0.1:3259 chromium
+      - name: Check project link sharing in a disposable producer workspace
+        run: |
+          export AFTERBOUNCE_DATA_DIR="$(mktemp -d "$RUNNER_TEMP/afterbounce-library.XXXXXX")"
+          node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3260 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
+            --output /dev/null http://127.0.0.1:3260/
+          NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules" node scripts/check-project-link.cjs http://127.0.0.1:3260 chromium

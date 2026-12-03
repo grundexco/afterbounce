@@ -71,3 +71,9 @@ A track row brings the latest recording, producer approval, and unresolved feedb
 - The **audio/ui design** skill informed the order of controls and the play, seek, and focus states. Its Altair-16 sampler demonstrates how a control can identify the piece of audio it acts on. [Skill](https://github.com/ouestlabs/audio-ui/blob/main/skills/design/SKILL.md) · [Instrument demo](https://lab.audio-ui.dev/altair-16)
 - The **UI Component Typography** skill informed the fixed-width digits in timestamps and mix numbers. Full track titles wrap, and expanded history gives long mix labels room. [Skill](https://github.com/jpoindexter/typography-skills/blob/main/skills/ui-component-typography/SKILL.md)
 - **axe-core** checks the expanded sheet on a dark desktop and a light phone viewport in our browser tests. Keyboard, touch, audio identity, and focus restoration have separate interaction checks. [Accessibility engine](https://github.com/dequelabs/axe-core)
+
+## Project listening room
+
+The producer turns on a project link explicitly. The room follows the saved sequence and plays the latest recording for each track. SoundCloud’s private-playlist sharing informed the choice to keep the link independent of the producer’s public profile and individual track links. [SoundCloud’s sharing guide](https://help.soundcloud.com/hc/en-us/articles/115003450427-Sharing-a-private-track-or-playlist-within-SoundCloud)
+
+Media Chrome’s MIT-licensed audio-player example shows how a single audio element can support several playback controls. Afterbounce reuses its track-sheet waveform, play button, keyboard controls and device playback so that the sound and controls work the same way in both views. A listener’s first Play starts the sequence. Each completed track checks the current project order before advancing. [Media Chrome audio player](https://www.media-chrome.org/docs/en/audio-player) · [License](https://github.com/muxinc/media-chrome/blob/main/LICENSE)

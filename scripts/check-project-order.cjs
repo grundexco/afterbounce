@@ -36,8 +36,7 @@ async function addSample(page, title, name) {
   return trackId;
 }
 
-async function checkProjectOrder(page) {
-  const projectName = "Playback sequence";
+async function createSampleProject(page, projectName, titles) {
   await button(page, "+ New project").click();
   const projectForm = page.getByRole("dialog");
   await projectForm.getByLabel("Project name").fill(projectName);
@@ -46,8 +45,13 @@ async function checkProjectOrder(page) {
   const projectId = new URL(page.url()).searchParams.get("project");
   assert.ok(projectId);
   const ids = [];
-  for (const title of cuts) ids.push(await addSample(page, title, projectName));
-  await sheetOrder(page, cuts);
+  for (const title of titles) ids.push(await addSample(page, title, projectName));
+  await sheetOrder(page, titles);
+  return { projectId, ids, projectName };
+}
+
+async function checkProjectOrder(page) {
+  const { projectId, ids, projectName } = await createSampleProject(page, "Playback sequence", cuts);
 
   // Arranging always uses the whole project, even when the sheet is filtered.
   const search = page.getByLabel("Search library", { exact: true });
@@ -161,5 +165,5 @@ async function main() {
   }
 }
 
-module.exports = { checkProjectOrder };
+module.exports = { checkProjectOrder, createSampleProject };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
