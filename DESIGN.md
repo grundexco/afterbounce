@@ -79,3 +79,9 @@ The producer turns on a project link explicitly. The room follows the saved sequ
 Media Chrome’s MIT-licensed audio-player example shows how a single audio element can support several playback controls. Afterbounce reuses its track-sheet waveform, play button, keyboard controls and device playback so that the sound and controls work the same way in both views. A listener’s first Play starts the sequence. Each completed track checks the current project order before advancing. [Media Chrome audio player](https://www.media-chrome.org/docs/en/audio-player) · [License](https://github.com/muxinc/media-chrome/blob/main/LICENSE)
 
 Podlove Web Player’s option to share the current playhead informed the moment link. Afterbounce adds the track and mix identifiers so a timestamp stays attached to the recording the listener heard. The recipient can see the time and choose when to start playback. [Podlove’s player design](https://podlove.org/blog/podlove-web-player-2.0/)
+
+## Comparing revisions
+
+A producer can pause halfway through writing a note, audition an earlier bounce at the same passage, and return to the draft. A and B show the mix number alongside the producer’s label so two exports named “Rough bounce” remain distinguishable. The comparison reuses the library waveform, and its clock uses tabular digits.
+
+Timbre’s shared timeline and optional RMS matching informed the listening controls. Each recording starts at its original level. When the producer chooses to match levels, the browser measures both files and attenuates the louder one during playback. The resulting gain applies only to this audition. [Timbre’s implementation and license](https://github.com/pnaaberi/timbre)
