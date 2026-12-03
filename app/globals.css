@@ -770,14 +770,6 @@ h1 {
   border-color: #55735f;
   color: #deebe2;
 }
-.current-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #a3cdb2;
-  margin-left: 8px;
-}
 .version-banner {
   margin: 12px 0;
   padding: 10px 12px;
@@ -1856,7 +1848,7 @@ html[data-mode="light"] {
     background: var(--darkmint);
   }
 
-  & :is(.local-status > span, .status-dot, .row-dot, .current-dot) {
+  & :is(.local-status > span, .status-dot, .row-dot) {
     background: var(--mint);
   }
 

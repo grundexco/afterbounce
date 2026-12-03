@@ -1659,7 +1659,7 @@ export default function Workspace({
                         if (choose(track, mixId)) focusDestination.current = { approval: true };
                       }}
                     />
-                    <div className="version-strip">
+                    <div className="version-strip" role="group" aria-label="Mix history">
                       <span className="section-label">MIX HISTORY</span>
                       <div>
                         {track.versions.map((v) => (
@@ -1669,13 +1669,12 @@ export default function Workspace({
                               (version.id === v.id ? "active" : "")
                             }
                             key={v.id}
+                            aria-pressed={version.id === v.id}
                             onClick={() => choose(track, v.id)}
                           >
                             {feedbackMixLabel(track.versions, v)}
-                            {v.id === track.current_version_id && (
-                              <span className="current-dot" />
-                            )}
                             <small>
+                              {v.id === track.current_version_id && "Latest · "}
                               {v.id === track.approved_version_id && "Approved · "}
                               {shared
                                 ? v.comments.length + (v.comments.length === 1 ? " note" : " notes")

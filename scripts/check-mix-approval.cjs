@@ -70,6 +70,19 @@ async function check(page) {
   await page.reload();
   await button(approval, "Remove approval").waitFor();
   assert.equal(new URL(page.url()).searchParams.get("mix"), second);
+
+  const third = await upload(page, await revisedFile.body(), true);
+  assert.notEqual(third, second);
+  const history = page.getByRole("group", { name: "Mix history" });
+  await history.getByRole("button", { name: /Rough bounce · Mix 1/ }).focus();
+  await page.keyboard.press("Enter");
+  assert.equal(new URL(page.url()).searchParams.get("mix"), first);
+  assert.match(await history.getByRole("button", { pressed: true }).innerText(), /Mix 1/);
+  assert.match(await history.getByRole("button", { name: /Approved/ }).innerText(), /Mix 2/);
+  assert.match(await history.getByRole("button", { name: /Latest/ }).innerText(), /Mix 3/);
+  await button(approval, "Open approved mix").click();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), second);
+  assert.match(await history.getByRole("button", { pressed: true }).innerText(), /Mix 2/);
   await button(approval, "Remove approval").click();
   await button(approval, "Approve this mix").waitFor();
   await page.reload();
