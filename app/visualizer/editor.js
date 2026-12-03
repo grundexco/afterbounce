@@ -197,13 +197,11 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
   );
 }
 
-function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEditing }) {
+function TimeField({ inputRef, label, value, min, max, disabled, invalid, onCommit, onEditing }) {
   const [text, setText] = useState(String(roundTime(value)));
-  const [message, setMessage] = useState("");
   const edited = useRef(false);
   useEffect(() => {
     setText(String(roundTime(value)));
-    setMessage("");
     edited.current = false;
   }, [value]);
   function commit() {
@@ -212,7 +210,6 @@ function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEdi
     if (text.trim() && number === roundTime(value)) {
       // Re-entering the displayed time keeps the mix's precise sample endpoint.
       setText(String(roundTime(value)));
-      setMessage("");
       edited.current = false;
       onEditing(false);
       return;
@@ -223,10 +220,11 @@ function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEdi
       number < min ||
       number > max
     ) {
-      setMessage("invalid");
+      const lower = Math.min(roundTime(value), Math.ceil(min * 1000) / 1000);
+      const upper = Math.max(roundTime(value), Math.floor(max * 1000) / 1000);
+      onEditing(`${label} must be between ${lower} and ${upper} seconds.`);
       return;
     }
-    setMessage("");
     edited.current = false;
     onEditing(false);
     onCommit(number);
@@ -237,8 +235,8 @@ function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEdi
       <input
         ref={inputRef}
         aria-label={"Hook " + label.toLowerCase() + " seconds"}
-        aria-invalid={!!message}
-        aria-describedby={message ? "time-error-" + label : undefined}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? "time-error-" + label : undefined}
         type="text"
         inputMode="decimal"
         value={text}
@@ -246,7 +244,6 @@ function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEdi
         onChange={(e) => {
           edited.current = true;
           setText(e.target.value);
-          setMessage("");
           onEditing(true);
         }}
         onBlur={commit}
@@ -257,7 +254,6 @@ function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEdi
           }
           if (e.key === "Escape") {
             setText(String(roundTime(value)));
-            setMessage("");
             edited.current = false;
             onEditing(false);
             e.currentTarget.blur();
@@ -265,11 +261,6 @@ function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEdi
         }}
       />
       <span>sec</span>
-      {message && (
-        <small id={"time-error-" + label} role="alert">
-          Use {min}–{max} seconds.
-        </small>
-      )}
     </label>
   );
 }
@@ -313,7 +304,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     latest = useRef(null),
     leaving = useRef(false),
     lastClock = useRef(0);
-  const hookLayout = useHookAuditionLayout(Boolean(transfer) && !loading && !auditionMix, hookStartField, transport);
+  const hookLayout = useHookAuditionLayout(Boolean(transfer) && !loading, hookStartField, transport);
   const version = track?.versions.find((v) => v.id === versionId);
   const originalMix = transfer && track?.versions.find(mix => mix.id === transfer.sourceId);
   const guestSource = useGuestAudio(guest && draft ? version?.id : null);
@@ -621,17 +612,21 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }
   function focusInvalidHookTime() {
     const input = hookStartField.current?.closest(".hook-controls")?.querySelector('input[aria-invalid="true"]');
-    input?.focus();
+    if (input) hookLayout.focusInvalid(input);
     return Boolean(input);
   }
-  function openHookComparison() {
+  function openHookComparison(event) {
     if (focusInvalidHookTime()) return;
+    compareTrigger.current = event.currentTarget;
     pausePreview();
     setComparingHook(true);
   }
   function closeHookComparison() {
     setComparingHook(false);
-    compareTrigger.current?.focus({ preventScroll: true });
+    const trigger = compareTrigger.current;
+    compareTrigger.current = null;
+    if (trigger === hookLayout.compare.current) hookLayout.focusCompare();
+    else trigger?.focus({ preventScroll: true });
   }
   function setHookAtPlayhead() {
     const position = audio.current?.currentTime ?? time;
@@ -916,7 +911,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           <div className="handoff-actions">
             <button type="button" className="adjust-draft-hook" disabled={saving}
               onClick={adjustTransferredHook}>Adjust hook</button>
-            <button type="button" className="compare-draft-hook" ref={compareTrigger}
+            <button type="button" className="compare-draft-hook"
               aria-haspopup="dialog" disabled={saving || !originalMix || !revisedUrl}
               onPointerDown={e => e.currentTarget.focus({ preventScroll: true })}
               onClick={openHookComparison}>Compare hook</button>
@@ -1086,6 +1081,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 key={"start-" + rangeEpoch}
                 inputRef={hookStartField}
                 label="Start"
+                invalid={typeof rangeEditing.start === "string"}
                 value={draft.start}
                 min={0}
                 max={draft.end - Math.min(0.5, version.duration)}
@@ -1103,6 +1099,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               <TimeField
                 key={"end-" + rangeEpoch}
                 label="End"
+                invalid={typeof rangeEditing.end === "string"}
                 value={draft.end}
                 min={draft.start + Math.min(0.5, version.duration)}
                 max={version.duration}
@@ -1114,12 +1111,20 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   updateRange(resizeHook(draft, "end", value, version.duration))
                 }
               />
-              {transfer && !auditionMix && hookLayout.compact && (
-                <button type="button" className="button secondary hook-audition" ref={hookLayout.shortcut}
-                  onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
-                  onClick={play}>
-                  {playing ? "Pause audition" : "Audition hook"}
-                </button>
+              {transfer && (
+                <div ref={hookLayout.actions} className="hook-local-actions" data-audition={!auditionMix && hookLayout.compact || undefined}>
+                  {!auditionMix && hookLayout.compact && (
+                    <button type="button" className="button secondary hook-audition"
+                      onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
+                      onClick={play}>
+                      {playing ? "Pause audition" : "Audition hook"}
+                    </button>
+                  )}
+                  <button type="button" className="button secondary hook-local-compare" ref={hookLayout.compare}
+                    aria-label="Compare hook at edited times" aria-haspopup="dialog" disabled={saving || !originalMix || !revisedUrl}
+                    onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
+                    onClick={openHookComparison}>Compare hook</button>
+                </div>
               )}
               <div className="hook-presets">
                 {[15, 30].map((n) => (
@@ -1143,6 +1148,12 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 </button>
               </div>
             </div>
+            {["Start", "End"].map(label => {
+              const issue = rangeEditing[label.toLowerCase()];
+              return typeof issue === "string" && (
+                <p key={label} className="hook-time-error" id={"time-error-" + label} role="alert">{issue}</p>
+              );
+            })}
             {barLengths.length > 0 && (
               <div
                 className="bar-lengths"

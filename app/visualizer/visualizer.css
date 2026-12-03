@@ -1262,9 +1262,8 @@
   grid-template-columns: auto 65px auto;
   scroll-margin-block-start: 160px;
 }
-.time-field small {
-  grid-column: 1 / -1;
-  max-width: 142px;
+.hook-time-error {
+  margin: 6px 0 0;
   overflow-wrap: anywhere;
   background: #412a21;
   color: #f1cbb9;
@@ -1435,7 +1434,7 @@ html[data-mode="light"] {
     color: var(--text);
   }
   .studio-message.error,
-  .time-field small {
+  .hook-time-error {
     background: #fae9dc;
     color: #6d341b;
   }
@@ -1460,19 +1459,28 @@ html[data-mode="light"] {
 
 
 .studio-header[data-unpinned], .studio-header[data-unpinned] .studio-save { position: static; }
-.hook-controls .hook-audition { min-height: 44px; }
+/* Keep comparison beside the time fields when its overview entry is offscreen. */
+.hook-local-actions, .hook-local-actions .hook-local-compare { display: none; }
+.hook-local-actions[data-audition] { display: flex; }
+.hook-local-actions .button { min-height: 44px; }
+@media (max-width: 600px) {
+  html[data-mode] .studio-header { background: var(--surface); backdrop-filter: none; }
+  .hook-controls .time-field { min-height: 44px; }
+  .hook-local-actions, .hook-local-actions .hook-local-compare { display: flex; }
+  .hook-local-actions { flex-basis: 100%; gap: 6px; }
+  .hook-local-actions .button { flex: 1; justify-content: center; }
+}
 @media (max-width: 480px) {
   .hook-controls {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hook-controls .time-field {
-    min-height: 44px;
     grid-template-columns: auto minmax(0, 1fr) auto;
     padding: 4px 6px;
     gap: 4px;
   }
   .hook-controls .time-field input { width: 100%; font-size: 16px; }
   .hook-controls .range-dash { display: none; }
-  .hook-controls :is(.hook-audition, .hook-presets) { grid-column: 1 / -1; }
+  .hook-controls :is(.hook-local-actions, .hook-presets) { grid-column: 1 / -1; }
 }
