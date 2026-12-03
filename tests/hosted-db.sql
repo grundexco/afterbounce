@@ -148,4 +148,42 @@ do $$ begin
   if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted anonymous link grants'; end if;
   if has_table_privilege(current_user,'public.ab_tracks','select') or has_function_privilege(current_user,'public.ab_guest_note(uuid,uuid,text,text,double precision)','execute') then raise exception 'Untrusted anonymous grants'; end if;
 end $$;
+
+-- The Auth service deletes from auth.users with no application-table grants.
+-- A filed track exercises the project-order trigger during the foreign key cascade.
+set local role service_role;
+do $$
+declare alice uuid := '00000000-0000-4000-8000-000000000001'; bob uuid := '00000000-0000-4000-8000-000000000002';
+  bob_project uuid; bob_track uuid;
+begin
+  if not exists(select 1 from public.ab_tracks where owner_id=alice and project_id is not null) then
+    raise exception 'Account deletion fixture needs a filed track';
+  end if;
+  select id into strict bob_track from public.ab_tracks where owner_id=bob;
+  insert into public.ab_projects(owner_id,name) values(bob,'Keep') returning id into bob_project;
+  update public.ab_tracks set project_id=bob_project where id=bob_track;
+end $$;
+set local role supabase_auth_admin;
+do $$ begin
+  if has_table_privilege(current_user,'public.ab_projects','select,update') then
+    raise exception 'Auth account deletion must work without project-table access';
+  end if;
+  delete from auth.users where id='00000000-0000-4000-8000-000000000001';
+  if not found then raise exception 'Account deletion did not remove the fixture user'; end if;
+end $$;
+set constraints all immediate;
+set local role service_role;
+do $$
+declare alice uuid := '00000000-0000-4000-8000-000000000001'; bob uuid := '00000000-0000-4000-8000-000000000002';
+begin
+  if exists(select 1 from public.ab_projects where owner_id=alice)
+    or exists(select 1 from public.ab_tracks where owner_id=alice)
+    or exists(select 1 from public.ab_versions where owner_id=alice) then
+    raise exception 'Account deletion left project or track data';
+  end if;
+  if not exists(select 1 from public.ab_tracks t join public.ab_projects p on t.project_id=p.id
+    where t.owner_id=bob and p.owner_id=bob and p.track_ids=array[t.id]) then
+    raise exception 'Account deletion changed the other producer''s filed track';
+  end if;
+end $$;
 rollback;
