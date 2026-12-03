@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { editHostedVersion, setHostedApproval } from "../lib/hosted-api.mjs";
+import { editHostedVersion, setHostedApproval, setHostedProjectOrder, listHostedProjects } from "../lib/hosted-api.mjs";
 import { audioFile, uploadMetadata, versionPatch } from "../lib/hosted-validation.mjs";
 import { GET, POST, PUT } from "../app/api/[...path]/route.js";
 
@@ -175,4 +175,44 @@ test("approval writes use the current producer and map database outcomes to an e
     rpcResult = { error: { code } };
     await assert.rejects(set(null, id), { status });
   }
+});
+
+test("project ordering sends an owner-scoped full sequence and distinguishes stale saves", async () => {
+  const owner = "00000000-0000-4000-8000-000000000002";
+  const project = "00000000-0000-4000-8000-000000000003";
+  const next = "00000000-0000-4000-8000-000000000004";
+  const fields = { expected_track_ids: [id, next], track_ids: [next, id] };
+  const calls = [];
+  let response = { data: fields.track_ids };
+  const db = { rpc(name, args) { calls.push([name, args]); return response; } };
+  assert.deepEqual(await setHostedProjectOrder(db, owner, project, fields), { track_ids: [next, id] });
+  assert.deepEqual(calls, [["ab_reorder_project", { account: owner, project, expected: [id, next], desired: [next, id] }]]);
+  await assert.rejects(setHostedProjectOrder(db, owner, project, { ...fields, track_ids: [next, next] }), { status: 400 });
+  assert.equal(calls.length, 1);
+  for (const [code, status] of [["AB004", 409], ["AB005", 400], ["P0002", 404]]) {
+    response = { error: { code } };
+    await assert.rejects(setHostedProjectOrder(db, owner, project, fields), { status });
+  }
+});
+
+test("hosted project lists retain the whole sequence and continue beyond the first REST page", async () => {
+  const projects = Array.from({ length: 1001 }, (_, i) => ({
+    id: String(i).padStart(4, "0"), name: "Project " + i, track_ids: [], created_at: "2026-12-01",
+  }));
+  projects[0].track_ids = projects.map(p => p.id).reverse();
+  const cursors = [];
+  const db = createClient("https://db.example", "test", { global: {
+    fetch: async url => {
+      const params = new URL(url).searchParams;
+      assert.equal(params.get("owner_id"), "eq." + id);
+      assert.equal(params.get("order"), "id.asc");
+      const last = params.get("id")?.slice(3);
+      cursors.push(last);
+      return Response.json(projects.filter(p => !last || p.id > last).slice(0, Number(params.get("limit"))));
+    },
+  }});
+  const result = await listHostedProjects(db, id);
+  assert.deepEqual(cursors, [undefined, "0499", "0999"]);
+  assert.equal(result.length, 1001);
+  assert.deepEqual(result[0].track_ids, projects[0].track_ids);
 });

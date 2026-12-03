@@ -5,6 +5,7 @@ insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),('000
 insert into storage.objects(bucket_id,name,metadata) values
 ('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000001.wav','{"size":4096,"mimetype":"audio/wav"}'),
 ('afterbounce-audio','00000000-0000-4000-8000-000000000002/20000000-0000-4000-8000-000000000001.wav','{"size":4096,"mimetype":"audio/wav"}'),
+('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000004.wav','{"size":4096,"mimetype":"audio/wav"}'),
 ('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000003.wav','{"size":4096,"mimetype":"audio/wav"}'),
 ('afterbounce-audio','00000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-000000000002.wav','{"size":4096,"mimetype":"audio/wav"}');
 set local role service_role;
@@ -98,9 +99,43 @@ begin
   perform public.ab_share(alice,track,false);
   begin perform public.ab_guest_note(token,original,'Test listener','Revoked link',1.0); raise exception 'Revoked comment accepted'; exception when no_data_found then null; end;
 end $$;
+-- Filing, a project upload and a retry use the same sequence, even across moves.
+do $$
+declare alice uuid := '00000000-0000-4000-8000-000000000001'; bob uuid := '00000000-0000-4000-8000-000000000002';
+  first_id uuid; second_id uuid; attached uuid; project_a uuid; project_b uuid;
+  mix uuid := '10000000-0000-4000-8000-000000000004';
+  details jsonb := jsonb_build_object('size',4096,'duration',2,'filename','seq.wav','mime','audio/wav','title','Seq','peaks',to_jsonb(array_fill(0,array[160])));
+begin
+  select track_id into first_id from public.ab_versions where id='10000000-0000-4000-8000-000000000001';
+  select track_id into second_id from public.ab_versions where id='10000000-0000-4000-8000-000000000003';
+  insert into public.ab_projects(owner_id,name) values(alice,'A') returning id into project_a;
+  insert into public.ab_projects(owner_id,name) values(alice,'B') returning id into project_b;
+  update public.ab_tracks set project_id=project_a where id=first_id;
+  update public.ab_tracks set project_id=project_a where id=second_id;
+  perform public.ab_reorder_project(alice,project_a,array[first_id,second_id],array[second_id,first_id]);
+  attached := public.ab_finish_project_upload(alice,mix,project_a,alice||'/'||mix||'.wav',details);
+  if (select track_ids from public.ab_projects where id=project_a) <> array[second_id,first_id,attached] then
+    raise exception 'Project upload did not append'; end if;
+  begin
+    perform public.ab_reorder_project(alice,project_a,array[first_id,second_id],array[second_id,first_id]);
+    raise exception 'Stale membership accepted'; exception when sqlstate 'AB004' then null;
+  end;
+  begin
+    perform public.ab_reorder_project(bob,project_a,array[second_id,first_id,attached],array[attached,second_id,first_id]);
+    raise exception 'Another owner changed the order'; exception when no_data_found then null;
+  end;
+  update public.ab_tracks set project_id=project_b where id=attached;
+  perform public.ab_finish_project_upload(alice,mix,project_a,alice||'/'||mix||'.wav',details);
+  if (select track_ids from public.ab_projects where id=project_a) <> array[second_id,first_id]
+    or (select track_ids from public.ab_projects where id=project_b) <> array[attached] then
+    raise exception 'Upload retry changed either project'; end if;
+  if public.ab_reorder_project(alice,project_a,array[first_id,second_id],array[second_id,first_id]) <> array[second_id,first_id] then
+    raise exception 'Idempotent reorder failed'; end if;
+end $$;
 set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
 do $$ begin
+  if has_function_privilege(current_user,'public.ab_reorder_project(uuid,uuid,uuid[],uuid[])','execute') then raise exception 'Untrusted project sequence grants'; end if;
   if (select count(*) from public.ab_tracks) <> 1 or (select count(*) from public.ab_versions) <> 1 or (select count(*) from public.ab_comments) <> 1 or exists(select 1 from public.ab_comments where owner_id <> auth.uid()) then raise exception 'Owner isolation failed'; end if;
   if has_function_privilege(current_user,'public.ab_set_approval(uuid,uuid,uuid,uuid)','execute') or has_table_privilege(current_user,'public.ab_track_approvals','select,insert,update,delete') then raise exception 'Untrusted approval grants'; end if;
   if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted direct link grants'; end if;
@@ -108,6 +143,7 @@ do $$ begin
 end $$;
 set local role anon;
 do $$ begin
+  if has_function_privilege(current_user,'public.ab_reorder_project(uuid,uuid,uuid[],uuid[])','execute') then raise exception 'Untrusted project sequence grants'; end if;
   if has_function_privilege(current_user,'public.ab_set_approval(uuid,uuid,uuid,uuid)','execute') or has_table_privilege(current_user,'public.ab_track_approvals','select,insert,update,delete') then raise exception 'Untrusted approval grants'; end if;
   if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted anonymous link grants'; end if;
   if has_table_privilege(current_user,'public.ab_tracks','select') or has_function_privilege(current_user,'public.ab_guest_note(uuid,uuid,text,text,double precision)','execute') then raise exception 'Untrusted anonymous grants'; end if;
