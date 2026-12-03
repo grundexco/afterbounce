@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { preciseTime } from "../../lib/hook-range";
 import { guestAudio } from "../../lib/guest-library.mjs";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
@@ -12,11 +12,16 @@ const idle = { phase: "idle", time: 0, message: "" };
 
 // Only the selected row subscribes to the media clock. Other rows render their
 // stored waveform without fetching audio or rerendering on every timeupdate.
-export function TrackSheetPlayback({ guest, children, audioBase = "/api/audio/", sequence }) {
+export function TrackSheetPlayback({ guest, children, audioBase = "/api/audio/", sequence, playbackRef }) {
   const audio = useRef(null);
   const transport = useMemo(() => ({
     audio, guest, audioBase, sequence, current: null, actions: sequence ? new Map() : null, intent: 0,
   }), [guest, audioBase, sequence]);
+  useImperativeHandle(playbackRef, () => ({
+    getTime(mixId) {
+      return transport.current?.id === mixId ? transport.current.getTime() : null;
+    },
+  }), [transport]);
   useLayoutEffect(() => () => transport.current?.release(), [transport]);
   return (
     <Transport.Provider value={transport}>
@@ -31,9 +36,10 @@ function openPreview(transport, track, version, publish, start, position) {
   transport.intent++;
   const el = transport.audio.current;
   let blobUrl;
+  let sourceUrl;
   let pendingSeek = position;
   let wantsPlay = start;
-  let state = { phase: start ? "loading" : "paused", time: position ?? 0, message: "" };
+  let state = { phase: start ? "loading" : "paused", time: position ?? 0, startTime: position, message: "" };
 
   function update(changes) {
     if (transport.current !== session) return;
@@ -42,10 +48,17 @@ function openPreview(transport, track, version, publish, start, position) {
   }
   function play() {
     transport.intent++;
-    transport.sequence?.select(track.id);
+    transport.sequence?.select(track.id, version.id);
     wantsPlay = true;
     update({ phase: "loading", message: "" });
-    if (!el.hasAttribute("src")) return;
+    if (!sourceUrl) return;
+    if (!el.readyState) {
+      // A media fragment starts WebKit at the cue before metadata arrives. A
+      // user scrub during loading replaces that fragment on the same element.
+      const url = pendingSeek > 0 ? sourceUrl + "#t=" + pendingSeek : sourceUrl;
+      if (el.getAttribute("src") !== url) el.src = url;
+      if (pendingSeek != null) el.currentTime = pendingSeek;
+    }
     el.play().catch(error => {
       if (error.name === "AbortError" || transport.current !== session) return;
       wantsPlay = false;
@@ -58,12 +71,15 @@ function openPreview(transport, track, version, publish, start, position) {
   }
   function seek(seconds) {
     transport.intent++;
-    transport.sequence?.select(track.id);
+    transport.sequence?.select(track.id, version.id);
     pendingSeek = seconds;
     update({ time: seconds, phase: state.phase === "ended" ? "paused" : state.phase });
     if (el.readyState >= 1 && Number.isFinite(el.duration)) {
-      el.currentTime = Math.min(seconds, el.duration);
+      const target = Math.min(seconds, el.duration);
+      if (Math.abs(el.currentTime - target) > .001) el.currentTime = target;
       pendingSeek = null;
+    } else if (wantsPlay && sourceUrl) {
+      play();
     }
   }
   const events = {
@@ -105,14 +121,18 @@ function openPreview(transport, track, version, publish, start, position) {
     },
   };
   function setSource(url) {
+    sourceUrl = url;
     el.preload = "metadata";
-    el.src = url;
     if (wantsPlay) play();
-    else el.load();
+    else {
+      el.src = url;
+      el.load();
+    }
   }
 
   const session = {
     id: version.id,
+    getTime() { return pendingSeek ?? (el.readyState >= 1 ? el.currentTime : state.time); },
     seek,
     toggle() {
       if (!wantsPlay) return play();
@@ -135,7 +155,7 @@ function openPreview(transport, track, version, publish, start, position) {
   };
 
   transport.current = session;
-  if (!start) transport.sequence?.select(track.id);
+  if (!start) transport.sequence?.select(track.id, version.id);
   publish(state);
   const unbind = bindDevicePlayback(el, {
     title: track.title, mix: feedbackMixLabel(track.versions, version), play,
@@ -156,7 +176,7 @@ function openPreview(transport, track, version, publish, start, position) {
   return session;
 }
 
-export function TrackSheetPlayer({ track, version, descriptionId }) {
+export function TrackSheetPlayer({ track, version, descriptionId, cueTime }) {
   const transport = useContext(Transport);
   const [state, setState] = useState(idle);
   const id = version?.id;
@@ -181,10 +201,16 @@ export function TrackSheetPlayer({ track, version, descriptionId }) {
   const engaged = loading || state.phase === "playing";
   const action = engaged ? "Pause" : "Play";
   const duration = version.duration;
-  const progress = duration > 0 ? Math.min(100, state.time / duration * 100) : 0;
+  const initialTime = Number.isFinite(cueTime) ? Math.max(0, Math.min(duration, cueTime)) : null;
+  const primed = state.phase === "idle" && initialTime != null;
+  const shownTime = primed ? initialTime : Math.min(state.time, duration);
+  // Preserve hundredth-second handoffs on the native range, including after the first arrow key.
+  const fineSeek = Math.round((initialTime ?? state.startTime ?? 0) * 100) % 10 !== 0;
+  const step = fineSeek || duration < 0.1 ? Math.min(0.01, duration) : 0.1;
+  const progress = duration > 0 ? Math.min(100, shownTime / duration * 100) : 0;
   function handlePlay() {
     if (transport.current?.id === id && state.phase !== "error") transport.current.toggle();
-    else openPreview(transport, track, version, setState, true);
+    else openPreview(transport, track, version, setState, true, initialTime);
   }
   function handleSeek(event) {
     const seconds = Number(event.currentTarget.value);
@@ -192,7 +218,7 @@ export function TrackSheetPlayer({ track, version, descriptionId }) {
     else openPreview(transport, track, version, setState, false, seconds);
   }
   return (
-    <div className="sheet-player" data-phase={state.phase} style={{ "--sheet-progress": progress + "%" }}>
+    <div className="sheet-player" data-phase={primed ? "paused" : state.phase} style={{ "--sheet-progress": progress + "%" }}>
       <button type="button" className="sheet-player-toggle" onClick={handlePlay}
         aria-describedby={descriptionId} aria-label={action + " latest mix of " + track.title} title={action + " latest mix"}>
         <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
@@ -204,13 +230,13 @@ export function TrackSheetPlayer({ track, version, descriptionId }) {
           <path d={waveform} />
           <path d={waveform} className="sheet-player-wave-played" />
         </svg>
-        <input type="range" min="0" max={duration} step={duration < 0.1 ? Math.min(0.01, duration) : 0.1} value={Math.min(state.time, duration)}
+        <input type="range" min="0" max={duration} step={step} value={shownTime}
           aria-describedby={descriptionId} aria-label={"Seek latest mix of " + track.title}
-          aria-valuetext={preciseTime(Math.min(state.time, duration)) + " of " + preciseTime(duration)}
+          aria-valuetext={preciseTime(shownTime) + " of " + preciseTime(duration)}
           onChange={handleSeek} />
       </label>
       <span className="sheet-player-clock" aria-hidden="true">
-        {formatCueTime(state.phase === "idle" || state.phase === "ended" ? duration : state.time)}
+        {formatCueTime((state.phase === "idle" && !primed) || state.phase === "ended" ? duration : shownTime)}
       </span>
       {state.message && <span className="sheet-player-message" role="status">{state.message}</span>}
       {loading && <span className="review-sr-only" role="status">Loading latest mix</span>}
