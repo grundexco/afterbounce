@@ -6,17 +6,31 @@
   min-width: 0;
 }
 .sheet-player-toggle {
+  --disc-face: var(--surface);
+  --disc-edge: color-mix(in srgb, var(--mint) 34%, var(--surface));
+  position: relative;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--glass-rim, var(--line));
+  border: 1px solid color-mix(in srgb, var(--mint) 70%, var(--muted));
   border-radius: 50%;
-  background-color: var(--surface);
-  background-image: linear-gradient(155deg, var(--glass-highlight, transparent), transparent 68%);
-  box-shadow: inset 0 1px 0 var(--glass-highlight, transparent), 0 1px 2px #0002;
+  background-color: var(--disc-face);
+  background-image: radial-gradient(ellipse 85% 47% at 33% 0%, #ffffff6b, transparent),
+    linear-gradient(157deg, var(--disc-face) 32%, var(--disc-edge) 100%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--mint) 38%, transparent), 0 2px 3px #0003;
   color: var(--text);
+}
+.sheet-player-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 3px 11px auto 6px;
+  height: 11px;
+  border-top: 1.5px solid #ffffffbf;
+  border-radius: 50%;
+  transform: rotate(-23deg);
+  pointer-events: none;
 }
 .sheet-player-toggle:hover,
 .sheet-player[data-phase="playing"] .sheet-player-toggle,
@@ -25,7 +39,8 @@
   border-color: var(--mint);
 }
 .sheet-player[data-phase="playing"] .sheet-player-toggle {
-  background: var(--mint);
+  --disc-face: var(--mint);
+  --disc-edge: color-mix(in srgb, var(--mint) 78%, black);
   color: var(--bg);
 }
 .sheet-player[data-phase="loading"] .sheet-player-toggle {
@@ -94,6 +109,10 @@
   color: var(--text);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .sheet-player-toggle { background-image: none; box-shadow: none; }
+  .sheet-player-toggle::before { display: none; }
 }
 @media (forced-colors: active) {
   .sheet-player-wave::after { background: Highlight; }
