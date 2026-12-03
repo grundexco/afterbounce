@@ -69,7 +69,7 @@ async function guestChecks(page) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.ok(await search.evaluate(el => el === document.activeElement), "Returning to the library took focus away from search");
   await page.keyboard.type("Rel");
-  const row = page.getByRole("button", { name: /Relay/ });
+  const row = button(page, "Open track " + trackTitle);
   for (const size of sizes) {
     await resize(page, size, "populated library");
     assert.equal(await search.inputValue(), "Rel");

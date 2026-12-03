@@ -1,5 +1,6 @@
-// Use the same QA-only Playwright install as check-responsive.cjs.
+// Use the QA-only Playwright and axe-core install from the checks workflow.
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const { chromium, firefox, webkit } = require("playwright-core");
 
 const origin = new URL(process.argv[2] || "http://127.0.0.1:3250");
@@ -46,8 +47,17 @@ async function check(page) {
   await button(page, "Pause").click();
   await draft.fill("");
 
-  const second = await upload(page, await revisedFile.body(), true);
+  const note = "Shorten the kick before the snare.";
+  await page.getByLabel("Playback position", { exact: true }).fill("2");
+  await button(page, "Note at 0:02").click();
+  await draft.fill(note);
+  await button(page, "Post note").click();
+  await page.locator(".comment").filter({ hasText: note }).waitFor();
+
+  const revisedAudio = await revisedFile.body();
+  const second = await upload(page, revisedAudio, true);
   assert.ok(second && second !== first);
+  await checkTrackSheet(page, { first, second, note, revisedAudio });
   await page.reload();
   await button(approval, "Open approved mix").waitFor();
   assert.match(await approval.innerText(), /Rough bounce · Mix 1/);
@@ -90,12 +100,73 @@ async function check(page) {
   assert.equal(await button(approval, "Open approved mix").count(), 0);
 }
 
+async function checkTrackSheet(page, { first, second, note, revisedAudio }) {
+  const library = button(page, "Guest library");
+  await library.click();
+  const sheet = page.getByRole("list", { name: "Producer track sheet" });
+  const row = sheet.getByRole("listitem", { name: "Relay", exact: true });
+  const feedback = row.getByRole("button", { name: new RegExp(note) });
+  await feedback.waitFor();
+  assert.match(await row.innerText(), /1 open note/i);
+  assert.match(await row.getByRole("button", { name: /^Open Approved · Mix / }).innerText(), /Mix 1/);
+
+  // Verify the recording heard, including when both mix display names are identical.
+  const play = row.getByRole("button", { name: /^Play /i });
+  await play.click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("audio")).some(el => !el.paused && el.currentTime > 0));
+  assert.equal(new URL(page.url()).searchParams.get("track"), null);
+  const preview = page.locator("audio").first();
+  const digest = await preview.evaluate(async element => {
+    const response = await fetch(element.currentSrc);
+    const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
+  });
+  assert.equal(digest, createHash("sha256").update(revisedAudio).digest("hex"));
+
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1366, 850]]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.ok(await preview.evaluate(el => !el.paused));
+  }
+  const pause = row.getByRole("button", { name: /^Pause /i });
+  await pause.focus();
+  await page.keyboard.press("Enter");
+  await play.waitFor();
+  await button(row, "2 mixes").click();
+  await row.getByRole("list", { name: "Mix history for Relay" }).getByRole("button", { name: /Mix 2.*Latest/ }).waitFor();
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  for (const [mode, width] of [["dark", 1366], ["light", 390]]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ colorScheme: mode });
+    await page.waitForFunction(expected => document.documentElement.dataset.mode === expected, mode);
+    const violations = await sheet.evaluate(async element => {
+      const result = await window.axe.run(element);
+      return result.violations.map(rule => ({ id: rule.id, targets: rule.nodes.map(node => node.target) }));
+    });
+    assert.deepEqual(violations, [], "Accessibility issues in the " + mode + " track sheet");
+  }
+  await feedback.click();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), first);
+  await page.waitForFunction(() => {
+    const audio = document.querySelector("audio");
+    return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - 2) < .1;
+  });
+  await library.click();
+  await button(row, "Open track Relay").click();
+  // The default track action returns to the latest version.
+  await page.getByRole("button", { name: "Open approved mix", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), second);
+}
+
 async function main() {
   const browser = await ({ chromium, firefox, webkit }[engine]).launch({
     executablePath: process.env.BROWSER_EXECUTABLE || undefined,
   });
   try {
     const page = await browser.newPage({ viewport: { width: 922, height: 850 } });
+    await page.addInitScript(() => {
+      localStorage.setItem("afterbounce.appearance.v1", JSON.stringify({ mode: "system", palette: "amber" }));
+    });
     const errors = [], remoteCalls = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", request => {
@@ -106,7 +177,7 @@ async function main() {
     await check(page);
     assert.deepEqual(errors, []);
     assert.deepEqual(remoteCalls, []);
-    console.log("Passed exact-mix guest approval, persisted revision changes, playback and unsent-note protection.");
+    console.log("Passed library preview audio identity, responsive playback, original feedback cues, exact-mix approval and draft protection.");
   } finally {
     await browser.close();
   }
