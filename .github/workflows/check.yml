@@ -17,7 +17,11 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
       - run: npm test
-      - name: Build and check signed-out access
+      - name: Install the responsive test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-qa" --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1
+          node "$RUNNER_TEMP/browser-qa/node_modules/playwright-core/cli.js" install --with-deps --only-shell chromium
+      - name: Build and check signed-out workflows
         env:
           AFTERBOUNCE_MODE: hosted
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -31,3 +35,6 @@ jobs:
           curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
             --output /dev/null http://127.0.0.1:3259/login
           node scripts/check-signed-out.mjs http://127.0.0.1:3259
+          export NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules"
+          node scripts/check-responsive.cjs http://127.0.0.1:3259 chromium dark
+          node scripts/check-responsive.cjs http://127.0.0.1:3259 chromium light

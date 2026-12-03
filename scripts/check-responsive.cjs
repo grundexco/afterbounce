@@ -59,20 +59,27 @@ async function guestChecks(page) {
     await reach(page.getByLabel("Sort tracks", { exact: true }));
     await reach(row);
   }
-  await resize(page, [922, 800], "open account menu");
+  await row.click();
+  await page.getByRole("heading", { name: "Relay", exact: true }).waitFor();
+  await resize(page, [922, 375], "scrolled mix");
+  await page.evaluate(() => window.scrollTo(0, 320));
   const trigger = page.getByRole("button", { name: /^Account menu for/ });
   await trigger.focus();
   await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Account actions" });
   const profile = menu.getByRole("menuitem", { name: "Producer profile", exact: true });
-  for (const size of [[390, 844], [568, 320], [922, 375], [1440, 900]]) {
+  await profile.waitFor();
+  assert.ok(await page.evaluate(() => scrollY > 100), "Start on a scrolled mix");
+  for (const size of [[390, 360], [568, 320], [922, 375], [1440, 900]]) {
     await resize(page, size, "open account menu");
+    const bounds = await profile.boundingBox();
+    assert.ok(bounds && bounds.y >= -1 && bounds.y + bounds.height <= size[1] + 1,
+      "Focused menu item is offscreen after resizing to " + size.join("×"));
     await reach(profile);
     assert.ok(await profile.evaluate(node => node === document.activeElement), "Keyboard focus lost during account menu resize");
   }
   await page.keyboard.press("Escape");
   assert.ok(await trigger.evaluate(node => node === document.activeElement), "Escape should restore account trigger focus");
-  await row.click();
 
   const draft = page.getByRole("textbox", { name: "Comment" });
   await page.getByRole("textbox", { name: "Your name" }).fill("Resize tester");
