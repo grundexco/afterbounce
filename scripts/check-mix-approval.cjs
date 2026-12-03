@@ -48,16 +48,27 @@ async function check(page) {
   await draft.fill("");
 
   const note = "Shorten the kick before the snare.";
-  await page.getByLabel("Playback position", { exact: true }).fill("2");
-  await button(page, "Note at 0:02").click();
-  await draft.fill(note);
-  await button(page, "Post note").click();
-  await page.locator(".comment").filter({ hasText: note }).waitFor();
+  const laterNote = "Lift the bass after the pickup.";
+  for (const [time, body] of [[2, note], [4, laterNote]]) {
+    await page.getByLabel("Playback position", { exact: true }).fill(String(time));
+    await button(page, "Note at 0:0" + time).click();
+    await draft.fill(body);
+    await button(page, "Post note").click();
+    await page.locator(".comment").filter({ hasText: body }).waitFor();
+  }
+
+  const toast = page.locator(".toast[role=status]");
+  await toast.waitFor();
+  assert.ok(await toast.evaluate(status => {
+    const { left, top, width, height } = status.getBoundingClientRect();
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+    return hit && !status.contains(hit);
+  }), "A save confirmation intercepted the controls underneath it");
 
   const revisedAudio = await revisedFile.body();
   const second = await upload(page, revisedAudio, true);
   assert.ok(second && second !== first);
-  await checkTrackSheet(page, { first, second, note, revisedAudio });
+  await checkTrackSheet(page, { first, second, note, laterNote, revisedAudio });
   await page.reload();
   await button(approval, "Open approved mix").waitFor();
   assert.match(await approval.innerText(), /Rough bounce · Mix 1/);
@@ -100,7 +111,7 @@ async function check(page) {
   assert.equal(await button(approval, "Open approved mix").count(), 0);
 }
 
-async function checkTrackSheet(page, { first, second, note, revisedAudio }) {
+async function checkTrackSheet(page, { first, second, note, laterNote, revisedAudio }) {
   const library = button(page, "Guest library");
   await library.click();
   const sheet = page.getByRole("list", { name: "Producer track sheet" });
@@ -108,7 +119,7 @@ async function checkTrackSheet(page, { first, second, note, revisedAudio }) {
   const feedback = row.getByRole("button", { name: new RegExp(note) });
   await feedback.waitFor();
   assert.match(await feedback.innerText(), /Mix 1 · Earlier recording/);
-  assert.match(await row.innerText(), /1 open note/i);
+  assert.match(await row.innerText(), /2 open notes/i);
   assert.match(await row.getByRole("button", { name: /^Open Approved · Mix / }).innerText(), /Mix 1/);
 
   // Verify the recording heard, including when both mix display names are identical.
@@ -153,6 +164,66 @@ async function checkTrackSheet(page, { first, second, note, revisedAudio }) {
     return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - 2) < .1;
   });
   await library.click();
+  await feedback.and(page.locator(":focus")).waitFor();
+
+  const more = row.locator("summary").filter({ hasText: "1 more note" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const later = row.getByRole("button", { name: new RegExp(laterNote) });
+  await later.focus();
+  await page.keyboard.press("Enter");
+  const comment = page.locator(".comment").filter({ hasText: laterNote });
+  const cue = comment.locator(".timestamp");
+  await cue.and(page.locator(":focus")).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), first);
+  await page.waitForFunction(() => {
+    const audio = document.querySelector("audio");
+    return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - 4) < .1;
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const control of [cue, button(comment, "Resolve note")]) {
+    const bounds = await control.boundingBox();
+    assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, "Feedback control needs a 44px touch target");
+  }
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goBack();
+  await later.and(page.locator(":focus")).waitFor();
+  await page.goForward();
+  await cue.and(page.locator(":focus")).waitFor();
+  // Firefox's automation reload can start a fresh navigation entry. Exercise a browser reload.
+  await Promise.all([
+    page.waitForEvent("domcontentloaded"),
+    page.evaluate(() => window.location.reload()),
+  ]);
+  await cue.and(page.locator(":focus")).waitFor();
+  const returnToSheet = button(page, "Back to track sheet");
+  await returnToSheet.waitFor();
+  assert.ok((await returnToSheet.boundingBox()).height >= 44);
+  const copied = await page.context().newPage();
+  try {
+    await copied.goto(page.url());
+    await copied.locator(".comment").filter({ hasText: laterNote }).locator(".timestamp:focus").waitFor();
+    assert.equal(await button(copied, "Back to track sheet").count(), 0);
+  } finally {
+    await copied.close();
+  }
+  const draft = page.getByRole("textbox", { name: "Comment", exact: true });
+  await draft.fill("Check this against the next print.");
+  page.once("dialog", prompt => prompt.dismiss());
+  await returnToSheet.click();
+  assert.equal(await draft.inputValue(), "Check this against the next print.");
+  assert.equal(new URL(page.url()).searchParams.get("mix"), first);
+  await draft.fill("");
+  await returnToSheet.click();
+  await later.and(page.locator(":focus")).waitFor();
+
+  // Once the cue is resolved it no longer has a button in the library.
+  await page.keyboard.press("Enter");
+  await button(comment, "Resolve note").click();
+  await comment.waitFor({ state: "hidden" });
+  await library.click();
+  await button(row, "Open track Relay").and(page.locator(":focus")).waitFor();
+  assert.equal(await later.count(), 0);
   await button(row, "Open track Relay").click();
   // The default track action returns to the latest version.
   await page.getByRole("button", { name: "Open approved mix", exact: true }).waitFor();
@@ -164,7 +235,8 @@ async function main() {
     executablePath: process.env.BROWSER_EXECUTABLE || undefined,
   });
   try {
-    const page = await browser.newPage({ viewport: { width: 922, height: 850 } });
+    const context = await browser.newContext({ viewport: { width: 922, height: 850 } });
+    const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("afterbounce.appearance.v1", JSON.stringify({ mode: "system", palette: "amber" }));
     });
@@ -178,7 +250,7 @@ async function main() {
     await check(page);
     assert.deepEqual(errors, []);
     assert.deepEqual(remoteCalls, []);
-    console.log("Passed library preview audio identity, responsive playback, original feedback cues, exact-mix approval and draft protection.");
+    console.log("Passed library preview audio identity, responsive playback, original feedback cues and return focus, exact-mix approval and draft protection.");
   } finally {
     await browser.close();
   }
