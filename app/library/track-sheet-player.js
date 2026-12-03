@@ -258,6 +258,7 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playe
       </span>
       {showTimeline && version.comments?.length > 0 && (
         <TimelineComments key={id} comments={version.comments} duration={duration}
+          playbackTime={state.phase === "playing" ? shownTime : null}
           formatTime={preciseTime} onSelect={note => playFrom(note.time)} />
       )}
       {state.message && <span className="sheet-player-message" role="status">{state.message}</span>}

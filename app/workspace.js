@@ -1776,7 +1776,7 @@ export default function Workspace({
                           />
                         </div>
                         <TimelineComments key={version.id} comments={version.comments} duration={version.duration}
-                          activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
+                          playbackTime={playing ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
                       </div>
                       {activeNote && (
                         <section className="cue-readout" aria-label="Selected note" aria-describedby="selected-note-time selected-note-author"

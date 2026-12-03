@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { groupTimelineComments, markerSize } from "../../lib/timeline-comments.mjs";
+import { groupTimelineComments, markerSize, playbackComment } from "../../lib/timeline-comments.mjs";
 import "./timeline-comments.css";
 
 function initials(name) {
@@ -27,7 +27,7 @@ function cueLeader(group, width, duration) {
     ` M${left} 5.5H${right} M${center} 5.5V12`;
 }
 
-export default function TimelineComments({ comments, duration, activeNoteId, onSelect, formatTime }) {
+export default function TimelineComments({ comments, duration, playbackTime, activeNoteId, onSelect, formatTime }) {
   const region = useRef(null);
   const rail = useRef(null);
   const panel = useRef(null);
@@ -35,10 +35,14 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
   const resizingMarker = useRef(null);
   const [width, setWidth] = useState(0);
   const [openId, setOpenId] = useState(null);
+  const [hoverOnly, setHoverOnly] = useState(false);
   const previewId = useId();
   const hasNotes = comments.length > 0;
   const groups = useMemo(() => groupTimelineComments(comments, duration, width), [comments, duration, width]);
   const openGroup = openId && groups.find(group => group.notes.some(note => note.id === openId));
+
+  const cue = openGroup ? null : playbackComment(groups, playbackTime);
+  const caption = cue && cue.note.id !== activeNoteId ? cue : null;
 
   useLayoutEffect(() => {
     const el = rail.current;
@@ -87,6 +91,7 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
   }, [openId]);
 
   function openList(group) {
+    setHoverOnly(false);
     const first = group.notes[0];
     if (openGroup === group) panel.current?.querySelector("button[data-cue]")?.focus();
     else {
@@ -118,6 +123,10 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
   if (!hasNotes) return null;
   return (
     <section className="timeline-notes" aria-label="Timeline comments" ref={region}
+      onPointerLeave={event => {
+        if (event.pointerType === "mouse" && hoverOnly) setOpenId(null);
+      }}
+      onFocus={() => setHoverOnly(false)}
       onKeyDown={event => {
         if (event.key === "Escape" && openGroup) {
           event.preventDefault();
@@ -132,9 +141,15 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
             <button key={first.id} className="timeline-marker" type="button" style={{ left: group.x }}
               aria-label={count === 1 ? `Hear ${first.author}’s note at ${formatTime(first.time)}` :
                 `${count} timeline notes near ${formatTime(first.time)}`}
-              data-marker-cue={first.id} aria-expanded={expanded || false} aria-controls={expanded ? previewId : undefined}
+              data-marker-cue={first.id} data-at-playhead={caption?.group === group || undefined}
+              aria-expanded={expanded || false} aria-controls={expanded ? previewId : undefined}
               aria-current={group.notes.some(note => note.id === activeNoteId) || undefined}
-              onPointerEnter={event => { if (event.pointerType === "mouse" && !panel.current?.contains(document.activeElement)) setOpenId(first.id); }}
+              onPointerEnter={event => {
+                if (event.pointerType === "mouse" && !panel.current?.contains(document.activeElement)) {
+                  setHoverOnly(!region.current.contains(document.activeElement));
+                  setOpenId(first.id);
+                }
+              }}
               onFocus={() => setOpenId(first.id)}
               onKeyDown={event => markerKeys(event, index)}
               onClick={event => {
@@ -148,9 +163,20 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
             </button>
           );
         })}
+        {caption && (
+          <div className="timeline-caption" role="note" aria-label="Comment at playhead"
+            style={{ "--cue-position": (100 * caption.group.x / width) + "%" }}>
+            <div className="timeline-caption-source">
+              <time>{formatTime(caption.note.time)}</time>
+              <strong>{caption.note.author}</strong>
+              {caption.count > 1 && <span aria-label={caption.count - 1 + " more at this time"}>+{caption.count - 1}</span>}
+            </div>
+            <span className="timeline-caption-body">{excerpt(caption.note.body)}</span>
+          </div>
+        )}
       </div>
       {openGroup && (
-        <div id={previewId} className="timeline-preview" ref={panel}>
+        <div id={previewId} className="timeline-preview" data-hover-only={hoverOnly || undefined} ref={panel}>
           <div className="timeline-preview-head">
             <strong>{openGroup.notes.length === 1 ? "Timeline note" : openGroup.notes.length + " timeline notes"}</strong>
             <button type="button" className="timeline-close" onClick={close} aria-label="Close timeline notes">×</button>

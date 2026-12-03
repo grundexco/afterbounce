@@ -11,6 +11,7 @@ async function main() {
   try {
     const owner = await browser.newPage();
     const listener = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await listener.addInitScript(() => localStorage.setItem("afterbounce.appearance.v1", JSON.stringify({ mode: "system" })));
     listener.setDefaultTimeout(10000);
     const errors = [];
     listener.on("pageerror", error => errors.push(error.message));
@@ -25,7 +26,7 @@ async function main() {
     const specimens = [
       ["Start", 0, "Intro"], ["Kick", 9, "Shorten this kick."],
       ["Snare", 9, "Keep the snare."], ["Bass", 9.5, "Move the bass here."],
-      ["Resize", 10.4, "A separate desktop cue."], ["Outro", duration, "Last frame"],
+      ["Resize", 10.4, "A separate desktop cue. Keep the release on the snare short enough for the next kick to come through clearly."], ["Outro", duration, "Last frame"],
     ];
     for (const [author, time, body] of specimens) {
       const saved = await request.post(api("versions/" + mix + "/comments"), { data: { author, time, body } });
@@ -41,6 +42,49 @@ async function main() {
     const end = timeline.getByRole("button", { name: /^Hear Outro’s note at / });
     await opening.waitFor();
     await listener.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+    const caption = timeline.getByRole("note", { name: "Comment at playhead" });
+    const seek = listener.getByRole("slider", { name: "Playback position" });
+    const play = listener.getByRole("button", { name: "Play", exact: true });
+    const pause = listener.getByRole("button", { name: "Pause", exact: true });
+    assert.equal(await caption.count(), 0);
+    // This exercises the media clock on runners without an audio output device.
+    await listener.locator("audio").evaluate(el => { el.muted = true; el.playbackRate = 0.5; });
+    await seek.fill("9");
+    await play.click();
+    await caption.getByText("Shorten this kick.", { exact: true }).or(caption.getByText("Keep the snare.", { exact: true })).waitFor();
+    assert.equal(await caption.getByText("+1").count(), 1, "Simultaneous notes lost their count");
+    for (const [mode, width] of [["dark", 390], ["light", 320]]) {
+      await listener.setViewportSize({ width, height: 844 });
+      await listener.emulateMedia({ colorScheme: mode });
+      await listener.waitForFunction(expected => document.documentElement.dataset.mode === expected, mode);
+      await seek.fill("9.5");
+      await caption.getByText("Move the bass here.", { exact: true }).waitFor();
+      const bubble = await caption.boundingBox();
+      const wave = await seek.boundingBox();
+      assert.ok(bubble.width < wave.width * 0.75, "Short comments should leave the waveform visible");
+      assert.ok(bubble.x >= wave.x - 1 && bubble.x + bubble.width <= wave.x + wave.width + 1);
+      assert.ok(await seek.evaluate((input, point) => document.elementFromPoint(point.x, point.y) === input,
+        { x: bubble.x + bubble.width / 2, y: bubble.y + bubble.height / 2 }), "Caption intercepted waveform seeking");
+    }
+    await seek.fill("10.5");
+    await caption.getByText(/^A separate desktop cue/).waitFor();
+    assert.ok(await caption.locator(".timeline-caption-body").evaluate(el => el.scrollWidth > el.clientWidth));
+    assert.ok(await listener.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await seek.fill("3");
+    await caption.getByText("Intro", { exact: true }).waitFor();
+    await seek.fill("6");
+    await caption.waitFor({ state: "detached" });
+    await seek.fill("9.5");
+    await caption.waitFor();
+    await cluster.hover();
+    await timeline.getByText("Move the bass here.", { exact: true }).waitFor();
+    assert.equal(await caption.count(), 0, "An automatic caption covered the manual preview");
+    await listener.mouse.move(1, 1);
+    await caption.waitFor();
+    assert.equal(await timeline.locator(".timeline-preview").count(), 0, "A hover-only preview stayed pinned after leaving the rail");
+    await pause.click();
+    await seek.fill("0");
+    await listener.locator("audio").evaluate(el => { el.playbackRate = 1; });
     await opening.focus();
     await timeline.getByText("Intro", { exact: true }).waitFor();
     await opening.press("ArrowRight");
@@ -65,7 +109,6 @@ async function main() {
     await listener.getByRole("button", { name: "Pause", exact: true }).tap();
     assert.equal(await listener.getByRole("link", { name: /make visualizer/i }).count(), 0,
       "Selecting a listener note must not expose producer studio actions");
-    const seek = listener.getByRole("slider", { name: "Playback position" });
     const range = await seek.boundingBox(), lane = await timeline.locator(".timeline-note-rail").boundingBox();
     assert.ok(range.y + range.height <= lane.y + 1, "Note targets overlap the seek range");
     await seek.fill("8");
@@ -92,9 +135,24 @@ async function main() {
     await separate.waitFor();
     await resizeRow.and(listener.locator(":focus")).waitFor();
     await seek.focus();
+    // Let WebKit paint the expanded lane before immediately shrinking it again.
+    await listener.locator(".mix-display").screenshot();
     await listener.setViewportSize({ width: 320, height: 568 });
+    await listener.locator(".mix-display").screenshot();
     await cluster.waitFor();
     await seek.and(listener.locator(":focus")).waitFor();
+    const sheetPage = await browser.newPage();
+    await sheetPage.goto(origin.href);
+    const row = sheetPage.getByRole("listitem", { name: track.title, exact: true })
+      .filter({ has: sheetPage.locator("#library-row-" + trackId) });
+    const rowCaption = row.getByRole("note", { name: "Comment at playhead" });
+    await sheetPage.locator("audio").evaluate(el => { el.muted = true; });
+    await row.getByRole("button", { name: "Play latest mix of " + track.title }).click();
+    await row.getByRole("slider").fill("9.5");
+    await rowCaption.getByText("Move the bass here.", { exact: true }).waitFor();
+    await row.getByRole("button", { name: "Pause latest mix of " + track.title }).click();
+    await rowCaption.waitFor({ state: "detached" });
+    await sheetPage.close();
     const revisionAudio = await request.get(new URL("/demo/audio/revision", origin).href);
     const revisedMix = await upload(owner, await revisionAudio.body(), true);
     assert.notEqual(revisedMix, mix);
@@ -109,7 +167,7 @@ async function main() {
       return el && !el.paused && new URL(el.currentSrc).pathname.endsWith("/" + id) && el.currentTime < 1;
     }, mix);
     assert.deepEqual(errors, []);
-    console.log("Passed timeline grouping, keyboard and touch preview, source-bound replay, endpoint controls and seek geometry.");
+    console.log("Passed playhead comments on shared and library waveforms, timeline grouping, keyboard and touch preview, source-bound replay, endpoint controls and seek geometry.");
   } finally {
     await browser.close();
   }

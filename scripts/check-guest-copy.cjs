@@ -275,7 +275,10 @@ async function checkGuestCopy(page, origin, signIn) {
     await listener.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
     const publicAudio = await listener.locator("audio").evaluate(el => el.currentSrc);
     assert.equal(digest(await checkedBody(listener, publicAudio)), hashes[0]);
+    await listener.getByLabel("Playback position", { exact: true }).fill(String(latest.comments[0].time));
     await button(listener, "Play").press("Enter");
+    const caption = listener.getByRole("note", { name: "Comment at playhead" });
+    await caption.getByText(latest.comments[0].body, { exact: true }).waitFor();
     await listener.waitForFunction(() => !document.querySelector("audio").paused);
     await button(listener, "Pause").click();
     await page.bringToFront();
