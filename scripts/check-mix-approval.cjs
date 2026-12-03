@@ -90,7 +90,11 @@ async function check(page, origin) {
   await button(approval, "Remove approval").waitFor();
   assert.equal(new URL(page.url()).searchParams.get("mix"), second);
 
-  const third = await upload(page, await revisedFile.body(), true);
+  // A one-second print cannot audition an older note at 0:02.
+  const shortPrint = Buffer.from(revisedAudio.subarray(0, 44 + revisedAudio.readUInt32LE(28)));
+  shortPrint.writeUInt32LE(shortPrint.length - 8, 4);
+  shortPrint.writeUInt32LE(shortPrint.length - 44, 40);
+  const third = await upload(page, shortPrint, true);
   assert.notEqual(third, second);
   const history = page.getByRole("group", { name: "Mix history" });
   await history.getByRole("button", { name: /Rough bounce · Mix 1/ }).focus();
@@ -107,6 +111,21 @@ async function check(page, origin) {
   await page.reload();
   await button(approval, "Approve this mix").waitFor();
   assert.equal(await button(approval, "Open approved mix").count(), 0);
+  await button(page, "Guest library").click();
+  const row = page.getByRole("listitem", { name: "Relay", exact: true });
+  const oldNote = row.getByRole("button", { name: new RegExp(note) });
+  await oldNote.waitFor();
+  assert.equal(await row.getByRole("button", { name: /^Hear latest at / }).count(), 0);
+  await oldNote.click();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), first);
+}
+
+async function audioDigest(audio) {
+  return audio.evaluate(async element => {
+    const response = await fetch(element.currentSrc);
+    const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
+  });
 }
 
 async function checkTrackSheet(page, { first, second, note, laterNote, revisedAudio }) {
@@ -126,12 +145,8 @@ async function checkTrackSheet(page, { first, second, note, laterNote, revisedAu
   await page.waitForFunction(() => Array.from(document.querySelectorAll("audio")).some(el => !el.paused && el.currentTime > 0));
   assert.equal(new URL(page.url()).searchParams.get("track"), null);
   const preview = page.locator("audio").first();
-  const digest = await preview.evaluate(async element => {
-    const response = await fetch(element.currentSrc);
-    const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
-    return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
-  });
-  assert.equal(digest, createHash("sha256").update(revisedAudio).digest("hex"));
+  const revisedDigest = createHash("sha256").update(revisedAudio).digest("hex");
+  assert.equal(await audioDigest(preview), revisedDigest);
 
   for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1366, 850]]) {
     await page.setViewportSize({ width, height });
@@ -168,6 +183,32 @@ async function checkTrackSheet(page, { first, second, note, laterNote, revisedAu
   await more.focus();
   await page.keyboard.press("Enter");
   const later = row.getByRole("button", { name: new RegExp(laterNote) });
+  const audition = button(row, "Hear latest at 0:04");
+  const libraryUrl = page.url();
+  await page.setViewportSize({ width: 320, height: 568 });
+  const target = await audition.boundingBox();
+  assert.ok(target && target.width >= 44 && target.height >= 44, "Latest-mix audition needs a 44px touch target");
+  // Start directly at the cue, then restart it while the same recording is playing.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await audition.focus();
+    await page.keyboard.press("Enter");
+    if (!attempt) {
+      await page.waitForFunction(() => {
+        const audio = document.querySelector("audio");
+        return !audio.paused && audio.readyState >= 2 && audio.currentTime > 0;
+      });
+      assert.ok(await preview.evaluate(el => el.currentTime >= 3.95), "The revision started before the note's timestamp");
+    }
+    await page.waitForFunction(() => {
+      const audio = document.querySelector("audio");
+      return !audio.paused && audio.currentTime >= 4 && audio.currentTime < 4.6;
+    }, undefined, { timeout: 2500 });
+    assert.equal(await audioDigest(preview), revisedDigest);
+    await audition.and(page.locator(":focus")).waitFor();
+    assert.equal(page.url(), libraryUrl);
+    if (!attempt) await page.waitForFunction(() => document.querySelector("audio").currentTime > 4.7);
+  }
+  assert.match(await later.innerText(), /Mix 1 · Earlier recording/);
   await later.focus();
   await page.keyboard.press("Enter");
   const comment = page.locator(".comment").filter({ hasText: laterNote });
@@ -250,7 +291,7 @@ async function main() {
     await check(page, origin);
     assert.deepEqual(errors, []);
     assert.deepEqual(remoteCalls, []);
-    console.log("Passed library preview audio identity, responsive playback, original feedback cues and return focus, exact-mix approval and draft protection.");
+    console.log("Passed latest-mix auditions from earlier feedback, short revision handling, original note cues, keyboard focus, responsive playback and mix approval.");
   } finally {
     await browser.close();
   }
