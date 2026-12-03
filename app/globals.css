@@ -618,7 +618,7 @@ h1 {
 .feedback-link {
   display: block;
   padding: 6px 0;
-  min-height: 36px;
+  min-height: 44px;
   color: var(--mint);
   font-size: 13px;
   font-weight: 550;
@@ -1213,6 +1213,7 @@ dialog::backdrop {
   font-size: 13px;
 }
 .toast {
+  pointer-events: none;
   position: fixed;
   bottom: 24px;
   left: 50%;
