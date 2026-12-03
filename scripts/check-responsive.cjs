@@ -115,8 +115,9 @@ async function guestChecks(page) {
   await dialog.getByLabel("Project name").fill(project);
   await button(dialog, "Create project").click();
   await dialog.waitFor({ state: "hidden" });
-  const folder = page.locator(".track-folder");
-  assert.equal(await folder.innerText(), project);
+  // The dialog can close while the refreshed project list is still rendering.
+  const folder = page.locator(".track-folder").and(button(page, project));
+  await folder.waitFor();
   for (const size of [[320, 568], [761, 768], [922, 900]]) {
     await resize(page, size, "mix filed in a long project");
     await reach(folder);
