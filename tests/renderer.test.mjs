@@ -17,12 +17,16 @@ function canvas() {
     calls,
     font: "10px sans-serif",
     createLinearGradient() { return new Gradient(); },
+    createRadialGradient() { return new Gradient(); },
     measureText(text) {
       const size = Number(this.font.match(/([\d.]+)px/)?.[1] || 10);
       return { width: String(text).length * size * 0.55 };
     },
   };
   for (const name of [
+    "translate",
+    "scale",
+    "transform",
     "save",
     "restore",
     "clearRect",
@@ -147,4 +151,23 @@ test("empty audio and invalid dimensions are safe; hidden titles do not leak", (
       (c) => c[0] === "fillText" && c[1] === "Hidden private title",
     ),
   );
+});
+
+test("Halation exposes distinct bands and the waveform while zero intensity holds the image still", () => {
+  const silence = new Uint8Array(128), flat = new Uint8Array(128).fill(128);
+  function exposure(frequencyData, timeData = flat, intensity = 0.7, time = 0) {
+    const ctx = canvas();
+    drawVisualizer(ctx, { width: 160, height: 96, artOnly: true, frequencyData, timeData, time,
+      settings: { style: "halation", intensity } });
+    return ctx.calls;
+  }
+  const neutral = exposure(silence);
+  for (const [start, end] of [[0, 7], [7, 40], [40, 128]]) {
+    const spectrum = silence.slice();
+    spectrum.fill(200, start, end);
+    assert.notDeepEqual(exposure(spectrum), neutral);
+  }
+  const waveform = Uint8Array.from(flat, (_, i) => 128 + 70 * Math.sin(i / 4));
+  assert.notDeepEqual(exposure(silence, waveform), neutral);
+  assert.deepEqual(exposure(silence, flat, 0), exposure(silence.map(() => 220), waveform, 0, 12));
 });
