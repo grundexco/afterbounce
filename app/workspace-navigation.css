@@ -93,6 +93,10 @@
     top: auto;
     margin-top: 5px;
   }
+  .producer-shell > .identity-menu:focus-within {
+    position: sticky;
+    top: 5px;
+  }
   .producer-shell .topbar {
     padding-inline: max(12px, env(safe-area-inset-left)) calc(var(--rail-inset) + 52px);
     gap: 6px;
