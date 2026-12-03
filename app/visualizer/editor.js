@@ -299,6 +299,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [animate, setAnimate] = useState(false),
     [rangeEditing, setRangeEditing] = useState({}),
     [rangeEpoch, setRangeEpoch] = useState(0);
+  const playbackRequest = useRef(null);
   const audio = useRef(null),
     canvas = useRef(null),
     transport = useRef(null),
@@ -472,7 +473,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         if (active) setTrack(updated);
       } catch (error) {
         if (active && guest && error.status === 404) {
-          audio.current?.pause();
+          pausePreview();
           setError("This mix was removed from the guest library in another tab.");
           setTrack(null);
           setDraft(null);
@@ -499,6 +500,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }, [dirty]);
   useEffect(
     () => () => {
+      playbackRequest.current = null;
       context.current?.close();
     },
     [],
@@ -508,8 +510,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }, [volume, loading]);
   useEffect(() => {
     const hidden = () => {
-      if (document.hidden && audio.current && !audio.current.paused) {
-        audio.current.pause();
+      if (document.hidden && playbackRequest.current) {
+        pausePreview();
         setNotice("Preview paused while you were away.");
       }
     };
@@ -530,7 +532,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           if (latest.current.loop) {
             el.currentTime = previewStart;
           } else {
-            el.pause();
+            pausePreview();
             el.currentTime = previewEnd;
           }
         }
@@ -606,7 +608,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }
   function adjustTransferredHook() {
     if (auditionMix) {
-      audio.current?.pause();
+      pausePreview();
       choosePreview(false);
     }
     hookLayout.focusStart();
@@ -641,13 +643,28 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     setRangeEpoch((epoch) => epoch + 1);
     updateRange(range);
   }
+  function pausePreview() {
+    playbackRequest.current = null;
+    audio.current?.pause();
+  }
   async function play() {
-    try {
-      const el = audio.current;
-      if (!el.paused) {
-        el.pause();
+    const el = audio.current;
+    if (!el) return;
+    if (playbackRequest.current || !el.paused) {
+      pausePreview();
+      return;
+    }
+    if (!auditionMix) {
+      const invalidTime = hookStartField.current?.closest(".hook-controls")
+        ?.querySelector('input[aria-invalid="true"]');
+      if (invalidTime) {
+        invalidTime.focus();
         return;
       }
+    }
+    const request = Symbol();
+    playbackRequest.current = request;
+    try {
       if (!context.current) {
         const ac = new window.AudioContext();
         context.current = ac;
@@ -662,11 +679,14 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         wave.current = new Uint8Array(an.fftSize);
       }
       await context.current.resume();
+      if (playbackRequest.current !== request || audio.current !== el) return;
       if (el.currentTime < previewStart || el.currentTime >= previewEnd - 0.05)
         seek(previewStart);
       await el.play();
-      setError("");
+      if (playbackRequest.current === request) setError("");
     } catch {
+      if (playbackRequest.current !== request) return;
+      playbackRequest.current = null;
       setError(
         "Playback could not start. Try again, or reopen this mix from your library.",
       );
@@ -772,22 +792,39 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         onLoadedMetadata={(e) => {
           e.currentTarget.currentTime = draft.start;
         }}
-        onPlay={() => setPlaying(true)}
-        onPause={(e) => {
+        onPlay={e => {
+          if (playbackRequest.current && !e.currentTarget.paused) setPlaying(true);
+        }}
+        onPause={e => {
+          const el = e.currentTarget;
+          if (!el.paused) return;
+          if (!el.ended) playbackRequest.current = null;
           setPlaying(false);
-          setTime(e.currentTarget.currentTime);
+          setTime(el.currentTime);
         }}
-        onEnded={() => {
-          if (loop && !auditionMix) {
-            audio.current.currentTime = draft.start;
-            audio.current.play().catch(() => setPlaying(false));
-          } else setPlaying(false);
+        onEnded={e => {
+          const el = e.currentTarget;
+          const request = playbackRequest.current;
+          // WebKit can dispatch an old ended event after a manual pause or seek.
+          if (!request || !el.ended) return;
+          if (loop && !auditionMix && !document.hidden) {
+            el.currentTime = draft.start;
+            el.play().catch(() => {
+              if (playbackRequest.current === request) {
+                playbackRequest.current = null;
+                setPlaying(false);
+              }
+            });
+          } else {
+            playbackRequest.current = null;
+            setPlaying(false);
+          }
         }}
-        onError={() =>
-          setError(
-            "The source audio could not load. Your saved settings are still available.",
-          )
-        }
+        onError={() => {
+          playbackRequest.current = null;
+          setPlaying(false);
+          setError("The source audio could not load. Your saved settings are still available.");
+        }}
       />
       <header className="studio-header" data-unpinned={hookLayout.unpinHeader || undefined}>
         <a
@@ -1255,7 +1292,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               sourceUrl={guest ? guestSource?.url : "/api/audio/" + version.id}
               dirty={dirty}
               recipe={saved}
-              pausePreview={() => audio.current?.pause()}
+              pausePreview={pausePreview}
             />
           )}
           {!saved && (
