@@ -27,6 +27,7 @@ In the producer library, choose **Add tracks → Use sample audio** to try the c
 - Share a track with a revocable link. Guests can listen and leave named notes without registering. Notes belong to the mix loaded in the player. Selecting its timestamp or waveform marker plays that moment. Opening the same room after a revision loads the latest mix.
 - Uploading a revision makes it current and preserves earlier mixes, comments and visualizers.
 - Open **Make visualizer**, select a hook, and choose a style, palette, frame, intensity and optional title. Drag the waveform handles, enter exact times or choose a length in seconds. When the source mix has a tempo, choose 1, 2, 4 or 8 four-beat bars within its duration. Select **Full mix** to audition beyond the hook. **Set hook at playhead** moves the whole phrase to that point, fitting it inside the recording.
+- To build a hook around feedback, select a note on the waveform or play its timestamp, then choose **Make visualizer from note**. The hook starts at the saved cue on that recording. A cue in the last half-second uses the final playable half-second, or the whole recording if shorter.
 - Save the visualizer, then choose **Export hook video**. Keep the tab visible while the browser records, then download the clip. A supported browser produces MP4 or WebM with the original hook audio. Reopen the recipe after uploading another revision to use the earlier audio and settings.
 
 ## Development

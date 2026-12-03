@@ -308,6 +308,7 @@ export default function Workspace({
     loadSequence = useRef(0),
     leavingNotes = useRef(false),
     noteScope = useRef(null),
+    noteTrigger = useRef(null),
     compareResume = useRef(null),
     auditionStart = useRef(0);
   const activeLocation = useRef("");
@@ -551,6 +552,7 @@ export default function Workspace({
     setNoteTime(null);
     setShowResolved(false);
     setActiveNoteId(null);
+    noteTrigger.current = null;
   }, [version?.id]);
   useEffect(() => {
     if (reviewNoteId && version && version.id === versionId && !reviewCue) {
@@ -913,7 +915,8 @@ export default function Workspace({
     setReviewNoteId(id);
     writeLocation(projectId, filter, track.id, version.id, true, id, returnMix?.id);
   }
-  function selectNote(comment) {
+  function selectNote(comment, trigger) {
+    noteTrigger.current = { id: comment.id, element: trigger };
     rememberCue(comment.resolved && comment.id !== returnMix?.addressed_comment_id ? null : comment.id);
     setActiveNoteId(comment.id);
     const el = audio.current;
@@ -929,6 +932,15 @@ export default function Workspace({
     if (el.paused) startPlayback(el);
   }
   const activeNote = version?.comments.find((c) => c.id === activeNoteId);
+
+  function closeSelectedNote(event) {
+    const origin = noteTrigger.current;
+    const selectedMarker = event.currentTarget.closest(".player")?.querySelector('.timeline-marker[aria-current="true"]');
+    const target = origin?.id === activeNoteId && origin.element?.isConnected ? origin.element : selectedMarker;
+    (target || document.getElementById("note-cue-" + activeNoteId))?.focus();
+    setActiveNoteId(null);
+    rememberCue(null);
+  }
 
   function togglePlay() {
     const el = audio.current;
@@ -1692,22 +1704,24 @@ export default function Workspace({
                           activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
                       </div>
                       {activeNote && (
-                        <div className="cue-readout" aria-label="Selected note">
+                        <section className="cue-readout" aria-label="Selected note">
                           <time>{noteTimestamp(activeNote.time)}</time>
-                          <p>
-                            <strong>{activeNote.author}</strong>{" "}
-                            {activeNote.body}
-                          </p>
+                          <strong>{activeNote.author}</strong>
                           <button
+                            type="button"
                             aria-label="Close selected note"
-                            onClick={() => {
-                              setActiveNoteId(null);
-                              rememberCue(null);
-                            }}
+                            onClick={closeSelectedNote}
                           >
                             <Icon name="close" size={15} />
                           </button>
-                        </div>
+                          <p tabIndex={0}>{activeNote.body}</p>
+                          {!shared && (
+                            <a className="cue-studio-link" href={studioLink(version.id, { note: activeNote.id })}
+                              onClick={guardLeave}>
+                              Make visualizer from note <span aria-hidden="true">↗</span>
+                            </a>
+                          )}
+                        </section>
                       )}
                       <div className="transport">
                         <button
@@ -1956,7 +1970,7 @@ export default function Workspace({
                                     id={"note-cue-" + c.id}
                                     aria-label={"Play note at " + noteTimestamp(c.time)}
                                     aria-describedby={"note-text-" + c.id}
-                                    onClick={() => selectNote(c)}
+                                    onClick={event => selectNote(c, event.currentTarget)}
                                   >
                                     {noteTimestamp(c.time)}
                                   </button>

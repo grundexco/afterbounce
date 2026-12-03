@@ -1738,11 +1738,12 @@ dialog::backdrop {
 
 .cue-readout {
   margin: 12px 0;
-  padding: 9px 0;
+  padding: 2px 0 9px;
   border-block: 1px solid var(--line);
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  align-items: center;
+  column-gap: 10px;
 }
 .cue-readout time {
   font:
@@ -1751,7 +1752,7 @@ dialog::backdrop {
   color: #f1bc8f;
 }
 .cue-readout p {
-  flex: 1;
+  grid-column: 1 / -1;
   min-width: 0;
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -1760,10 +1761,27 @@ dialog::backdrop {
   overflow: auto;
 }
 .cue-readout strong {
-  margin-right: 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .cue-readout button {
-  padding: 5px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.cue-studio-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 .wave-markers button[aria-pressed="true"] span {
   outline: 2px solid #f1bc8f;

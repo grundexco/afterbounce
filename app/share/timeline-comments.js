@@ -137,9 +137,9 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
               onPointerEnter={event => { if (event.pointerType === "mouse" && !panel.current?.contains(document.activeElement)) setOpenId(first.id); }}
               onFocus={() => setOpenId(first.id)}
               onKeyDown={event => markerKeys(event, index)}
-              onClick={() => {
+              onClick={event => {
                 if (count > 1) openList(group);
-                else { setOpenId(first.id); onSelect(first); }
+                else { setOpenId(first.id); onSelect(first, event.currentTarget); }
               }}>
               <svg className="timeline-cue-leader" aria-hidden="true" focusable="false">
                 <path d={cueLeader(group, width, duration)} />
@@ -159,7 +159,8 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
             {openGroup.notes.map(note => (
               <li key={note.id}>
                 <button type="button" data-cue={note.id} className="timeline-replay"
-                  onFocus={() => setOpenId(note.id)} onClick={() => onSelect(note)}>
+                  onFocus={() => setOpenId(note.id)}
+                  onClick={() => onSelect(note, rail.current?.querySelector('[aria-expanded="true"]'))}>
                   <time>
                     <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 1v10l8-5z" /></svg>
                     <span className="review-sr-only">Play from </span>{formatTime(note.time)}
