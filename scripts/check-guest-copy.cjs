@@ -26,12 +26,14 @@ async function guestRecord(page, trackId) {
   }, trackId);
 }
 
-async function addNote(page, time, body) {
+async function addNote(page, time, body, author) {
   await page.getByLabel("Playback position", { exact: true }).fill(String(time));
   await page.getByRole("button", { name: /^Note at / }).click();
+  if (author) await page.getByLabel("Your name", { exact: true }).fill(author);
   await page.getByLabel("Comment", { exact: true }).fill(body);
   await button(page, "Post note").click();
-  const note = page.locator(".comment").filter({ hasText: body });
+  const matching = page.locator(".comment").filter({ hasText: body });
+  const note = author ? matching.filter({ hasText: author }) : matching;
   await note.waitFor();
   return note;
 }
@@ -494,7 +496,7 @@ async function runLocal(origin, engine) {
   }
 }
 
-module.exports = { checkGuestCopy, seedGuest };
+module.exports = { addNote, checkGuestCopy, guestRecord, seedGuest };
 
 if (require.main === module) {
   runLocal(process.argv[2] || "http://127.0.0.1:3259", process.argv[3] || "chromium").catch(error => {
