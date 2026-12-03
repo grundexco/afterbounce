@@ -79,6 +79,7 @@ async function check(browser, origin, engine) {
   const originalAudio = tone(6, 8000), revisedAudio = tone(4.25, 3000);
 
   await page.goto(new URL("/try", origin).href);
+  await page.getByLabel("Loading library").waitFor({ state: "hidden" });
   const original = await upload(page, originalAudio, false);
   const originalPage = page.url();
   const track = new URL(originalPage).searchParams.get("track");
@@ -119,6 +120,13 @@ async function check(browser, origin, engine) {
   assert.equal(draftUrl.searchParams.get("fromRecipe"), sourceRecipe);
   const destination = page.getByRole("heading", { name: "Draft on Rough bounce · Mix 2" });
   await destination.and(page.locator(":focus")).waitFor();
+  const adjust = button(page, "Adjust hook");
+  assert.ok((await adjust.boundingBox()).height >= 44);
+  await activate(adjust);
+  const startField = page.getByLabel("Hook start seconds");
+  await startField.and(page.locator(":focus")).waitFor();
+  const startPosition = await startField.boundingBox();
+  assert.ok(startPosition.y >= 0 && startPosition.y + startPosition.height <= page.viewportSize().height);
   await page.getByText(/Hook adjusted from 0:02.50–0:05.50/).waitFor();
   await assertAudio(page, revisedAudio);
   await assertRange(page, 2.5, 4.25);

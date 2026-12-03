@@ -195,7 +195,7 @@ function HookTimeline({ version, range, time, onRange, onSeek, disabled }) {
   );
 }
 
-function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
+function TimeField({ inputRef, label, value, min, max, disabled, onCommit, onEditing }) {
   const [text, setText] = useState(String(roundTime(value)));
   const [message, setMessage] = useState("");
   const edited = useRef(false);
@@ -233,6 +233,7 @@ function TimeField({ label, value, min, max, disabled, onCommit, onEditing }) {
     <label className="time-field">
       {label}
       <input
+        ref={inputRef}
         aria-label={"Hook " + label.toLowerCase() + " seconds"}
         aria-invalid={!!message}
         aria-describedby={message ? "time-error-" + label : undefined}
@@ -282,6 +283,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   const [noteOrigin, setNoteOrigin] = useState("");
   const [transfer, setTransfer] = useState(null);
   const destinationHeading = useRef(null);
+  const hookStartField = useRef(null);
   const transferLink = useRef(null);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -851,6 +853,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             preciseTime(transfer.previous.end) + " to fit this mix. " : ""}
             Starting range <strong>{preciseTime(transfer.proposed.start)}–{preciseTime(transfer.proposed.end)}</strong>.
           </p>
+          <button type="button" className="adjust-draft-hook" disabled={saving}
+            onClick={() => hookStartField.current?.focus()}>Adjust hook</button>
         </section>
       )}
       {error && (
@@ -1008,6 +1012,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             <div className="hook-controls">
               <TimeField
                 key={"start-" + rangeEpoch}
+                inputRef={hookStartField}
                 label="Start"
                 value={draft.start}
                 min={0}
