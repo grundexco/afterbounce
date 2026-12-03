@@ -208,8 +208,14 @@ async function checkHookAudition(page, mobile, original) {
   await tap(await hitCenter(localCompare, "comparison with invalid end"));
   await assertInvalidTimeVisible(page, end, "320×390 invalid end");
   assert.equal(await dialog.count(), 0);
+  const correctionTarget = await hitCenter(localCompare, "comparison beside invalid end");
   await end.fill("4.1");
-  await tap(await hitCenter(localCompare, "comparison beside edited end"));
+  // Keep the original touch point through a paint after the error disappears.
+  // A sticky title returning here can intercept pointerup on the same gesture.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.ok(await localCompare.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+    correctionTarget), "Correcting End covered or moved the comparison button");
+  await tap(correctionTarget);
   await position.waitFor();
   assert.equal(Number(await position.getAttribute("max")), 4.1);
   assert.ok(await audio.evaluate(el => el.paused), "Comparison started the studio after editing End");

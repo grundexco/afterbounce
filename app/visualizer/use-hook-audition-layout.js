@@ -33,8 +33,10 @@ export default function useHookAuditionLayout(enabled, startField, transport) {
     const requiredHeight = error ? error.bottom - field.top : field.height + 44;
     const unpin = height - header.height < requiredHeight + 24;
     const keepShortcut = holdingShortcut.current || actions.current?.contains(active);
-    // Keep the header clear through pointerup when tapping dismisses the keyboard.
-    setUnpinHeader(previous => unpin || (previous && keepShortcut));
+    // Clearing a validation error must not put the sticky header back over the
+    // field and its shortcuts while the producer is correcting the range.
+    const headerWouldCoverField = editing && hasCompare && field.top < viewportTop + header.height + 8;
+    setUnpinHeader(previous => unpin || (previous && (keepShortcut || headerWouldCoverField)));
     const top = unpin ? viewportTop + 8 : Math.max(viewportTop, header.bottom) + 8;
     const space = bottom - top;
     const needsShortcut = editBottom - player.top > space;
@@ -67,7 +69,7 @@ export default function useHookAuditionLayout(enabled, startField, transport) {
         measure();
       } else if (actions.current?.contains(event.target)) holdingShortcut.current = true;
       else if (event.target.closest?.(".hook-comparison")) return;
-      else if (holdingShortcut.current && event.target !== document.body) {
+      else if ((holdingShortcut.current || controls.contains(event.relatedTarget)) && event.target !== document.body) {
         holdingShortcut.current = false;
         requestAnimationFrame(measure);
       }
