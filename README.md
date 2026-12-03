@@ -12,6 +12,7 @@ In the producer library, choose **Add tracks → Use sample audio** to try the c
 
 - Press play in the library track sheet to hear the latest mix. Open a timestamped note to cue its original recording, or expand the mix count to see earlier versions and the approved recording.
 - Drop one or more audio files onto a project’s empty library or existing track list. Open a track to see its mix history, notes and saved visualizers.
+- Open a project with two or more tracks and choose **Arrange tracks**. Move each track earlier or later, then choose **Save order**. New additions go to the end, and uploading a revision keeps the track in place. Select **Listening order** in the sort menu to return to the saved sequence.
 - Open **Profile** from your name menu to choose a photo and banner. Preview the crop, then save. Public profiles show the saved artwork when published. Unpublishing closes both image URLs. Guests can save a profile on this device. A featured mix needs an active listening link.
 - In **Settings → Appearance**, choose Light, Dark, or System. Your accent palette and reduced-motion preference are separate. System follows your device as it changes.
 - Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag. Returning from a mix or the visualizer restores your search in that tab.

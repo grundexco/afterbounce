@@ -42,3 +42,4 @@ jobs:
           node scripts/check-responsive.cjs http://127.0.0.1:3259 chromium dark
           node scripts/check-responsive.cjs http://127.0.0.1:3259 chromium light
           node scripts/check-mix-approval.cjs http://127.0.0.1:3259 chromium
+          node scripts/check-project-order.cjs http://127.0.0.1:3259 chromium
