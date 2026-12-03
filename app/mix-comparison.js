@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { guestAudio } from "../lib/guest-library.mjs";
 import { createMixComparison } from "../lib/mix-comparison.mjs";
 import { preciseTime } from "../lib/hook-range";
+import { formatNoteTime } from "../lib/review-queue.mjs";
 import WaveformSeek from "./library/waveform-seek";
+import TimelineComments from "./share/timeline-comments";
 import "./mix-comparison.css";
 
 function numberOf(versions, mix) {
@@ -74,6 +76,7 @@ export default function MixComparison({ Dialog, track, version, firstB, sourceA,
       : "Both recordings have the same average level.";
   }
   const names = { a: version, b };
+  const hasFeedback = version.comments.length > 0 || b.comments.length > 0;
   return (
     <Dialog title="Compare mixes" onClose={onClose}>
       <div className="audition" data-match-state={state.matchState}>
@@ -87,7 +90,9 @@ export default function MixComparison({ Dialog, track, version, firstB, sourceA,
                 onClick={() => player.current.switchTo(side)}>
                 <span className="audition-letter"><span className="review-sr-only">Listen to </span>{letter}</span>
                 <span className="audition-source">
-                  <span>{number}{mix.id === track.current_version_id && " · Latest"}</span>
+                  <span>{number}{mix.id === track.current_version_id && " · Latest"}
+                    {hasFeedback && ` · ${mix.comments.length} ${mix.comments.length === 1 ? "note" : "notes"}`}
+                  </span>
                   {mix.label !== number && <strong>{mix.label}</strong>}
                 </span>
               </button>
@@ -116,6 +121,11 @@ export default function MixComparison({ Dialog, track, version, firstB, sourceA,
             time={position} disabled={!player.current} label="Comparison position"
             onChange={event => player.current.seek(Number(event.currentTarget.value))} />
           <span className="audition-clock" aria-hidden="true">{preciseTime(position)}</span>
+          {ready && active.comments.length > 0 && (
+            <TimelineComments key={active.id} comments={active.comments} duration={active.duration}
+              playbackTime={position} formatTime={formatNoteTime} browsable
+              onSelect={note => player.current.playFrom(note.time)} />
+          )}
         </div>
         <label className="audition-match">
           <input type="checkbox" checked={state.matchState === "measuring" || state.matchState === "ready"}

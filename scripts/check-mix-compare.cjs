@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const { chromium, firefox, webkit, devices } = require("playwright-core");
-const { upload } = require("./check-mix-approval.cjs");
+const { audioDigest, upload } = require("./check-mix-approval.cjs");
+const { addNote } = require("./check-guest-copy.cjs");
 
 const button = (root, name) => root.getByRole("button", { name, exact: true });
 
@@ -67,8 +69,13 @@ function near(actual, expected, tolerance, message) {
 }
 
 async function checkMixCompare(page) {
-  const original = await upload(page, tone(14, 2400), false);
+  const archive = await upload(page, tone(9, 1200), false);
+  const originalBytes = tone(14, 2400);
+  const original = await upload(page, originalBytes, true);
+  await addNote(page, 3.2, "Check the snare pickup.", "Tess");
+  await addNote(page, 14, "Check the tail at the very end.", "Kai");
   const revision = await upload(page, tone(20, 9600), true);
+  await addNote(page, 6.4, "The revised kick sits here.", "Tess");
   assert.ok(original && revision && original !== revision);
   const reviewUrl = page.url();
   const reviewAudio = page.locator("audio").first();
@@ -95,7 +102,8 @@ async function checkMixCompare(page) {
     near(Number(await seek.inputValue()), entry, .15, "Comparison should start at the review playhead");
     assert.equal(await a.getAttribute("aria-pressed"), "true");
     assert.equal(await match.isChecked(), false);
-    for (const mixNumber of ["Mix 1", "Mix 2"]) assert.ok((await dialog.innerText()).includes(mixNumber));
+    assert.match(await a.innerText(), /Mix 3[\s\S]*1 note\b/);
+    assert.match(await b.innerText(), /Mix 2[\s\S]*2 notes\b/);
     assert.equal(await audition.evaluate(el => el.paused), true);
 
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
@@ -113,12 +121,45 @@ async function checkMixCompare(page) {
       })));
       assert.deepEqual(violations, [], "Accessibility issues at " + width);
     }
+    const timeline = dialog.getByRole("region", { name: "Timeline comments" });
+    await activate(button(timeline, "Browse 1 timeline note"));
+    await timeline.getByRole("button", { name: /The revised kick sits here/ }).waitFor();
+    assert.equal(await timeline.getByText("Check the snare pickup.").count(), 0);
+    await page.keyboard.press("Escape");
+    await button(timeline, "Browse 1 timeline note").and(page.locator(":focus")).waitFor();
     await seek.fill("3.2");
     await b.focus();
     await page.keyboard.press("Enter");
     assert.equal(await b.getAttribute("aria-pressed"), "true");
     near(Number(await seek.inputValue()), 3.2, .08, "Paused switch changed the cue");
     assert.equal(await audition.evaluate(el => el.paused), true);
+
+    const browse = button(timeline, "Browse 2 timeline notes");
+    await timeline.getByRole("note", { name: "Comment at playhead" }).getByText("Check the snare pickup.").waitFor();
+    const marker = await timeline.getByRole("button", { name: /Tess’s note at 0:03.20/ }).boundingBox();
+    assert.ok(marker && marker.width >= 44 && marker.height >= 44, "A timeline marker lost its touch target");
+    await activate(browse);
+    const pickup = timeline.getByRole("button", { name: /Check the snare pickup/ });
+    await pickup.and(page.locator(":focus")).waitFor();
+    assert.equal(await timeline.getByText("The revised kick sits here.").count(), 0);
+    await page.keyboard.press("End");
+    await timeline.getByRole("button", { name: /Check the tail/ }).and(page.locator(":focus")).press("Enter");
+    near(Number(await seek.inputValue()), 14, .01, "Selecting an end note should park on the final frame");
+    assert.equal(await audition.evaluate(el => el.paused), true);
+    if (touch) await pickup.tap();
+    else await pickup.press("Enter");
+    await page.waitForFunction(() => {
+      const el = document.querySelector("dialog[open] audio");
+      return el?.readyState >= 2 && el.currentSrc && !el.paused && !el.seeking && el.currentTime >= 3.2 && el.currentTime < 4.2;
+    });
+    assert.equal(await audioDigest(audition), createHash("sha256").update(originalBytes).digest("hex"), "The note replayed on the wrong recording");
+    await activate(button(dialog, "Pause comparison"));
+    const choice = dialog.getByRole("combobox", { name: "Comparison mix B" });
+    await choice.selectOption(archive);
+    await b.filter({ hasText: "Mix 1" }).waitFor();
+    assert.equal(await timeline.count(), 0, "The replacement mix inherited timeline notes");
+    await choice.selectOption(original);
+    await browse.waitFor();
 
     await activate(match);
     await dialog.locator('[data-match-state="ready"]').waitFor();
@@ -173,7 +214,7 @@ async function main() {
     const levels = await checkMixCompare(page);
     assert.deepEqual(backend, []);
     assert.deepEqual(errors, []);
-    console.log("Passed guest A/B playback, draft preservation, responsive controls and measured levels", levels);
+    console.log("Passed guest A/B playback, original-mix timeline comments, draft preservation, responsive controls and measured levels", levels);
   } finally {
     await browser.close();
   }

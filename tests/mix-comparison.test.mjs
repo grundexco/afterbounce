@@ -70,6 +70,25 @@ test("a shorter recording ends paused and can be replayed from zero", () => {
   controller.dispose();
 });
 
+test("a timeline cue starts on the active recording and its last frame stays paused", () => {
+  const { audio, controller, state } = fixture();
+  controller.switchTo("b");
+  controller.playFrom(b.duration);
+  assert.equal(state().time, b.duration);
+  assert.equal(audio.hasAttribute("src"), false);
+  controller.playFrom(3.27);
+  assert.equal(audio.src, "/audio/b#t=3.27");
+  audio.ready(b.duration);
+  assert.equal(audio.currentTime, 3.27);
+  controller.playFrom(1.81);
+  assert.equal(state().playing, true);
+  assert.equal(audio.currentTime, 1.81);
+  controller.playFrom(b.duration);
+  assert.equal(audio.paused, true);
+  assert.equal(audio.currentTime, b.duration);
+  controller.dispose();
+});
+
 test("hook comparison auditions only the chosen interval on each pinned recording", () => {
   const range = { start: 7.25, end: 9.375 };
   const { audio, controller, state } = fixture({ range, initialTime: undefined });

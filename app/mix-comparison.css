@@ -72,6 +72,7 @@
 }
 .audition-choice select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .audition-player { padding-block: 6px; }
+.audition-player .timeline-browse { grid-column: 1 / -1; }
 .audition-clock {
   color: var(--text);
   font: 500 12px/1 ui-monospace, monospace;
