@@ -22,6 +22,17 @@ function SheetNote({ entry, onOpen }) {
   );
 }
 
+function MoreNotes({ notes, onOpen }) {
+  const [open, setOpen] = useState(false);
+  const remaining = notes.length - 1;
+  return (
+    <details className="sheet-more-notes" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{remaining} more {remaining === 1 ? "note" : "notes"}</summary>
+      {open && notes.slice(1).map((entry) => <SheetNote key={entry.note.id} entry={entry} onOpen={onOpen} />)}
+    </details>
+  );
+}
+
 function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote }) {
   const [expanded, setExpanded] = useState(false);
   const historyId = useId();
@@ -58,12 +69,7 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote }) {
           {notes.length ? notes.length + (notes.length === 1 ? " open note" : " open notes") : "No open notes"}
         </span>
         {notes.length > 0 && <SheetNote entry={notes[0]} onOpen={onOpenNote} />}
-        {notes.length > 1 && (
-          <details className="sheet-more-notes">
-            <summary>{notes.length - 1} more {notes.length === 2 ? "note" : "notes"}</summary>
-            {notes.slice(1).map((entry) => <SheetNote key={entry.note.id} entry={entry} onOpen={onOpenNote} />)}
-          </details>
-        )}
+        {notes.length > 1 && <MoreNotes notes={notes} onOpen={onOpenNote} />}
       </div>
 
       <div className="sheet-versions">
