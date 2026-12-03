@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import MomentLink from "./moment-link";
+import { preciseTime } from "../../lib/hook-range";
+import { resolveProjectMoment } from "../../lib/project-moment.mjs";
 import { formatCueTime } from "../../lib/review-queue.mjs";
 import { TrackSheetPlayback, TrackSheetPlayer } from "../library/track-sheet-player";
 import "./project-listener.css";
@@ -18,10 +21,13 @@ export default function ProjectListener({ token }) {
   const [phase, setPhase] = useState("loading");
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState("");
+  const [momentNotice, setMomentNotice] = useState("");
   const [retrying, setRetrying] = useState(false);
   const request = useRef(null);
   const next = useRef(null);
   const player = useRef(null);
+  const playback = useRef(null);
+  const linkedLocation = useRef(null);
   const heading = useRef(null);
   const retryButton = useRef(null);
   const pendingFocus = useRef(null);
@@ -70,9 +76,18 @@ export default function ProjectListener({ token }) {
       if ((ended && index === -1) || (failedMix && !data.tracks.some(track => track.version_id === failedMix))) {
         message = "The project changed. Choose a mix from the updated track list.";
       }
+      if (linkedLocation.current) {
+        const { hash, focusOnOpen } = linkedLocation.current;
+        const { moment, message: linkMessage } = resolveProjectMoment(hash, data.tracks);
+        setSelected(moment);
+        if (focusOnOpen) pendingFocus.current = moment ? "moment" : "heading";
+        linkedLocation.current.focusOnOpen = false;
+        setMomentNotice(linkMessage);
+      } else {
+        setSelected(current => current && data.tracks.some(row => row.version_id === current.versionId) ? current : null);
+      }
       setNotice(message);
       setProject({ name: data.name, tracks });
-      setSelected(id => tracks.some(track => track.id === id) ? id : null);
       setPhase("ready");
     } catch {
       if (controller.signal.aborted || (guard && !guard())) return;
@@ -85,16 +100,34 @@ export default function ProjectListener({ token }) {
   }, [path]);
 
   const sequence = useMemo(() => ({
-    select(id) { setSelected(id); setNotice(""); },
+    select(trackId, versionId) {
+      linkedLocation.current = null;
+      setSelected(current => current?.versionId === versionId && current.seconds == null ? current : { trackId, versionId });
+      setNotice("");
+      setMomentNotice("");
+    },
     check(failedMix, guard) { read({ failedMix, guard }); },
     advance(ended, { current, start }) { read({ ended, guard: current, start }); },
   }), [read]);
 
   useEffect(() => {
-    read();
+    function openLocation() {
+      const hash = window.location.hash;
+      linkedLocation.current = hash ? { hash, focusOnOpen: true } : null;
+      // Changing the linked moment releases any current audio before checking membership again.
+      setProject(null);
+      setSelected(null);
+      setNotice("");
+      setMomentNotice("");
+      setPhase("loading");
+      read();
+    }
+    openLocation();
     const resume = event => { if (event.persisted) read({ restored: true }); };
+    window.addEventListener("hashchange", openLocation);
     window.addEventListener("pageshow", resume);
     return () => {
+      window.removeEventListener("hashchange", openLocation);
       window.removeEventListener("pageshow", resume);
       request.current?.abort();
     };
@@ -108,7 +141,8 @@ export default function ProjectListener({ token }) {
 
   useEffect(() => {
     if (!pendingFocus.current || retrying) return;
-    const target = pendingFocus.current === "play" ? player.current?.querySelector(".sheet-player-toggle")
+    const target = pendingFocus.current === "moment" ? player.current?.querySelector("[aria-current=true] .sheet-player-toggle")
+      : pendingFocus.current === "play" ? player.current?.querySelector(".sheet-player-toggle")
       : pendingFocus.current === "retry" ? retryButton.current : heading.current;
     pendingFocus.current = null;
     if (document.activeElement === document.body || document.activeElement === retryButton.current) target?.focus();
@@ -127,24 +161,31 @@ export default function ProjectListener({ token }) {
           <>
             <header className="listen-title">
               <p>Project listening room</p>
-              <h1 ref={heading} tabIndex={-1}>{project.name}</h1>
+              <h1 ref={heading} tabIndex={-1} aria-describedby={momentNotice ? "listen-link-status" : undefined}>{project.name}</h1>
               <span>{count} {count === 1 ? "track" : "tracks"}{count > 0 && " · " + formatCueTime(duration)}</span>
+              <p className="listen-status" id="listen-link-status" role="status">{momentNotice}</p>
             </header>
             {count > 0 ? (
               <div ref={player}>
-                <TrackSheetPlayback audioBase={path + "/audio/"} sequence={sequence}>
+                <TrackSheetPlayback audioBase={path + "/audio/"} sequence={sequence} playbackRef={playback}>
                   <ol className="listen-sequence" role="list" aria-label="Project listening order">
                     {project.tracks.map((track, index) => {
                       const mix = track.versions[0];
                       const identity = "listen-mix-" + track.id;
+                      const active = selected?.versionId === mix.id;
+                      const cueTime = active ? selected.seconds : null;
                       return (
-                        <li key={track.id} data-track={track.id} aria-current={selected === track.id ? "true" : undefined}>
+                        <li key={track.id} data-track={track.id} aria-current={active ? "true" : undefined}>
                           <span className="listen-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                           <div className="listen-track">
                             <h2>{track.title}</h2>
-                            <p id={identity}><span className="review-sr-only">Track {index + 1} of {count}. </span>{mix.label}</p>
+                            <p id={identity}><span className="review-sr-only">Track {index + 1} of {count}. </span>{mix.label}
+                              {cueTime != null && <span className="listen-cue-time">Linked moment · {preciseTime(cueTime)}</span>}
+                            </p>
                           </div>
-                          <TrackSheetPlayer track={track} version={mix} descriptionId={identity} />
+                          <TrackSheetPlayer track={track} version={mix} descriptionId={identity} cueTime={cueTime} />
+                          {active && <MomentLink key={mix.id} trackId={track.id} mix={mix}
+                            getTime={() => playback.current?.getTime(mix.id) ?? cueTime ?? 0} />}
                         </li>
                       );
                     })}
