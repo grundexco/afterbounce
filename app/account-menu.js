@@ -172,7 +172,7 @@ export default function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`Account menu for ${name}, ${workspaceLabel}`}
+        aria-label={`Account menu for ${initials}, ${name}, ${workspaceLabel}`}
         onClick={() => (open ? close() : openAt())}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -181,9 +181,9 @@ export default function AccountMenu({
           }
         }}
       >
-        {avatar}
+        {avatar}{" "}
         <span className="identity-label">
-          <strong>{name}</strong>
+          <strong>{name}</strong>{" "}
           <small>
             {workspaceLabel}
           </small>

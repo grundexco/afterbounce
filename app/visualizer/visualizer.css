@@ -320,6 +320,7 @@
   pointer-events: none;
 }
 .hook-selection {
+  container: hook-range / inline-size;
   position: absolute;
   top: 0;
   height: 100%;
@@ -342,7 +343,7 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  width: 18px;
+  width: 24px;
   display: grid;
   place-items: center;
   background: #b2d8c6;
@@ -354,11 +355,24 @@
 }
 .hook-handle.left {
   left: -9px;
+  padding-right: 6px;
   border-radius: 3px 0 0 3px;
 }
 .hook-handle.right {
   right: -9px;
+  padding-left: 6px;
   border-radius: 0 3px 3px 0;
+}
+/* Short selections still need separate targets for each edge and the move grip. */
+@container hook-range (max-width: 54px) {
+  .hook-handle.left { bottom: 66.666%; }
+  .hook-handle.right { top: 66.666%; }
+  .hook-body {
+    inset: 33.333% auto;
+    left: 50%;
+    width: max(24px, 100%);
+    transform: translateX(-50%);
+  }
 }
 .hook-handle span {
   height: 20px;

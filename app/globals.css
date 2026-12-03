@@ -815,7 +815,7 @@ h1 {
   display: flex;
   gap: 5px;
   align-items: center;
-  color: #7f9587;
+  color: var(--muted);
   font-size: 11px;
 }
 .show-resolved input {
