@@ -1,0 +1,144 @@
+// Exercises the guest workspace using two browser contexts and generated PCM audio.
+const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
+const { chromium, webkit, devices } = require("playwright-core");
+const { upload } = require("./check-mix-approval.cjs");
+const { tone } = require("./check-mix-compare.cjs");
+
+const button = (root, name) => root.getByRole("button", { name, exact: true });
+const link = (root, name) => root.getByRole("link", { name, exact: true });
+
+async function addNote(page, time, body) {
+  await page.getByLabel("Playback position", { exact: true }).fill(String(time));
+  await page.getByRole("button", { name: /^Note at / }).click();
+  await page.getByLabel("Comment", { exact: true }).fill(body);
+  await button(page, "Post note").click();
+  await page.locator(".comment").filter({ hasText: body }).waitFor();
+}
+
+async function assertRange(page, start, end) {
+  const field = page.getByLabel("Hook start seconds");
+  await field.waitFor();
+  assert.equal(Number(await field.inputValue()), start);
+  assert.equal(Number(await page.getByLabel("Hook end seconds").inputValue()), end);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+
+async function check(browser, origin, engine) {
+  const context = await browser.newContext({
+    ...(engine === "webkit" ? devices["iPhone 13"] : { viewport: { width: 1280, height: 840 } }),
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const errors = [];
+  const cloudWrites = [];
+  const activate = control => engine === "webkit" ? control.tap() : control.press("Enter");
+  page.on("pageerror", err => errors.push(err.message));
+  page.on("request", req => {
+    const url = new URL(req.url());
+    if (req.method() !== "GET" && (url.pathname.startsWith("/api/") || url.hostname.endsWith(".supabase.co")))
+      cloudWrites.push(url.pathname);
+  });
+  await page.goto(new URL("/try", origin).href);
+  const audio = tone(6, 8000);
+  const source = await upload(page, audio, false);
+  const sourcePage = page.url();
+  await addNote(page, 3.2, "Start the hook on this attack.");
+  await addNote(page, 6, "Use the tail of this take.");
+  const revision = await upload(page, tone(4, 3000), true);
+  const revisionPage = page.url();
+  assert.notEqual(revision, source);
+  const history = page.getByRole("group", { name: "Mix history" });
+  await history.getByRole("button", { name: /Rough bounce · Mix 1/ }).click();
+  const rail = page.getByRole("region", { name: "Timeline comments" });
+  const marker = rail.getByRole("button", { name: /note at 0:03\.20/ });
+  const timestamp = button(page, "Play note at 0:03.20");
+  const selected = page.getByRole("region", { name: "Selected note" });
+  for (const trigger of [marker, timestamp]) {
+    await activate(trigger);
+    await activate(button(selected, "Close selected note"));
+    await selected.waitFor({ state: "hidden" });
+    await trigger.and(page.locator(":focus")).waitFor();
+  }
+  await activate(marker);
+  // Wait for the normal playhead-driven action to advance beyond the immutable note.
+  await page.waitForFunction(() => {
+    const make = Array.from(document.links).find(a => a.textContent.trim() === "Make visualizer");
+    return make && Number(new URL(make.href).searchParams.get("start")) > 3.35 &&
+      !document.querySelector("audio").paused;
+  });
+  const fromNote = link(page, "Make visualizer from note");
+  const noteUrl = new URL(await fromNote.getAttribute("href"), origin);
+  assert.equal(noteUrl.pathname, "/try/visualizer/" + source);
+  assert.ok(noteUrl.searchParams.get("note"));
+  const target = await fromNote.boundingBox();
+  assert.ok(target?.height >= 44 && target.width >= 44, "The note action should have a full touch target");
+  await activate(fromNote);
+  await assertRange(page, 3.2, 6);
+  await page.getByRole("button", { name: /Halation/ }).click();
+  await page.getByLabel("Visualizer name").fill("Attack exposure");
+  await button(page, "Save visualizer").click();
+  await page.waitForURL(url => url.searchParams.has("recipe"));
+  const recipe = new URL(page.url()).searchParams.get("recipe");
+  assert.ok(!new URL(page.url()).searchParams.has("note"));
+
+  await page.goto(sourcePage);
+  await rail.getByRole("button", { name: /note at 0:06$/ }).click();
+  await fromNote.click();
+  await assertRange(page, 5.5, 6);
+
+  const wrongMix = new URL(noteUrl);
+  wrongMix.pathname = "/try/visualizer/" + revision;
+  await page.goto(wrongMix.href);
+  await page.getByRole("heading", { name: "Unable to open visualizer" }).waitFor();
+  const back = new URL(await link(page, "Return to source mix").getAttribute("href"), origin);
+  assert.equal(back.searchParams.get("mix"), revision);
+  assert.equal(await button(page, "Save visualizer").count(), 0);
+
+  await page.goto(revisionPage);
+  const third = await upload(page, tone(0.375, 4500), true);
+  assert.notEqual(third, revision);
+  const shortMixPage = page.url();
+  await addNote(page, 0.2, "Keep this short transition.");
+  await rail.getByRole("button", { name: /note at 0:00\.20/ }).click();
+  await fromNote.click();
+  await assertRange(page, 0, 0.375);
+  await page.goto(shortMixPage);
+  await page.getByRole("link", { name: /Attack exposure/ }).click();
+  assert.equal(new URL(page.url()).searchParams.get("recipe"), recipe);
+  assert.equal(new URL(page.url()).pathname, noteUrl.pathname);
+  await assertRange(page, 3.2, 6);
+  await page.getByRole("button", { name: /Halation/, pressed: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+  const digest = await page.locator("audio").evaluate(async el => {
+    if (!el.currentSrc.startsWith("blob:")) throw new Error("Expected a local guest recording");
+    const data = await (await fetch(el.currentSrc)).arrayBuffer();
+    return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), byte => byte.toString(16).padStart(2, "0")).join("");
+  });
+  assert.equal(digest, createHash("sha256").update(audio).digest("hex"));
+  const canvas = page.getByRole("img", { name: /Halation audio-reactive visualizer/ });
+  assert.ok(await canvas.evaluate(el => {
+    const { data } = el.getContext("2d").getImageData(0, 0, el.width, el.height);
+    return new Set(new Uint32Array(data.buffer).filter((_, i) => i % 191 === 0)).size > 16;
+  }), "The saved preset should render a populated frame");
+  assert.deepEqual(cloudWrites, []);
+  assert.deepEqual(errors, []);
+
+  const stranger = await browser.newPage();
+  await stranger.goto(noteUrl.href);
+  await stranger.getByRole("heading", { name: "Unable to open visualizer" }).waitFor();
+  assert.equal(await stranger.locator("audio").count(), 0, "Guest audio must stay in the source browser");
+}
+
+async function main() {
+  const origin = process.argv[2] || "http://127.0.0.1:3259";
+  const engine = process.argv[3] || "chromium";
+  const browser = await ({ chromium, webkit }[engine]).launch();
+  try {
+    await check(browser, origin, engine);
+    console.log(engine + " passed exact-note and end-of-mix hooks, wrong-source recovery, saved art/audio, and guest isolation.");
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

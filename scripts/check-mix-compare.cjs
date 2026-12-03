@@ -179,5 +179,5 @@ async function main() {
   }
 }
 
-module.exports = { checkMixCompare };
+module.exports = { checkMixCompare, tone };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

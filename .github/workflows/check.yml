@@ -125,6 +125,7 @@ jobs:
           node scripts/check-project-order.cjs http://127.0.0.1:3259 chromium
           node scripts/check-settings-return.cjs http://127.0.0.1:3259 chromium
           node scripts/check-library-views.cjs http://127.0.0.1:3259 chromium
+          node scripts/check-note-visualizer.cjs http://127.0.0.1:3259 chromium
       - name: Check project sharing and listener notes in a disposable workspace
         run: |
           export AFTERBOUNCE_DATA_DIR="$(mktemp -d "$RUNNER_TEMP/afterbounce-library.XXXXXX")"

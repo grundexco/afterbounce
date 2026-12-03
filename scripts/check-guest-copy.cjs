@@ -323,6 +323,17 @@ async function checkGuestCopy(page, origin, signIn) {
   await page.waitForURL(url => url.pathname === "/" && url.searchParams.get("track") === copy.id);
   assert.equal(writes.length, writeCount, "Opening the existing copy must not upload it again");
   assert.equal((await privateLibrary()).length, 1);
+
+  // Studio must resolve the copied note against its new private mix, including
+  // older revisions whose labels match the current one.
+  await page.goto(origin + "/?" + new URLSearchParams({ track: copy.id, mix: middle.id }));
+  const copiedNote = middle.comments[0];
+  await page.locator(".comment").filter({ hasText: copiedNote.body }).getByRole("button", { name: /^Play note at/ }).click();
+  await link(page, "Make visualizer from note").click();
+  await page.waitForURL(url => url.pathname === "/visualizer/" + middle.id && url.searchParams.get("note") === copiedNote.id);
+  const hookStart = page.getByLabel("Hook start seconds", { exact: true });
+  await hookStart.waitFor();
+  assert.equal(Number(await hookStart.inputValue()), copiedNote.time);
 }
 
 // With the local app and local Supabase running, pass the app origin and browser name.

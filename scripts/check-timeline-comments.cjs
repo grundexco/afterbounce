@@ -63,6 +63,8 @@ async function main() {
       return el && !el.paused && Math.abs(el.currentTime - 9.5) < .45 && new URL(el.currentSrc).pathname.endsWith("/" + expected);
     }, mix);
     await listener.getByRole("button", { name: "Pause", exact: true }).tap();
+    assert.equal(await listener.getByRole("link", { name: /make visualizer/i }).count(), 0,
+      "Selecting a listener note must not expose producer studio actions");
     const seek = listener.getByRole("slider", { name: "Playback position" });
     const range = await seek.boundingBox(), lane = await timeline.locator(".timeline-note-rail").boundingBox();
     assert.ok(range.y + range.height <= lane.y + 1, "Note targets overlap the seek range");
