@@ -45,6 +45,7 @@ import {
   clearLibraryViews,
 } from "../lib/library-view.mjs";
 import { readSettingsReturn, saveSettingsReturn, workspaceReturnHref } from "../lib/settings-return.mjs";
+import { workspacePath } from "../lib/supabase/destination.js";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { visualizerStyles } from "../lib/visualizer-styles.mjs";
 import { preciseTime } from "../lib/hook-range";
@@ -2350,14 +2351,14 @@ export default function Workspace({
       {modal === "guest-share" && track && (
         <Modal title="Share a listening link" onClose={() => setModal(null)}>
           <p className="modal-description">
-            This mix is saved in this browser. To give someone a listening link,
-            add its audio to your account library, then choose Share track
-            there.
+            Copy <strong>{track.title}</strong> and its mix history to your private
+            library. You can then choose who gets a listening link. The guest
+            original stays in this browser.
           </p>
           {canSignIn ? (
             <div className="track-actions">
-              <a className="button primary" href="/login" onClick={guardLeave}>
-                Sign in
+              <a className="button primary" href={workspacePath("/guest-copy/" + track.id, { mix: version?.id })} onClick={guardLeave}>
+                Continue to copy
               </a>
             </div>
           ) : (

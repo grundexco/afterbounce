@@ -68,6 +68,22 @@ test("first-run onboarding preserves workspace destinations and prevents loops",
   assert.equal(onboardingPath("https://example.com"), "/onboarding");
 });
 
+test("guest copy returns to the selected track and mix after sign-in, signup, and onboarding", () => {
+  const id = "b4c8ee73-26eb-49ec-a07f-ce7b60c6eace";
+  const mix = "11111111-2222-4333-8444-555555555555";
+  const base = "/guest-copy/" + id;
+  const next = base + "?mix=" + mix;
+  const origin = "https://afterbounce.example";
+  assert.equal(authDestination(next), next);
+  assert.equal(workspaceDestination(next + "&accountId=untrusted"), next);
+  assert.equal(workspaceDestination(base + "?mix=bad"), base);
+  assert.equal(workspaceDestination(next + "&mix=" + id), base);
+  assert.equal(new URL(onboardingPath(next), origin).searchParams.get("next"), next);
+  assert.equal(confirmationDestination(origin + "/auth/callback?next=" + encodeURIComponent(next), origin), next);
+  for (const path of ["/guest-copy/", "/guest-copy/bad-id", base + "/extra", "//other.example" + next])
+    assert.equal(authDestination(path), "/");
+});
+
 test("explicit welcome replay survives sign-in with a safe return destination", () => {
   const replay = onboardingPath("/?track=t1", true);
   assert.equal(authDestination(replay), replay);

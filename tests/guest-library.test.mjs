@@ -69,6 +69,7 @@ async function browserCheck() {
     storeGuestMix,
     guestRequest: api,
     guestAudio,
+    readGuestCopySnapshot,
   } = await import("/lib/guest-library.mjs");
   const { prepareProfileImage } = await import("/lib/profile-image-client.mjs");
   const { clearGuestProfile, guestProfileKey, blankProfile, profileValues } =
@@ -121,10 +122,16 @@ async function browserCheck() {
         showTitle: true,
       },
     });
+    const reviewed = await readGuestCopySnapshot(track.id);
     const revision = await storeGuestMix(audio, {
       trackId: track.id, label: "Revised", change_note: "  Kick up 2 dB.  ", bpm: 125,
       addressed_comment_id: note.id,
     }, scan);
+    if (reviewed.track.current_version_id !== first || reviewed.track.versions.length !== 1 ||
+        reviewed.track.versions[0].comments[0].id !== note.id || reviewed.track.versions[0].visualizers[0].id !== recipe.id)
+      throw Error("A later revision changed the mix history selected for copying");
+    if (await (await guestAudio(reviewed.track.versions[0].id)).text() !== "guest audio fixture")
+      throw Error("The reviewed source mix no longer resolves to its original audio");
     if (revision.versions[0].change_note !== "Kick up 2 dB.")
       throw Error("Revision handoff was not saved");
     await api("versions/" + revision.current_version_id, "PATCH", {

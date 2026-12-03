@@ -37,6 +37,7 @@ export default function Welcome({ account, next, replay = false }) {
   const nameInput = useRef(null);
   const navigated = useRef(false);
   const destination = workspaceDestination(next);
+  const reviewingGuestTrack = destination.startsWith("/guest-copy/");
 
   useEffect(() => setReady(true), []);
 
@@ -124,7 +125,7 @@ export default function Welcome({ account, next, replay = false }) {
         </button>
       )}
       <ol className="welcome-progress" aria-label="Workspace setup">
-        {["Your profile", "First mix"].map((label, i) => (
+        {["Your profile", reviewingGuestTrack ? "Guest track" : "First mix"].map((label, i) => (
           <li
             key={label}
             aria-current={step === i + 1 ? "step" : undefined}
@@ -182,6 +183,21 @@ export default function Welcome({ account, next, replay = false }) {
               Continue <span aria-hidden="true">→</span>
             </button>
           </form>
+        </>
+      ) : reviewingGuestTrack ? (
+        <>
+          <h1 ref={heading} tabIndex={-1}>Bring your guest track with you</h1>
+          <p className="auth-lede">
+            Finish setting up your profile, then review the mixes and notes
+            before copying them to your private library.
+          </p>
+          <button className="auth-action" type="button" disabled={saving} onClick={() => finish(destination)}>
+            Review guest track <span aria-hidden="true">→</span>
+          </button>
+          {request === "save" && <p className="auth-status" role="status">Saving your profile…</p>}
+          <div className="welcome-nav">
+            <button type="button" disabled={saving} onClick={() => changeStep(1)}>Back</button>
+          </div>
         </>
       ) : (
         <>
