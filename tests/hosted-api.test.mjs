@@ -216,3 +216,64 @@ test("hosted project lists retain the whole sequence and continue beyond the fir
   assert.equal(result.length, 1001);
   assert.deepEqual(result[0].track_ids, projects[0].track_ids);
 });
+
+test("project listening validates the exact mix before issuing a short-lived playback URL", async (t) => {
+  process.env.AFTERBOUNCE_MODE = "hosted";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:65431";
+  process.env.SUPABASE_SECRET_KEY = "fake-server-only-test-key";
+  const token = "00000000-0000-4000-8000-000000000002";
+  const other = "00000000-0000-4000-8000-000000000003";
+  const signed = [];
+  const manifest = { name: "Listening order", tracks: [] };
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    const payload = await request.json();
+    if (path === "/rest/v1/rpc/ab_project_manifest")
+      return Response.json(payload.token === token ? manifest : null);
+    if (path === "/rest/v1/rpc/ab_project_audio_key")
+      return Response.json(payload.token === token && payload.mix === id ? "fixture/mix.wav" : null);
+    if (path === "/storage/v1/object/sign/afterbounce-audio/fixture/mix.wav") {
+      signed.push(payload);
+      return Response.json({ signedURL: "/object/sign/afterbounce-audio/fixture/mix.wav?token=temporary" });
+    }
+    throw new Error("Unexpected hosted request");
+  });
+  const path = "shared-projects/" + token;
+  const visible = await query(path);
+  assert.equal(visible.status, 200);
+  assert.deepEqual(await visible.json(), manifest);
+  assert.match(visible.headers.get("cache-control"), /no-store/);
+  assert.equal((await query("shared-projects/" + other)).status, 404);
+  assert.equal((await query(path + "/audio/" + other)).status, 404);
+  assert.equal((await query(path + "/audio/" + id + "?download")).status, 403);
+  assert.equal((await query(path + "/comments", "POST", {})).status, 404);
+  assert.deepEqual(signed, []);
+  const playback = await query(path + "/audio/" + id);
+  assert.equal(playback.status, 307);
+  assert.equal(playback.headers.get("referrer-policy"), "no-referrer");
+  assert.match(playback.headers.get("cache-control"), /no-store/);
+  assert.ok(new URL(playback.headers.get("location")).searchParams.has("token"));
+  assert.deepEqual(signed, [{ expiresIn: 60 }]);
+});
+
+test("hosted project link mutations require an explicit enable setting and known revision", async () => {
+  const { setHostedProjectShare } = await import("../lib/hosted-api.mjs");
+  const owner = "00000000-0000-4000-8000-000000000004";
+  let calls = 0;
+  const db = { rpc(name, args) {
+    assert.equal(name, "ab_set_project_share");
+    assert.deepEqual([args.account, args.project, args.enabled], [owner, id, true]);
+    calls++;
+    return args.expected === 0
+      ? { data: { share_token: id, share_revision: 1 } }
+      : { error: { code: "AB006" } };
+  } };
+  for (const bad of [{}, {enabled: true}, {enabled: 1, expected_revision: 0},
+    {enabled: true, expected_revision: -1}, {enabled: true, expected_revision: 0.5}])
+    await assert.rejects(setHostedProjectShare(db, owner, id, bad), { status: 400 });
+  assert.equal(calls, 0);
+  assert.deepEqual(await setHostedProjectShare(db, owner, id, {enabled: true, expected_revision: 0}),
+    { share_token: id, share_revision: 1 });
+  await assert.rejects(setHostedProjectShare(db, owner, id, {enabled: true, expected_revision: 5}), { status: 409 });
+});

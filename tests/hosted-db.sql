@@ -132,9 +132,68 @@ begin
   if public.ab_reorder_project(alice,project_a,array[first_id,second_id],array[second_id,first_id]) <> array[second_id,first_id] then
     raise exception 'Idempotent reorder failed'; end if;
 end $$;
+-- Public listening follows the order and the latest mix, independently of track links.
+do $$
+declare alice uuid := '00000000-0000-4000-8000-000000000001'; bob uuid := '00000000-0000-4000-8000-000000000002';
+  original uuid := '10000000-0000-4000-8000-000000000001'; latest uuid := '10000000-0000-4000-8000-000000000002';
+  sibling uuid := '10000000-0000-4000-8000-000000000003'; outside_mix uuid := '10000000-0000-4000-8000-000000000004';
+  foreign_mix uuid := '20000000-0000-4000-8000-000000000001'; a uuid; b uuid; ids uuid[]; token uuid; replacement uuid;
+  state jsonb; manifest jsonb; listener_track jsonb;
+begin
+  select id, track_ids into a, ids from public.ab_projects where owner_id=alice and name='A';
+  select id into b from public.ab_projects where owner_id=alice and name='B';
+  if exists(select 1 from public.ab_projects where share_token is not null or share_revision <> 0) then
+    raise exception 'Project link enabled by default'; end if;
+  begin
+    perform public.ab_set_project_share(bob,a,true,0); raise exception 'Another owner enabled the project link';
+  exception when no_data_found then null; end;
+  state := public.ab_set_project_share(alice,a,true,0);
+  token := (state->>'share_token')::uuid;
+  if token is null or state->>'share_revision' <> '1' or public.ab_set_project_share(alice,a,true,0) <> state then
+    raise exception 'Enable retry did not keep the token'; end if;
+  manifest := public.ab_project_manifest(token);
+  if manifest->>'name' <> 'A' or jsonb_array_length(manifest->'tracks') <> 2
+     or (manifest#>>'{tracks,0,version_id}')::uuid <> sibling or (manifest#>>'{tracks,1,version_id}')::uuid <> latest
+     or manifest - 'name' - 'tracks' <> '{}'::jsonb then raise exception 'Wrong manifest or order'; end if;
+  for listener_track in select value from jsonb_array_elements(manifest->'tracks') loop
+    if listener_track - array['id','title','version_id','label','duration','peaks'] <> '{}'::jsonb then
+      raise exception 'Private track metadata in manifest'; end if;
+  end loop;
+  if public.ab_project_audio_key(token,latest) is distinct from alice||'/'||latest||'.wav'
+    or public.ab_project_audio_key(token,original) is not null or public.ab_project_audio_key(token,outside_mix) is not null
+    or public.ab_project_audio_key(token,foreign_mix) is not null then raise exception 'Incorrect audio grant'; end if;
+  update public.ab_tracks set current_version_id=original where id=ids[2];
+  perform public.ab_reorder_project(alice,a,ids,array[ids[2],ids[1]]);
+  if (public.ab_project_manifest(token)#>>'{tracks,0,version_id}')::uuid <> original
+    or public.ab_project_audio_key(token,latest) is not null then raise exception 'Manifest or grant stale after mix change'; end if;
+  update public.ab_tracks set current_version_id=latest where id=ids[2];
+  update public.ab_tracks set project_id=b where id=ids[1];
+  if jsonb_array_length(public.ab_project_manifest(token)->'tracks') <> 1 or public.ab_project_audio_key(token,sibling) is not null then
+    raise exception 'Removed track still available'; end if;
+  state := public.ab_set_project_share(alice,a,false,1);
+  if state <> '{"share_token":null,"share_revision":2}' or public.ab_set_project_share(alice,a,false,1) <> state
+    or public.ab_project_manifest(token) is not null or public.ab_project_audio_key(token,latest) is not null then
+    raise exception 'Revocation or retry failed'; end if;
+  begin
+    perform public.ab_set_project_share(alice,a,true,0); raise exception 'Stale enable revived link';
+  exception when sqlstate 'AB006' then null; end;
+  replacement := (public.ab_set_project_share(alice,a,true,2)->>'share_token')::uuid;
+  if replacement is null or replacement=token or public.ab_project_manifest(token) is not null then
+    raise exception 'Re-enabled project reused its link'; end if;
+  begin
+    perform public.ab_set_project_share(alice,a,false,1); raise exception 'Stale revoke removed replacement link';
+  exception when sqlstate 'AB006' then null; end;
+  update public.ab_tracks set project_id=b where id=ids[2];
+  if public.ab_project_manifest(replacement) is distinct from '{"name":"A","tracks":[]}'::jsonb then
+    raise exception 'Empty active project unavailable'; end if;
+end $$;
 set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
 do $$ begin
+  if has_function_privilege(current_user,'public.ab_project_audio_key(uuid,uuid)','execute')
+    or has_function_privilege(current_user,'public.ab_project_manifest(uuid)','execute')
+    or has_function_privilege(current_user,'public.ab_set_project_share(uuid,uuid,boolean,integer)','execute') then
+    raise exception 'Untrusted project listener grants'; end if;
   if has_function_privilege(current_user,'public.ab_reorder_project(uuid,uuid,uuid[],uuid[])','execute') then raise exception 'Untrusted project sequence grants'; end if;
   if (select count(*) from public.ab_tracks) <> 1 or (select count(*) from public.ab_versions) <> 1 or (select count(*) from public.ab_comments) <> 1 or exists(select 1 from public.ab_comments where owner_id <> auth.uid()) then raise exception 'Owner isolation failed'; end if;
   if has_function_privilege(current_user,'public.ab_set_approval(uuid,uuid,uuid,uuid)','execute') or has_table_privilege(current_user,'public.ab_track_approvals','select,insert,update,delete') then raise exception 'Untrusted approval grants'; end if;
@@ -143,6 +202,10 @@ do $$ begin
 end $$;
 set local role anon;
 do $$ begin
+  if has_function_privilege(current_user,'public.ab_project_audio_key(uuid,uuid)','execute')
+    or has_function_privilege(current_user,'public.ab_project_manifest(uuid)','execute')
+    or has_function_privilege(current_user,'public.ab_set_project_share(uuid,uuid,boolean,integer)','execute') then
+    raise exception 'Untrusted project listener grants'; end if;
   if has_function_privilege(current_user,'public.ab_reorder_project(uuid,uuid,uuid[],uuid[])','execute') then raise exception 'Untrusted project sequence grants'; end if;
   if has_function_privilege(current_user,'public.ab_set_approval(uuid,uuid,uuid,uuid)','execute') or has_table_privilege(current_user,'public.ab_track_approvals','select,insert,update,delete') then raise exception 'Untrusted approval grants'; end if;
   if has_table_privilege(current_user,'public.ab_revision_feedback','select,insert,update,delete') then raise exception 'Untrusted anonymous link grants'; end if;
