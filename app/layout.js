@@ -1,6 +1,6 @@
 import "./globals.css";
 import "./settings/theme.css";
-import { initialAppearanceScript } from "../lib/appearance.mjs";
+import { defaultMode, initialAppearanceScript } from "../lib/appearance.mjs";
 import ThemeSync from "./settings/theme-sync";
 export const metadata = {
   title: "Afterbounce — Pick up where you left off",
@@ -9,7 +9,7 @@ export const metadata = {
 };
 export default function Layout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-mode={defaultMode} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: initialAppearanceScript }} />
       </head>

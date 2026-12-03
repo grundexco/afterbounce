@@ -25,11 +25,12 @@ test("saved palettes apply at first paint and validate stored values", () => {
     assert.equal(root.dataset.theme, appearance(prefs).palette);
   }
 });
-test("new and legacy preferences stay dark while system mode follows the device before hydration", () => {
+test("first visits use light and saved modes agree before and after hydration", () => {
   const cases = [
-    [null, true, "dark"],
-    [{ palette: "amber", motion: "reduce" }, true, "dark"],
-    [{ mode: "invalid" }, true, "dark"],
+    [null, true, "light"],
+    [null, false, "light"],
+    [{ palette: "amber", motion: "reduce" }, false, "light"],
+    [{ mode: "invalid" }, false, "light"],
     [{ mode: "light" }, false, "light"],
     [{ mode: "dark" }, true, "dark"],
     [{ mode: "system" }, true, "light"],
@@ -46,6 +47,17 @@ test("new and legacy preferences stay dark while system mode follows the device 
     applyAppearance(preferences, afterHydration, deviceLight);
     assert.equal(root.dataset.mode, expected);
     assert.deepEqual(root.dataset, afterHydration.dataset);
+  }
+});
+
+test("unreadable preferences get the same first paint as a fresh browser", () => {
+  for (const getItem of [() => "{", () => { throw new Error("Storage is unavailable"); }]) {
+    const root = { dataset: {} };
+    runInNewContext(initialAppearanceScript, {
+      localStorage: { getItem },
+      document: { documentElement: root },
+    });
+    assert.deepEqual(root.dataset, { mode: "light", modePreference: "light", theme: "fern", motion: "system" });
   }
 });
 
