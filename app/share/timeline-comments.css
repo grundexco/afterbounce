@@ -1,0 +1,40 @@
+.timeline-notes { color: var(--display-ink); }
+.timeline-note-rail { position: relative; height: 44px; border-top: 1px solid var(--display-edge); }
+.timeline-marker {
+  position: absolute; top: 0; transform: translateX(-50%);
+  display: grid; place-items: center; width: 44px; max-width: 100%; height: 44px;
+  padding: 0; background: transparent; color: inherit; border: 0;
+}
+.timeline-marker span {
+  position: relative; display: grid; place-items: center;
+  min-width: 24px; height: 23px; padding-inline: 4px; border: 1px solid currentColor;
+  border-radius: 6px; font: 700 11px/1 ui-monospace, monospace; letter-spacing: .02em;
+}
+.timeline-marker span::before {
+  content: ""; position: absolute; width: 1px; height: 10px;
+  bottom: 100%; background-color: currentColor;
+}
+.timeline-marker[aria-expanded="true"] span {
+  color: var(--display-face); background: var(--display-ink); border-color: var(--display-ink);
+}
+.timeline-marker[aria-current="true"] span { box-shadow: inset 0 -2px currentColor; }
+.timeline-preview { background: var(--panel); color: var(--text); border: 1px solid var(--display-edge); border-radius: 7px; margin: 2px 0 0; }
+.timeline-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline-start: 12px; }
+.timeline-preview-head strong { font-size: 12px; }
+.timeline-close { color: inherit; background: transparent; width: 44px; height: 44px; font: inherit; font-size: 20px; border: 0; }
+.timeline-preview-list { list-style: none; margin: 0; padding: 0; max-height: 13rem; overflow-y: auto; overscroll-behavior: contain; }
+.timeline-replay {
+  display: grid; width: 100%; min-height: 44px; grid-template-columns: auto minmax(0,1fr);
+  gap: 12px; padding: 9px 12px; align-items: baseline; text-align: start;
+  border: 0; border-top: 1px solid var(--line); color: inherit; background: transparent; font: inherit; font-size: 13px;
+}
+.timeline-replay time { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1.5 ui-monospace, monospace; }
+.timeline-replay strong, .timeline-excerpt { display: block; overflow-wrap: anywhere; }
+.timeline-excerpt { margin-top: 2px; line-height: 1.45; }
+.timeline-notes button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (hover: hover) {
+  .timeline-replay:hover, .timeline-close:hover { background: var(--surface); }
+}
+@media (forced-colors: active) {
+  .timeline-marker[aria-expanded="true"] span { color: HighlightText; background: Highlight; }
+}

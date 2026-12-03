@@ -20,6 +20,7 @@ import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
 import MixComparison from "./mix-comparison";
 import TrackShareDialog from "./share/track-share-dialog";
+import TimelineComments from "./share/timeline-comments";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
@@ -913,6 +914,13 @@ export default function Workspace({
     setActiveNoteId(comment.id);
     const el = audio.current;
     if (!el) return;
+    // A play request at the final sample restarts the recording in WebKit.
+    const end = Number.isFinite(el.duration) ? Math.min(el.duration, version.duration) : version.duration;
+    if (comment.time >= end - 0.001) {
+      el.pause();
+      seek(end);
+      return;
+    }
     seek(comment.time);
     if (el.paused) startPlayback(el);
   }
@@ -1675,32 +1683,9 @@ export default function Workspace({
                             aria-valuetext={preciseTime(time) + " of " + preciseTime(version.duration)}
                             onChange={(e) => seek(Number(e.target.value))}
                           />
-                          <div className="wave-markers">
-                            {version.comments.map((c) => (
-                              <button
-                                title={c.author + ": " + c.body}
-                                aria-label={
-                                  "Hear " +
-                                  c.author +
-                                  "’s note at " +
-                                  noteTimestamp(c.time)
-                                }
-                                aria-pressed={activeNoteId === c.id}
-                                key={c.id}
-                                style={{
-                                  left:
-                                    Math.min(
-                                      98,
-                                      (c.time / version.duration) * 100,
-                                    ) + "%",
-                                }}
-                                onClick={() => selectNote(c)}
-                              >
-                                <span />
-                              </button>
-                            ))}
-                          </div>
                         </div>
+                        <TimelineComments key={version.id} comments={version.comments} duration={version.duration}
+                          activeNoteId={activeNoteId} onSelect={selectNote} formatTime={noteTimestamp} />
                       </div>
                       {activeNote && (
                         <div className="cue-readout" aria-label="Selected note">

@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { groupTimelineComments } from "../../lib/timeline-comments.mjs";
+import "./timeline-comments.css";
+
+function initials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
+}
+
+function excerpt(body) {
+  const text = Array.from(body);
+  return text.length > 200 ? text.slice(0, 199).join("").trimEnd() + "…" : body;
+}
+
+export default function TimelineComments({ comments, duration, activeNoteId, onSelect, formatTime }) {
+  const region = useRef(null);
+  const rail = useRef(null);
+  const panel = useRef(null);
+  const focusPreview = useRef(false);
+  const resizingMarker = useRef(null);
+  const [width, setWidth] = useState(0);
+  const [openId, setOpenId] = useState(null);
+  const previewId = useId();
+  const hasNotes = comments.length > 0;
+  const groups = useMemo(() => groupTimelineComments(comments, duration, width), [comments, duration, width]);
+  const openGroup = openId && groups.find(group => group.notes.some(note => note.id === openId));
+
+  useLayoutEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    let lastWidth;
+    const measure = () => {
+      const nextWidth = el.clientWidth;
+      if (nextWidth === lastWidth) return;
+      lastWidth = nextWidth;
+      const focused = document.activeElement;
+      resizingMarker.current = focused?.parentElement === el ? focused : null;
+      setWidth(nextWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNotes]);
+
+  useLayoutEffect(() => {
+    const previous = resizingMarker.current;
+    resizingMarker.current = null;
+    // A narrower lane can merge the focused marker into an earlier one. A
+    // pointer click or Tab to another control during resize takes precedence.
+    if (!previous || previous.isConnected || document.activeElement !== document.body) return;
+    const index = groups.findIndex(group => group.notes.some(note => note.id === previous.dataset.markerCue));
+    rail.current?.children[index]?.focus({ preventScroll: true });
+    if (previous.getAttribute("aria-expanded") === "false") setOpenId(null);
+  }, [groups]);
+
+  useLayoutEffect(() => {
+    if (focusPreview.current && openGroup) {
+      focusPreview.current = false;
+      panel.current?.querySelector("button[data-cue]")?.focus();
+    }
+  }, [openGroup]);
+
+  useEffect(() => {
+    if (!openId) return;
+    const outside = event => {
+      if (!region.current?.contains(event.target)) setOpenId(null);
+    };
+    // Finish activating the outside control before the in-flow preview collapses.
+    document.addEventListener("click", outside);
+    return () => document.removeEventListener("click", outside);
+  }, [openId]);
+
+  function openList(group) {
+    const first = group.notes[0];
+    if (openGroup === group) panel.current?.querySelector("button[data-cue]")?.focus();
+    else {
+      focusPreview.current = true;
+      setOpenId(first.id);
+    }
+  }
+  function close() {
+    rail.current?.querySelector('[aria-expanded="true"]')?.focus();
+    setOpenId(null);
+  }
+  function markerKeys(event, index) {
+    let target;
+    switch (event.key) {
+      case "ArrowLeft": target = Math.max(0, index - 1); break;
+      case "ArrowRight": target = Math.min(groups.length - 1, index + 1); break;
+      case "Home": target = 0; break;
+      case "End": target = groups.length - 1; break;
+      case "ArrowDown":
+        event.preventDefault();
+        openList(groups[index]);
+        return;
+      default: return;
+    }
+    event.preventDefault();
+    rail.current.children[target]?.focus();
+  }
+
+  if (!hasNotes) return null;
+  return (
+    <section className="timeline-notes" aria-label="Timeline comments" ref={region}
+      onKeyDown={event => {
+        if (event.key === "Escape" && openGroup) {
+          event.preventDefault();
+          close();
+        }
+      }}>
+      <div className="timeline-note-rail" ref={rail}>
+        {groups.map((group, index) => {
+          const first = group.notes[0], count = group.notes.length;
+          const expanded = group === openGroup;
+          return (
+            <button key={first.id} className="timeline-marker" type="button" style={{ left: group.x }}
+              aria-label={count === 1 ? `Hear ${first.author}’s note at ${formatTime(first.time)}` :
+                `${count} timeline notes near ${formatTime(first.time)}`}
+              data-marker-cue={first.id} aria-expanded={expanded || false} aria-controls={expanded ? previewId : undefined}
+              aria-current={group.notes.some(note => note.id === activeNoteId) || undefined}
+              onPointerEnter={event => { if (event.pointerType === "mouse" && !panel.current?.contains(document.activeElement)) setOpenId(first.id); }}
+              onFocus={() => setOpenId(first.id)}
+              onKeyDown={event => markerKeys(event, index)}
+              onClick={() => {
+                if (count > 1) openList(group);
+                else { setOpenId(first.id); onSelect(first); }
+              }}>
+              <span aria-hidden="true">{count > 1 ? count : initials(first.author)}</span>
+            </button>
+          );
+        })}
+      </div>
+      {openGroup && (
+        <div id={previewId} className="timeline-preview" ref={panel}>
+          <div className="timeline-preview-head">
+            <strong>{openGroup.notes.length === 1 ? "Timeline note" : openGroup.notes.length + " timeline notes"}</strong>
+            <button type="button" className="timeline-close" onClick={close} aria-label="Close timeline notes">×</button>
+          </div>
+          <ul className="timeline-preview-list">
+            {openGroup.notes.map(note => (
+              <li key={note.id}>
+                <button type="button" data-cue={note.id} className="timeline-replay"
+                  onFocus={() => setOpenId(note.id)} onClick={() => onSelect(note)}>
+                  <time>
+                    <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 1v10l8-5z" /></svg>
+                    <span className="review-sr-only">Play from </span>{formatTime(note.time)}
+                  </time>
+                  <span><strong>{note.author}</strong><span className="timeline-excerpt">{excerpt(note.body)}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
