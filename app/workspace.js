@@ -12,6 +12,7 @@ import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
+import ProjectOrderEditor from "./library/project-order-editor";
 import ProducerTrackSheet from "./library/producer-track-sheet";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
@@ -32,6 +33,7 @@ import { splitMood, withMood } from "../lib/audio-metadata.mjs";
 import { uploadHostedAudio } from "../lib/hosted-upload";
 import {
   defaultView,
+  defaultLibraryView,
   readLibraryView,
   rememberLibraryView,
   clearLibraryViews,
@@ -303,13 +305,16 @@ export default function Workspace({
   const [initialFiles, setInitialFiles] = useState([]);
   const ledgerDrop = useAudioDrop(startImport);
   const currentProject = projects.find((p) => p.id === projectId);
-  const projectTracks = useMemo(
-    () =>
-      projectId
-        ? tracks.filter((t) => currentProject?.track_ids.includes(t.id))
-        : tracks,
-    [tracks, projectId, currentProject],
-  );
+  const projectTracks = useMemo(() => {
+    if (!projectId) return tracks;
+    const ids = currentProject?.track_ids || [];
+    if (sort === "project") {
+      const byId = new Map(tracks.map(t => [t.id, t]));
+      return ids.map(id => byId.get(id)).filter(Boolean);
+    }
+    const members = new Set(ids);
+    return tracks.filter(t => members.has(t.id));
+  }, [tracks, currentProject, projectId, sort]);
   const track = shared
     ? tracks[0]
     : browsing
@@ -378,7 +383,7 @@ export default function Workspace({
         setProjects(folders);
         setSyncError("");
       }
-      return data;
+      return folders;
     } catch (err) {
       if (sequence === loadSequence.current) {
         setSyncError(err.message);
@@ -446,7 +451,8 @@ export default function Workspace({
       function guestCleared(event) {
         if (guest && (event.key === guestResetKey || event.key === null)) {
           clearLibraryViews(owner);
-          setOptions(defaultView);
+          const location = new URLSearchParams(window.location.search);
+          setOptions(defaultLibraryView(location.get("project"), location.get("view") || "all"));
         }
       }
       window.addEventListener("storage", guestCleared);
@@ -616,7 +622,7 @@ export default function Workspace({
     setReviewNoteId(null);
     setFromMixId(null);
     const sameParent = !browsing && folder === projectId && view === filter;
-    const restored = nextOptions || (sameParent ? options : defaultView);
+    const restored = nextOptions || (sameParent ? options : folder ? readLibraryView(owner, folder, view) : defaultView);
     setOptions(restored);
     rememberLibraryView(owner, folder, view, restored);
     setNote("");
@@ -624,6 +630,12 @@ export default function Workspace({
     setPlaying(false);
     writeLocation(folder, view, null, null);
     return true;
+  }
+  function followFiledTrack(folder) {
+    if (folder !== projectId) setOptions(readLibraryView(owner, folder, filter));
+    setProjectId(folder);
+    writeLocation(folder, filter, track.id, version.id, true);
+    setModal(null);
   }
   function studioLink(id, params) {
     const query = new URLSearchParams(params);
@@ -1119,6 +1131,11 @@ export default function Workspace({
                   <Icon name="plus" />
                   Add tracks
                 </button>
+                {currentProject && browsing && filter === "all" && currentProject.track_ids.length >= 2 && (
+                  <button type="button" className="button secondary" onClick={() => setModal("arrange")}>
+                    Arrange tracks
+                  </button>
+                )}
                 {currentProject ? (
                   <button className="text-action" onClick={() => setModal("rename-project")}>
                     Rename project
@@ -1244,6 +1261,7 @@ export default function Workspace({
                       value={sort}
                       onChange={(event) => adjustView({ sort: event.target.value })}
                     >
+                      {currentProject && filter === "all" && <option value="project">Listening order</option>}
                       <option value="recent">{reviewing ? "Recent tracks" : "Newest first"}</option>
                       <option value="title">Title A–Z</option>
                       <option value="tempo">Tempo ↑</option>
@@ -1906,6 +1924,28 @@ export default function Workspace({
           {toast}
         </div>
       )}
+      {modal === "arrange" && currentProject && (
+        <ProjectOrderEditor key={projectId} Dialog={Modal} project={currentProject} tracks={tracks}
+          saveOrder={async payload => {
+            const result = await api("projects/" + projectId + "/order", "PUT", payload);
+            // Prevent an older poll from restoring the previous sequence after this save.
+            ++loadSequence.current;
+            setProjects(list => list.map(p => p.id === projectId ? { ...p, track_ids: result.track_ids } : p));
+          }}
+          reloadOrder={async () => {
+            const folders = await refresh();
+            const project = folders.find(p => p.id === projectId);
+            if (!project) throw new Error("This project is unavailable.");
+            return project.track_ids;
+          }}
+          onSaved={() => {
+            adjustView({ sort: "project" });
+            setModal(null);
+            setToast("Listening order saved.");
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
       {(modal === "new-project" || modal === "rename-project") && (
         <Modal
           title={modal === "rename-project" ? "Rename project" : "New project"}
@@ -1969,9 +2009,7 @@ export default function Workspace({
                           "projects/" + p.id + "/tracks/" + track.id,
                           "PUT",
                         );
-                        setProjectId(p.id);
-                        writeLocation(p.id, filter, track.id, version.id, true);
-                        setModal(null);
+                        followFiledTrack(p.id);
                       })
                     }
                   >
@@ -1987,9 +2025,7 @@ export default function Workspace({
                           "projects/" + filedUnder.id + "/tracks/" + track.id,
                           "DELETE",
                         );
-                        setProjectId("");
-                        writeLocation("", filter, track.id, version.id, true);
-                        setModal(null);
+                        followFiledTrack("");
                       })
                     }
                   >
@@ -2019,9 +2055,7 @@ export default function Workspace({
               setModal("file-track");
               await action(async () => {
                 await api("projects/" + p.id + "/tracks/" + track.id, "PUT");
-                setProjectId(p.id);
-                writeLocation(p.id, filter, track.id, version.id, true);
-                setModal(null);
+                followFiledTrack(p.id);
               });
             }}
           />

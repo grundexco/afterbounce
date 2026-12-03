@@ -1,0 +1,86 @@
+.project-order-editor {
+  min-width: 0;
+}
+.order-project {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.order-tracks {
+  list-style: none;
+  max-height: min(26rem, max(64px, calc(90dvh - 210px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+}
+.order-track {
+  display: grid;
+  grid-template-columns: minmax(2ch, auto) minmax(0, 1fr) 44px 44px;
+  gap: 3px;
+  align-items: center;
+  padding-block: 5px;
+}
+.order-track + .order-track {
+  border-top: 1px solid var(--line);
+}
+.order-position, .order-track small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.order-position {
+  font-family: ui-monospace, monospace;
+}
+.order-track-name {
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+}
+.order-track-name strong, .order-track-name small {
+  display: block;
+  line-height: 1.45;
+}
+.order-track-name strong {
+  font-size: 14px;
+}
+.order-move {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  border-radius: 4px;
+}
+.order-move[aria-disabled="true"] {
+  color: var(--muted);
+  opacity: .55;
+  cursor: default;
+}
+.order-move:hover:not([aria-disabled="true"]), .order-move:focus-visible {
+  background: var(--surface);
+  color: var(--mint);
+}
+.order-move:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.order-actions .button, .order-conflict .button {
+  min-height: 44px;
+}
+.order-conflict {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.order-conflict .button {
+  margin-top: 8px;
+}

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import {
   defaultView,
+  defaultLibraryView,
   readLibraryView,
   rememberLibraryView,
   clearLibraryViews,
@@ -40,16 +41,16 @@ test("a returning producer sees their own project and collection filters", (t) =
   rememberLibraryView("guest", "project-one", "all", filtered);
   rememberLibraryView("producer", "project-one", "all", filtered);
   assert.deepEqual(readLibraryView("guest", "project-one", "all"), filtered);
-  assert.equal(readLibraryView("guest", "project-two", "all"), defaultView);
+  assert.equal(readLibraryView("guest", "project-two", "all"), defaultLibraryView("project-two", "all"));
   assert.equal(readLibraryView("guest", "project-one", "review"), defaultView);
   assert.equal(
     readLibraryView("another-producer", "project-one", "all"),
-    defaultView,
+    defaultLibraryView("project-one", "all"),
   );
   clearLibraryViews("guest");
-  assert.equal(readLibraryView("guest", "project-one", "all"), defaultView);
+  assert.equal(readLibraryView("guest", "project-one", "all"), defaultLibraryView("project-one", "all"));
   assert.deepEqual(readLibraryView("producer", "project-one", "all"), filtered);
-  rememberLibraryView("producer", "project-one", "all", defaultView);
+  rememberLibraryView("producer", "project-one", "all", defaultLibraryView("project-one", "all"));
   assert.deepEqual(Object.keys(sessionStorage), []);
 });
 
@@ -79,4 +80,19 @@ test("invalid saved options and unavailable storage fall back to usable controls
   assert.equal(readLibraryView("producer", "", "all"), defaultView);
   rememberLibraryView("producer", "", "all", filtered);
   clearLibraryViews("producer");
+});
+
+test("listening order is the project default and recent remains an explicit project preference", (t) => {
+  installStorage(t, "sessionStorage", new MemoryStorage());
+  installStorage(t, "localStorage", new MemoryStorage());
+  const project = "project-one";
+  assert.equal(readLibraryView("guest", project, "all").sort, "project");
+  rememberLibraryView("guest", project, "all", { ...defaultView, query: "bass" });
+  assert.deepEqual(readLibraryView("guest", project, "all"), { ...defaultView, query: "bass" });
+  rememberLibraryView("guest", project, "all", defaultView);
+  assert.equal(readLibraryView("guest", project, "all").sort, "recent");
+  rememberLibraryView("guest", project, "all", defaultLibraryView(project, "all"));
+  assert.deepEqual(Object.keys(sessionStorage), []);
+  assert.equal(readLibraryView("guest", "", "all").sort, "recent");
+  assert.equal(readLibraryView("guest", project, "review").sort, "recent");
 });
