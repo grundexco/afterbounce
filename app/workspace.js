@@ -375,7 +375,9 @@ export default function Workspace({
           noteScope.current?.body &&
           !window.confirm("Discard the unsent note and leave this mix?")
         ) {
-          window.history.pushState(null, "", activeLocation.current);
+          window.history.pushState(
+            { afterbounceReviewRow: lastReviewRow.current }, "", activeLocation.current,
+          );
           return;
         }
         activeLocation.current = window.location.href;
@@ -386,6 +388,7 @@ export default function Workspace({
           ? search.get("view")
           : "all";
         const cue = search.get("mix") && search.get("track") && search.get("note");
+        const originRow = view === "review" && window.history.state?.afterbounceReviewRow;
         if (event || cue) {
           focusDestination.current = {
             row: noteScope.current?.trackId,
@@ -393,7 +396,7 @@ export default function Workspace({
             cue,
           };
         }
-        if (cue) lastReviewRow.current = cue;
+        if (originRow || cue) lastReviewRow.current = originRow || cue;
         setReviewNoteId(cue);
         setFromMixId(search.get("fromMix"));
         setProjectId(folder);
@@ -523,8 +526,11 @@ export default function Workspace({
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
-    if (url.href !== window.location.href)
-      window.history[replace ? "replaceState" : "pushState"](null, "", url);
+    if (url.href !== window.location.href) {
+      // Preserve the queue entry across a detour to another mix and a reload.
+      const state = item && view === "review" ? { afterbounceReviewRow: lastReviewRow.current } : null;
+      window.history[replace ? "replaceState" : "pushState"](state, "", url);
+    }
     activeLocation.current = url.href;
   }
   function projectSleeve(p) {
@@ -619,7 +625,7 @@ export default function Workspace({
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
     if (browsing || cue) focusDestination.current = { cue };
-    if (cue) lastReviewRow.current = cue;
+    if (browsing && !shared && cue) lastReviewRow.current = cue;
     setReviewNoteId(cue);
     setFromMixId(fromMix);
     compareResume.current = atPosition;

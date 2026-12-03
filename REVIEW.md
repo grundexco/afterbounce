@@ -6,7 +6,11 @@ With three synthetic mixes, a producer linked the second upload to a note at 0:0
 
 Chromium and WebKit exercised the guest workflow at phone and desktop widths in light and dark modes. Keyboard checks included 320px light and 390px dark. Opening a resolved source and reloading focused its timestamp. Returning focused the original-note button. Guest sessions made zero private API requests.
 
+In a 390px Chromium guest session, opening a revision’s own review-queue note, following its linked original note and pressing browser Back restored focus to the row that started the review. The same check passed after reloading the original note.
+
 Storage checks covered older SQLite and IndexedDB mixes, references to unrelated tracks, unchanged resolution status, and a lost upload acknowledgment. Disposable PostgreSQL tests exercised owner isolation, atomic finalization and retention of the first saved reference on retry.
+
+On production, a signed-out listener’s 0:02 comment stayed open when the producer linked it to the second mix. After the producer resolved it and uploaded a third mix, the same listening link opened the third mix. From the second mix the listener could still play the resolved original cue and return directly to the second mix. Revocation closed the room. The temporary producer and synthetic media were removed. [Release checks](https://github.com/grundexco/afterbounce/actions/runs/47016558456)
 
 ## Finding unresolved feedback — December 2, 2026
 
