@@ -70,6 +70,112 @@ test("a shorter recording ends paused and can be replayed from zero", () => {
   controller.dispose();
 });
 
+test("hook comparison auditions only the chosen interval on each pinned recording", () => {
+  const range = { start: 7.25, end: 9.375 };
+  const { audio, controller, state } = fixture({ range, initialTime: undefined });
+  assert.equal(state().time, range.start);
+  controller.switchTo("b");
+  assert.equal(audio.hasAttribute("src"), false);
+  controller.togglePlay();
+  assert.equal(audio.src, "/audio/b#t=7.25,8");
+  audio.ready(8);
+  audio.currentTime = 7.625;
+  controller.switchTo("a");
+  assert.equal(audio.src, "/audio/a#t=7.625,9.375");
+  audio.ready(12);
+  assert.equal(audio.currentTime, 7.625);
+  audio.currentTime = 8.5;
+  controller.switchTo("b");
+  assert.equal(audio.src, "/audio/b#t=7.25,8");
+  audio.ready(8);
+  assert.equal(audio.currentTime, 7.25);
+  controller.seek(3);
+  assert.equal(audio.currentTime, 7.25);
+  controller.seek(11);
+  assert.equal(audio.currentTime, 8);
+  assert.equal(state().playing, false);
+  controller.togglePlay();
+  assert.equal(audio.currentTime, 7.25);
+  controller.dispose();
+});
+
+test("a fractional hook ends on its exact cue even between native time updates", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { audio, controller, state } = fixture({ range: { start: 0.125, end: 0.375 }, initialTime: 0.125 });
+  controller.togglePlay();
+  audio.ready(12);
+  audio.currentTime = 0.3754;
+  t.mock.timers.tick(250);
+  assert.equal(audio.paused, true);
+  assert.equal(audio.currentTime, 0.375);
+  assert.equal(state().time, 0.375);
+  controller.togglePlay();
+  assert.equal(audio.currentTime, 0.125);
+  controller.pause();
+  // A late native play notification must respect explicit pause.
+  audio.paused = false;
+  audio.dispatchEvent(new Event("playing"));
+  assert.equal(audio.paused, true);
+  assert.equal(state().playing, false);
+  controller.dispose();
+  t.mock.timers.tick(1000);
+});
+
+test("a stopped clock rounded down to microseconds replays the fractional hook", () => {
+  const end = 187424 / 44100;
+  const { audio, controller, state } = fixture({ range: { start: 1.5, end }, initialTime: 4.05 });
+  controller.togglePlay();
+  audio.ready(12);
+  // The native fragment has stopped. The actual clock loses a fraction of a microsecond.
+  audio.currentTime = Math.floor(end * 1e6) / 1e6;
+  audio.pause();
+  assert.equal(state().time, end);
+  controller.togglePlay();
+  assert.equal(audio.currentTime, 1.5);
+  assert.equal(state().playing, true);
+  // A pause even one audio sample earlier still resumes where the listener left it.
+  controller.seek(end - 1 / 44100);
+  controller.pause();
+  controller.togglePlay();
+  assert.equal(audio.currentTime, end - 1 / 44100);
+  controller.dispose();
+});
+
+test("a comparison side ending before the hook stays silent", () => {
+  const { audio, controller, state } = fixture({ range: { start: 9.25, end: 10 } });
+  controller.togglePlay();
+  audio.ready(12);
+  controller.switchTo("b");
+  controller.togglePlay();
+  assert.equal(audio.hasAttribute("src"), false);
+  assert.equal(state().playing, false);
+  controller.switchTo("a");
+  assert.equal(state().time, 9.25);
+  assert.equal(state().playing, false);
+  controller.dispose();
+});
+
+test("changing sides and pausing before metadata ignores a superseded play failure", async () => {
+  const { audio, controller, state } = fixture({ range: { start: 1, end: 2 }, initialTime: 1.625 });
+  const failures = [];
+  audio.play = function () {
+    this.paused = false;
+    return new Promise((_, reject) => failures.push(reject));
+  };
+  controller.togglePlay();
+  controller.switchTo("b");
+  controller.switchTo("a");
+  controller.pause();
+  for (const reject of failures) reject(new Error("Old request failed"));
+  audio.ready(12);
+  await Promise.resolve();
+  assert.equal(audio.src, "/audio/a#t=1.625,2");
+  assert.equal(audio.currentTime, 1.625);
+  assert.equal(state().playing, false);
+  assert.equal(state().message, "");
+  controller.dispose();
+});
+
 test("level matching attenuates the louder mix and rejects silent or invalid signals", () => {
   assert.deepEqual(comparisonGains(.1, .4), { gainA: 1, gainB: .25 });
   assert.deepEqual(comparisonGains(.4, .1), { gainA: .25, gainB: 1 });
