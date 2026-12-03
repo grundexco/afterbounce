@@ -27,7 +27,7 @@ function cueLeader(group, width, duration) {
     ` M${left} 5.5H${right} M${center} 5.5V12`;
 }
 
-export default function TimelineComments({ comments, duration, playbackTime, activeNoteId, onSelect, formatTime, browsable = false }) {
+export default function TimelineComments({ comments, duration, playbackTime, activeNoteId, onSelect, formatTime, browsable = false, sourceLabel }) {
   const region = useRef(null);
   const rail = useRef(null);
   const panel = useRef(null);
@@ -40,6 +40,8 @@ export default function TimelineComments({ comments, duration, playbackTime, act
   const [hoverOnly, setHoverOnly] = useState(false);
   const previewId = useId();
   const hasNotes = comments.length > 0;
+  const sourceSuffix = sourceLabel ? ` on ${sourceLabel}` : "";
+  const noteNoun = comments.length === 1 ? "note" : "notes";
   const groups = useMemo(() => groupTimelineComments(comments, duration, width), [comments, duration, width]);
   const openGroup = !browseAll && openId && groups.find(group => group.notes.some(note => note.id === openId));
 
@@ -131,7 +133,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
 
   if (!hasNotes) return null;
   return (
-    <section className="timeline-notes" aria-label="Timeline comments" ref={region}
+    <section className="timeline-notes" aria-label={"Timeline comments" + sourceSuffix} ref={region}
       onPointerLeave={event => {
         if (event.pointerType === "mouse" && hoverOnly) setOpenId(null);
       }}
@@ -195,7 +197,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
             focusNote.current = browseAll ? null : (caption?.note.id ?? activeNoteId ?? groups[0]?.notes[0]?.id);
             setBrowseAll(!browseAll);
           }}>
-          <span>{browseAll ? "Hide" : "Browse"} {comments.length} timeline {comments.length === 1 ? "note" : "notes"}</span>
+          <span>{browseAll ? "Hide" : "Browse"} {comments.length} {sourceLabel ? noteNoun + sourceSuffix : "timeline " + noteNoun}</span>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none">
             <path d="m3 6 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -207,7 +209,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
             <strong>{previewNotes.length === 1 ? "Timeline note" : previewNotes.length + " timeline notes"}</strong>
             <button type="button" className="timeline-close" onClick={close} aria-label="Close timeline notes">×</button>
           </div>}
-          <ul className="timeline-preview-list" aria-label={browseAll ? "All notes on this mix" : undefined} onKeyDown={event => {
+          <ul className="timeline-preview-list" aria-label={browseAll ? "All notes on " + (sourceLabel || "this mix") : undefined} onKeyDown={event => {
             const rows = Array.from(event.currentTarget.querySelectorAll("button[data-cue]"));
             const index = rows.indexOf(event.target);
             if (index < 0) return;

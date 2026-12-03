@@ -106,6 +106,8 @@ async function checkMixCompare(page) {
     assert.match(await b.innerText(), /Mix 2[\s\S]*2 notes\b/);
     assert.equal(await audition.evaluate(el => el.paused), true);
 
+    const latestTimeline = dialog.getByRole("region", { name: "Timeline comments on A · Mix 3", exact: true });
+    const latestBrowse = button(latestTimeline, "Browse 1 note on A · Mix 3");
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
     for (const [width, height, scheme] of [[1366, 850, "dark"], [320, 568, "light"], [568, 320, "light"]]) {
       await page.setViewportSize({ width, height });
@@ -114,6 +116,8 @@ async function checkMixCompare(page) {
         const { modePreference, mode: active } = document.documentElement.dataset;
         return modePreference !== "system" || active === mode;
       }, scheme);
+      await latestBrowse.waitFor();
+      assert.ok(await latestBrowse.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "The mix label overflowed at " + width);
       const overflow = await dialog.evaluate(el => el.scrollWidth - el.clientWidth);
       assert.ok(overflow <= 1, "Comparison overflow at " + width);
       const violations = await dialog.evaluate(async el => (await window.axe.run(el)).violations.map(rule => ({
@@ -121,12 +125,12 @@ async function checkMixCompare(page) {
       })));
       assert.deepEqual(violations, [], "Accessibility issues at " + width);
     }
-    const timeline = dialog.getByRole("region", { name: "Timeline comments" });
-    await activate(button(timeline, "Browse 1 timeline note"));
-    await timeline.getByRole("button", { name: /The revised kick sits here/ }).waitFor();
-    assert.equal(await timeline.getByText("Check the snare pickup.").count(), 0);
+    await activate(latestBrowse);
+    await latestTimeline.getByRole("list", { name: "All notes on A · Mix 3" }).waitFor();
+    await latestTimeline.getByRole("button", { name: /The revised kick sits here/ }).waitFor();
+    assert.equal(await latestTimeline.getByText("Check the snare pickup.").count(), 0);
     await page.keyboard.press("Escape");
-    await button(timeline, "Browse 1 timeline note").and(page.locator(":focus")).waitFor();
+    await latestBrowse.and(page.locator(":focus")).waitFor();
     await seek.fill("3.2");
     await b.focus();
     await page.keyboard.press("Enter");
@@ -134,11 +138,15 @@ async function checkMixCompare(page) {
     near(Number(await seek.inputValue()), 3.2, .08, "Paused switch changed the cue");
     assert.equal(await audition.evaluate(el => el.paused), true);
 
-    const browse = button(timeline, "Browse 2 timeline notes");
+    await latestTimeline.waitFor({ state: "hidden" });
+    const timeline = dialog.getByRole("region", { name: "Timeline comments on B · Mix 2", exact: true });
+    const browse = button(timeline, "Browse 2 notes on B · Mix 2");
     await timeline.getByRole("note", { name: "Comment at playhead" }).getByText("Check the snare pickup.").waitFor();
     const marker = await timeline.getByRole("button", { name: /Tess’s note at 0:03.20/ }).boundingBox();
     assert.ok(marker && marker.width >= 44 && marker.height >= 44, "A timeline marker lost its touch target");
     await activate(browse);
+    await button(timeline, "Hide 2 notes on B · Mix 2").waitFor();
+    await timeline.getByRole("list", { name: "All notes on B · Mix 2" }).waitFor();
     const pickup = timeline.getByRole("button", { name: /Check the snare pickup/ });
     await pickup.and(page.locator(":focus")).waitFor();
     assert.equal(await timeline.getByText("The revised kick sits here.").count(), 0);
@@ -157,7 +165,7 @@ async function checkMixCompare(page) {
     const choice = dialog.getByRole("combobox", { name: "Comparison mix B" });
     await choice.selectOption(archive);
     await b.filter({ hasText: "Mix 1" }).waitFor();
-    assert.equal(await timeline.count(), 0, "The replacement mix inherited timeline notes");
+    assert.equal(await dialog.getByRole("region", { name: /^Timeline comments/ }).count(), 0, "The replacement mix inherited timeline notes");
     await choice.selectOption(original);
     await browse.waitFor();
 

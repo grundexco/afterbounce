@@ -124,6 +124,7 @@ export default function MixComparison({ Dialog, track, version, firstB, sourceA,
           {ready && active.comments.length > 0 && (
             <TimelineComments key={active.id} comments={active.comments} duration={active.duration}
               playbackTime={position} formatTime={formatNoteTime} browsable
+              sourceLabel={state.side.toUpperCase() + " · " + numberOf(track.versions, active)}
               onSelect={note => player.current.playFrom(note.time)} />
           )}
         </div>
