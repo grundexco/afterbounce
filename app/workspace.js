@@ -1860,6 +1860,7 @@ export default function Workspace({
             </p>
           )}
           <UploadForm
+            guest={guest}
             track={modal === "revision" ? track : null}
             startWithDemo={modal === "demo"}
             initialFiles={modal === "upload" ? initialFiles : undefined}
@@ -1909,9 +1910,11 @@ export default function Workspace({
           />
         </Modal>
       )}
-      {modal === "edit" && (
+      {modal === "edit" && track && version && (
         <Modal title="Track details" onClose={() => setModal(null)}>
           <EditForm
+            key={version.id}
+            guest={guest}
             track={track}
             version={version}
             onSave={async (values) => {
@@ -2034,7 +2037,7 @@ export default function Workspace({
   );
 }
 
-function EditForm({ track, version, onSave }) {
+function EditForm({ guest, track, version, onSave }) {
   const original = splitMood(track.tags);
   const [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
@@ -2079,7 +2082,11 @@ function EditForm({ track, version, onSave }) {
         <input name="tags" defaultValue={original.tags} maxLength={300} />
       </label>
       <p className="modal-description">Mix details for {version.label}</p>
-      <MixChangeField defaultValue={version.change_note || ""} disabled={saving} />
+      <MixChangeField
+        guest={guest}
+        defaultValue={version.change_note || ""}
+        disabled={saving}
+      />
       <div className="form-row">
         <label className="field">
           BPM

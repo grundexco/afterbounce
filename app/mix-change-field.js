@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-export default function MixChangeField(props) {
+export default function MixChangeField({ guest, ...props }) {
   const id = useId();
   return (
     <div className="field mix-change-field">
@@ -17,7 +17,11 @@ export default function MixChangeField(props) {
         aria-describedby={id + "-hint"}
         placeholder="Raised the vocal in the second chorus"
       />
-      <small id={id + "-hint"}>Shown with this mix to anyone with the listening link.</small>
+      <small id={id + "-hint"}>
+        {guest
+          ? "Saved with this mix in this browser."
+          : "Shown with this mix to anyone with the listening link."}
+      </small>
     </div>
   );
 }

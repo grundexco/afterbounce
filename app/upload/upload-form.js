@@ -81,6 +81,7 @@ function Waveform({ peaks }) {
 
 export default function UploadForm({
   track = null,
+  guest = false,
   onSave,
   busy = false,
   startWithDemo = false,
@@ -493,6 +494,7 @@ export default function UploadForm({
             })}
           {revision && (
             <MixChangeField
+              guest={guest}
               value={active.values.change_note}
               disabled={disabled || active.state === "saved"}
               onChange={(event) =>

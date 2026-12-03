@@ -1,5 +1,11 @@
 # Afterbounce verification
 
+## Revision handoffs — December 2, 2026
+
+A producer added a handoff while uploading a new mix. A signed-out listener reopened the same production link and saw the handoff on the latest mix. Selecting the original mix brought back the listener’s 0:02 note and played that cue. The producer edited, reloaded and cleared the handoff. Revoking the room stopped access. The test used a disposable account and synthetic audio, both removed afterward. [Feature commit](https://github.com/grundexco/afterbounce/commit/564aeb5)
+
+Chromium and WebKit guest sessions exercised upload, editing, reload and removal at 320, 390 and 1280 pixels in light and dark modes. Multiline text and a long unbroken reference fit the narrow player. Guest sessions issued no private API requests. Existing SQLite and IndexedDB mixes reopened with a blank handoff. The hosted database checks covered atomic upload, preserving edits after a retry, and a 500-character limit.
+
 ## Public signup and password recovery — December 2, 2026
 
 The production forms sent three emails from `accounts@afterbounce.grundex.co` through Supabase Auth and Resend. A private test inbox received each message. The tests opened links from the received email in fresh browser sessions and removed both disposable accounts afterward.
