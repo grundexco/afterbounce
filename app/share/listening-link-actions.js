@@ -3,13 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import "./listening-link.css";
 
-export default function ListeningLinkActions({ hosted, token, title, project = false }) {
+export default function ListeningLinkActions({ hosted, token, title, project = false, mix = null, at = null }) {
   const input = useRef(null);
   const sharing = useRef(false);
   const [message, setMessage] = useState("");
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
-  const path = (project ? "/listen/" : "/share/") + encodeURIComponent(token);
+  const query = new URLSearchParams();
+  if (!project && mix) {
+    query.set("mix", mix);
+    if (Number.isFinite(at)) query.set("at", String(at));
+  }
+  const path = (project ? "/listen/" : "/share/") + encodeURIComponent(token) + (query.size ? "?" + query : "");
+  useEffect(() => setMessage(""), [path]);
   const openLabel = project ? "Open project player" : "Open listening room";
   const url = origin ? new URL(path, origin).href : "";
   const payload = { title, url };

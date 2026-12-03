@@ -116,11 +116,16 @@ async function main() {
     await upload(owner, await source.body(), false);
     await owner.getByRole("button", { name: "Share track", exact: true }).click();
     const dialog = owner.getByRole("dialog");
+    const access = dialog.getByLabel("Track link access");
+    await access.selectOption("link");
+    await dialog.getByRole("button", { name: "Create listening link" }).click();
     const path = await dialog.getByRole("link", { name: "Open listening room" }).getAttribute("href");
     try {
       await checkListenerCue(listener, new URL(path, origin).href);
     } finally {
-      await dialog.getByRole("button", { name: /disable|turn off/i }).click();
+      await access.selectOption("restricted");
+      await dialog.getByRole("button", { name: "Turn off track link" }).click();
+      await dialog.getByText("This track has no listening link.").waitFor();
     }
     console.log("Passed signed-out listener cue capture, retiming, exact-mix replay and rotated phone layout.");
   } finally {

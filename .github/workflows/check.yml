@@ -58,3 +58,4 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules"
           node scripts/check-project-link.cjs http://127.0.0.1:3260 chromium
           node scripts/check-listener-cue.cjs http://127.0.0.1:3260 chromium
+          node scripts/check-track-sharing.cjs http://127.0.0.1:3260 chromium

@@ -1,0 +1,98 @@
+dialog:has(.track-share) .modal-head .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.track-share {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.track-share-title {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.track-share .share-control {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.track-share .share-control select,
+.track-share .listening-link input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid var(--control-line, var(--glass-rim));
+  border-radius: 6px;
+  background-color: var(--surface);
+  font: inherit;
+}
+.track-share .share-control select {
+  appearance: none;
+  padding-right: 34px;
+}
+.track-share .share-control::after {
+  content: "";
+  position: absolute;
+  right: 15px;
+  bottom: 19px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.track-share .share-control select:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.track-share .share-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.track-share .share-permissions,
+.track-share .share-destination {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.track-share .share-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 14px;
+}
+.track-share .share-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.track-share .share-revoke {
+  color: var(--warning-ink, var(--text));
+}
+.track-share > .button {
+  justify-self: start;
+  min-height: 44px;
+}
+.track-share .listening-link-actions {
+  margin-top: 10px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .track-share .share-control select,
+  .track-share .listening-link input { font-size: 16px; }
+}

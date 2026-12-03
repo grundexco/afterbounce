@@ -1,7 +1,9 @@
+import { trackLinkTarget } from "../../../lib/track-link.mjs";
 import Workspace from "../../workspace";
 import { isHostedMode } from "../../../lib/supabase/config.js";
 
-export default async function Page({ params }) {
-  const { token } = await params;
-  return <Workspace shareToken={token} hosted={isHostedMode()} />;
+export default async function Page({ params, searchParams }) {
+  const [{ token }, query] = await Promise.all([params, searchParams]);
+  const target = trackLinkTarget(query);
+  return <Workspace key={JSON.stringify([token, target])} shareToken={token} initialTarget={target} hosted={isHostedMode()} />;
 }

@@ -19,7 +19,7 @@ import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../l
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
 import MixComparison from "./mix-comparison";
-import ListeningLinkActions from "./share/listening-link-actions";
+import TrackShareDialog from "./share/track-share-dialog";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
@@ -247,12 +247,15 @@ function Modal({ title, onClose, children }) {
 
 export default function Workspace({
   shareToken,
+  initialTarget = null,
   hosted = false,
   guest = false,
   canSignIn = true,
   account = null,
 }) {
   const shared = !!shareToken;
+  const [linkTarget, setLinkTarget] = useState(initialTarget);
+  const linkedSeekHandled = useRef(false);
   const api = guest ? guestApi : networkApi;
   const studioPath = guest ? "/try/visualizer/" : "/visualizer/";
   const localProfile = useLocalProducerName(!hosted && !shared && !guest);
@@ -263,7 +266,7 @@ export default function Workspace({
       : localProfile.name;
   const [tracks, setTracks] = useState([]),
     [selected, setSelected] = useState(null),
-    [versionId, setVersionId] = useState(null),
+    [versionId, setVersionId] = useState(initialTarget?.mix ?? null),
     [comparisonId, setComparisonId] = useState(null);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -342,6 +345,14 @@ export default function Workspace({
   const version =
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
+  const canComment = !shared || track?.allow_comments !== false;
+  let linkMessage = linkTarget?.message;
+  if (linkTarget?.mix && version) {
+    if (version.id !== linkTarget.mix)
+      linkMessage = "The linked mix isn’t available here. The latest mix is open from the start.";
+    else if (linkTarget.at !== null && linkTarget.at >= version.duration)
+      linkMessage = "The linked timestamp is outside this mix. The mix is open from the start.";
+  }
   const guestSource = useGuestAudio(guest ? version?.id : null);
   const activeMixLabel = version ? feedbackMixLabel(track.versions, version) : "";
   const startPlayback = useCallback(async (el) => {
@@ -565,14 +576,14 @@ export default function Workspace({
   }, [toast]);
   useEffect(() => {
     const warn = (e) => {
-      if (note && !leavingNotes.current) {
+      if (canComment && note && !leavingNotes.current) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [note]);
+  }, [note, canComment]);
   function guardLeave(e) {
     if (
       e.defaultPrevented ||
@@ -583,7 +594,7 @@ export default function Workspace({
       e.button > 0
     )
       return false;
-    if (note && !window.confirm("Leave without saving your note?")) {
+    if (canComment && note && !window.confirm("Leave without saving your note?")) {
       e.preventDefault();
       return false;
     }
@@ -750,9 +761,19 @@ export default function Workspace({
   }
   function choose(t, id, atPosition = null, cue = null, fromMix = null) {
     const nextVersion = id || t.current_version_id;
-    if (track?.id === t.id && version?.id === nextVersion && !cue) return;
-    if (note && !window.confirm("Discard the unsent note and switch mixes?"))
+    if (track?.id === t.id && version?.id === nextVersion && !cue) {
+      if (shared) {
+        setLinkTarget(null);
+        linkedSeekHandled.current = true;
+      }
       return;
+    }
+    if (canComment && note && !window.confirm("Discard the unsent note and switch mixes?"))
+      return;
+    if (shared) {
+      setLinkTarget(null);
+      linkedSeekHandled.current = true;
+    }
     if (browsing || cue) focusDestination.current = { cue };
     if (browsing && !shared) lastReviewRow.current = filter === "review" ? cue : null;
     setReviewNoteId(cue);
@@ -800,6 +821,17 @@ export default function Workspace({
     });
   }
   function restoreComparison(event) {
+    if (!linkedSeekHandled.current && linkTarget?.mix === version.id && linkTarget.at !== null && !linkMessage) {
+      linkedSeekHandled.current = true;
+      const el = event.currentTarget;
+      if (Number.isFinite(el.duration) && linkTarget.at >= el.duration) {
+        setLinkTarget({ ...linkTarget, at: null, message: "The linked timestamp is outside this mix. The mix is open from the start." });
+        return;
+      }
+      el.currentTime = linkTarget.at;
+      setTime(el.currentTime);
+      return;
+    }
     const resume = compareResume.current;
     if (!resume || resume.id !== version.id) {
       const place = returnedPosition.current;
@@ -838,21 +870,25 @@ export default function Workspace({
       setBusy(false);
     }
   }
-  function openSharing() {
-    if (guest || track.share_token) {
-      setModal(guest ? "guest-share" : "share");
-      return;
-    }
+  function openSharing(event) {
+    event.currentTarget.focus();
+    setModal(guest ? "guest-share" : "share");
+  }
+  async function saveTrackSharing(changes, access) {
     const id = track.id;
-    return action(async () => {
-      const saved = await api("tracks/" + id + "/share", "POST", { enabled: true });
-      setTracks((current) => current.map((item) =>
-        item.id === id ? { ...item, share_token: saved.share_token } : item,
-      ));
-      if (noteScope.current?.trackId === id) setModal("share");
-    });
+    const saved = access
+      ? await api("tracks/" + id + "/share", "POST", changes)
+      : await api("tracks/" + id, "PATCH", changes);
+    ++loadSequence.current;
+    const fields = access ? { share_token: saved.share_token }
+      : Object.fromEntries(Object.keys(changes).map(key => [key, saved[key]]));
+    setTracks(current => current.map(item => item.id === id ? { ...item, ...fields } : item));
   }
   function seek(t) {
+    if (shared && linkTarget) {
+      linkedSeekHandled.current = true;
+      setLinkTarget(null);
+    }
     if (audio.current) {
       audio.current.currentTime = t;
       setTime(t);
@@ -900,6 +936,7 @@ export default function Workspace({
   }
   async function postNote(e) {
     e.preventDefault();
+    if (!canComment) return;
     const id = version.id,
       capturedTime = noteTime ?? readPlayhead(),
       body = note;
@@ -1554,9 +1591,7 @@ export default function Workspace({
                     </>
                   ) : (
                     <span className="review-hint">
-                      {hosted
-                        ? "Listen and leave a timestamped note"
-                        : "Local link · opens on this Mac"}
+                      {!canComment ? "Listen-only link" : hosted ? "Listen and leave a timestamped note" : "Local link · opens on this Mac"}
                     </span>
                   )}
                   {(!shared || track.downloads) && (
@@ -1572,6 +1607,7 @@ export default function Workspace({
                 </div>
                 {version && (
                   <>
+                    {linkMessage && <p className="version-banner" role="status">{linkMessage}</p>}
                     <div className="player">
                       <div className="mix-display">
                         <div className="player-header">
@@ -1586,7 +1622,7 @@ export default function Workspace({
                           </span>
                         </div>
                         <audio
-                          key={version.id}
+                          key={"audio-" + version.id}
                           ref={attachAudio}
                           crossOrigin="anonymous"
                           src={audioUrl(version)}
@@ -1696,13 +1732,13 @@ export default function Workspace({
                           {formatTime(time)}{" "}
                           <span>/ {formatTime(version.duration)}</span>
                         </span>
-                        <button
+                        {canComment && <button
                           className="button note-at-time"
                           onClick={beginTimedNote}
                         >
                           <Icon name="chat" size={16} />
                           Note at {formatTime(time)}
-                        </button>
+                        </button>}
                         <label className="volume">
                           <Icon name="volume" size={16} />
                           <input
@@ -1982,7 +2018,7 @@ export default function Workspace({
                                   : " open notes remain on this track.")
                                 : version.comments.length
                                 ? "The notes on this mix are resolved."
-                                : "Use Note at while listening to attach feedback to a time."}
+                                : canComment ? "Use Note at while listening to attach feedback to a time." : "This listening link is listen-only."}
                             </p>
                             {otherOpenNotes.length > 0 && (
                               <button
@@ -2007,7 +2043,7 @@ export default function Workspace({
                           </div>
                         </div>
                       )}
-                      <form className="composer" onSubmit={postNote}>
+                      {canComment && <form className="composer" onSubmit={postNote}>
                         <div className="composer-top">
                           <label>
                             <span>Your name</span>
@@ -2060,7 +2096,7 @@ export default function Workspace({
                             {posting ? "Saving…" : "Post note"}
                           </button>
                         </div>
-                      </form>
+                      </form>}
                     </section>
                   </>
                 )}
@@ -2346,61 +2382,12 @@ export default function Workspace({
           )}
         </Modal>
       )}
-      {modal === "share" && track?.share_token && (
-        <Modal title="Share track" onClose={() => setModal(null)}>
-          <p className="modal-description">
-            The link opens your latest mix. Earlier versions and their notes
-            stay available.
-          </p>
-          <div className="local-callout">
-            <strong>
-              {hosted ? "Anyone with this link" : "Local listening link"}
-            </strong>
-            <p>
-              {hosted
-                ? "Listeners can play these mixes and leave notes. Disable the link here to close the room."
-                : "This listening room opens on this Mac."}
-            </p>
-          </div>
-          <ListeningLinkActions
-            key={track.share_token}
-            hosted={hosted}
-            token={track.share_token}
-            title={track.title}
-          />
-          <label className="download-setting">
-            <input
-              type="checkbox"
-              checked={track.downloads}
-              onChange={(e) =>
-                action(() =>
-                  api("tracks/" + track.id, "PATCH", {
-                    downloads: e.target.checked,
-                  }),
-                )
-              }
-            />
-            <div>
-              Allow file downloads
-              <small>Listeners can download the mix they’re hearing.</small>
-            </div>
-          </label>
-          <button
-            className="text-button danger"
-            disabled={busy}
-            onClick={() =>
-              action(async () => {
-                await api("tracks/" + track.id + "/share", "POST", {
-                  enabled: false,
-                });
-                setModal(null);
-                setToast("Listening link disabled.");
-              })
-            }
-          >
-            Disable this listening link
-          </button>
-        </Modal>
+      {modal === "share" && !shared && !guest && track && version && (
+        <TrackShareDialog key={track.id} Dialog={Modal} track={track} version={version} hosted={hosted}
+          readPlayhead={readPlayhead}
+          saveAccess={enabled => saveTrackSharing({ enabled }, true)}
+          savePermissions={changes => saveTrackSharing(changes, false)}
+          onClose={() => setModal(null)} />
       )}
     </div>
   );
