@@ -347,7 +347,8 @@ async function runLocal(origin, engine) {
     });
     assert.ifError(created.error);
     user = created.data.user;
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
     await checkGuestCopy(page, origin, async login => {
       await login.getByLabel("Email", { exact: true }).fill(email);
       await login.getByLabel("Password", { exact: true }).fill(password);
