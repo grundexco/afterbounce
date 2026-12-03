@@ -310,7 +310,7 @@ export default function Workspace({
   const librarySearch = useRef(null);
   const mixHeading = useRef(null);
   const lastReviewRow = useRef(null);
-  const resolvedFocus = useRef(null);
+  const noteFocus = useRef(null);
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [browsing, setBrowsing] = useState(true);
@@ -894,10 +894,12 @@ export default function Workspace({
     const id = version.id,
       capturedTime = noteTime ?? readPlayhead(),
       body = note;
+    const submitter = e.nativeEvent.submitter;
+    const hadFocus = submitter && document.activeElement === submitter;
     setPosting(true);
     setError("");
     try {
-      await api(
+      const saved = await api(
         shared
           ? "shared/" + shareToken + "/comments"
           : "versions/" + id + "/comments",
@@ -908,6 +910,8 @@ export default function Workspace({
         noteScope.current.versionId === id &&
         noteScope.current.body === body
       ) {
+        if (hadFocus && saved?.id && (document.activeElement === submitter || document.activeElement === document.body))
+          noteFocus.current = { mix: id, note: saved.id, trigger: submitter, posted: true };
         setNote("");
         setNoteTime(null);
       }
@@ -992,20 +996,24 @@ export default function Workspace({
       if (noteScope.current.reviewNoteId === comment.id) rememberCue(null);
       setActiveNoteId((current) => current === comment.id ? null : current);
       if (!showResolved && (document.activeElement === trigger || document.activeElement === document.body))
-        resolvedFocus.current = { mix: sourceMix, note: comment.id, trigger };
+        noteFocus.current = { mix: sourceMix, note: comment.id, trigger };
     });
   }
   useEffect(() => {
-    const target = resolvedFocus.current;
+    const target = noteFocus.current;
     if (!target) return;
     if (version?.id !== target.mix) {
-      resolvedFocus.current = null;
+      noteFocus.current = null;
       return;
     }
-    const index = version.comments.findIndex((c) => c.id === target.note && c.resolved);
+    const index = version.comments.findIndex((c) => c.id === target.note && (target.posted || c.resolved));
     if (index < 0) return;
-    resolvedFocus.current = null;
+    noteFocus.current = null;
     if (document.activeElement !== target.trigger && document.activeElement !== document.body) return;
+    if (target.posted) {
+      document.getElementById("note-cue-" + target.note)?.focus();
+      return;
+    }
     const remaining = version.comments.slice(index + 1).find((c) => !c.resolved) ||
       version.comments.find((c) => !c.resolved);
     const destination = (remaining && document.getElementById("note-cue-" + remaining.id)) ||

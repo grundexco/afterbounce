@@ -67,7 +67,7 @@ async function checkListenerCue(page, shareUrl) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const [saved] = await Promise.all([
       page.waitForResponse(res => res.request().method() === "POST" && new URL(res.url()).pathname.endsWith("/comments")),
-      post.click(),
+      post.press("Enter"),
     ]);
     assert.ok(saved.ok(), "The listener note did not save");
     const submitted = saved.request().postDataJSON();
@@ -77,6 +77,7 @@ async function checkListenerCue(page, shareUrl) {
       "Pinned " + submitted.time + "s, media clock at activation was " + expectedTime + "s");
     const row = page.locator(".comment").filter({ hasText: body });
     await row.waitFor();
+    await row.locator("button.timestamp:focus").waitFor();
     return row.locator("button.timestamp");
   }
 
