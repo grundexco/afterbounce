@@ -1,3 +1,12 @@
+:root {
+  --glass-surface: var(--surface);
+  --glass-rim: color-mix(in srgb, var(--text) 22%, var(--surface));
+  --glass-highlight: rgb(255 255 255 / 16%);
+  --glass-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px #060f1430, 0 8px 24px -12px #060f1460;
+  --glass-blur: 16px;
+  --studio-light: color-mix(in srgb, var(--mint) 8%, transparent);
+  --studio-reflection: rgb(231 244 255 / 3%);
+}
 html[data-theme="graphite"] {
   --bg: #141518;
   --surface: #1b1d22;
@@ -63,22 +72,27 @@ html[data-motion="reduce"] *::before,
 html[data-motion="reduce"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 
 html[data-mode="light"] {
   color-scheme: light;
-  --bg: #f5f3ec;
-  --surface: #fffef8;
-  --panel: #eaece2;
-  --line: #bfc5b9;
-  --control-line: #7b8477;
-  --text: #202922;
-  --muted: #566257;
-  --mint: #285b43;
-  --darkmint: #d9e9dc;
-  --on-accent: #fffef8;
+  --bg: #f2f6f6;
+  --surface: #fbfdfd;
+  --panel: #e5edef;
+  --line: #b8c9cb;
+  --control-line: #75898b;
+  --text: #172a2d;
+  --muted: #465d60;
+  --mint: #096352;
+  --darkmint: #cce9df;
+  --on-accent: #fff;
+  --glass-rim: #b3cace;
+  --glass-highlight: rgb(255 255 255 / 95%);
+  --glass-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 2px #28495315, 0 12px 28px -17px #28495356;
+  --studio-light: color-mix(in srgb, var(--darkmint) 90%, transparent);
+  --studio-reflection: #d1e2f3aa;
 }
 html[data-mode="light"][data-theme="graphite"] {
   --mint: #415572;
@@ -87,6 +101,59 @@ html[data-mode="light"][data-theme="graphite"] {
 html[data-mode="light"][data-theme="amber"] {
   --mint: #815118;
   --darkmint: #f2e4c9;
+}
+
+/* Light falls across the studio behind the controls. Content keeps its own
+   opaque reading surfaces, even on a browser without backdrop filtering. */
+body {
+  background-image:
+    radial-gradient(ellipse at 0 0, var(--studio-light), transparent 52%),
+    radial-gradient(ellipse at 98% 0, var(--studio-reflection), transparent 47%);
+  background-repeat: no-repeat;
+  background-size: 100% min(60rem, 100svh);
+}
+html[data-mode] :is(.button.primary, .auth-action, .play-button) {
+  background-image:
+    radial-gradient(ellipse at 35% -65%, #fff6, transparent 77%),
+    linear-gradient(180deg, transparent 45%, #102a3615);
+  box-shadow: inset 0 1px 1px #fffa, inset 0 -1px 1px #09263744, 0 2px 5px #123b3826;
+}
+html[data-mode] :is(.button.primary, .auth-action) {
+  border-radius: 10px;
+}
+html[data-mode="light"] .player {
+  border-color: var(--glass-rim);
+  background: linear-gradient(135deg, var(--surface), var(--panel));
+  box-shadow: var(--glass-shadow);
+}
+html[data-mode] dialog {
+  border: 1px solid var(--glass-rim);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 20px 80px rgb(3 19 24 / 28%);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-surface: color-mix(in srgb, var(--surface) 86%, transparent);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html:root {
+    --glass-surface: var(--surface);
+    --glass-rim: var(--control-line, var(--muted));
+    --glass-highlight: transparent;
+    --glass-shadow: none;
+    --glass-blur: 0px;
+    --studio-light: transparent;
+    --studio-reflection: transparent;
+  }
+  dialog::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-mode] :is(.button.primary, .auth-action, .play-button) {
+    background-image: none;
+    box-shadow: none;
+  }
 }
 html[data-mode="light"] ::selection {
   color: var(--on-accent);

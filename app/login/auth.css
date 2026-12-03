@@ -187,8 +187,16 @@
 }
 
 html[data-mode="light"] .auth-shell {
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
+}
+html[data-mode="light"] .auth-record {
+  border-color: #57726b;
+  box-shadow: inset 0 0 0 2px #c2d4c463, 0 12px 30px -13px #263d4659;
+}
+html[data-mode="light"] .auth-record-label {
+  border-color: var(--mint);
+  background: linear-gradient(145deg, var(--surface), var(--darkmint));
 }
 html[data-mode="light"] :is(.auth-header, .auth-footer) {
   border-color: var(--line);

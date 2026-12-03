@@ -10,7 +10,7 @@ The editor uses a preview, timeline, and inspector. The preview receives the lar
 - **Shape the image.** Orbit, Ribbon, and Signal have different motion structures. Four restrained palettes, three aspect ratios, and one intensity control keep the initial decision set small. Titles and credits are progressively disclosed. The visuals are generated from the playing audio through Web Audio and Canvas, rather than an unrelated looping animation.
 - **Preserve the source.** The source strip identifies the current or earlier mix. Saved visualizers remain discoverable from the track library across revisions. Save state is explicit, and the saved recipe references an immutable audio version rather than whichever version happens to be current.
 
-The interface extends Afterbounce’s charcoal and sage language. The canvas carries the expressive motion; surrounding controls stay quiet. The composition uses spacing, type hierarchy, and dividers rather than repeated dashboard cards. System typography preserves the existing product preference, and reduced-motion handling plus the animation toggle keep the preview controllable.
+Afterbounce opens in a cool, light studio palette. The producer can choose Dark or System and a Fern, Graphite, or Amber accent in Appearance. Navigation and the account menu use translucent material over the workspace. The waveform, comments, and editor keep readable surfaces as the user scrolls. A reflective disc and clear sleeve identify the empty library. Devices that request reduced transparency or increased contrast receive an opaque navigation surface. [Apple’s materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ## Reference analysis
 
