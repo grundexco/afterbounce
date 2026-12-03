@@ -109,9 +109,10 @@
   box-shadow: var(--glass-shadow, 0 8px 24px #0002);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+/* On phones the menu opens over the library controls; keep its backing opaque. */
+@media (min-width: 761px) {
   html[data-mode][data-theme] .identity-menu .identity-panel {
-    background-color: var(--glass-surface, var(--surface));
+    background-color: color-mix(in srgb, var(--surface) 92%, var(--glass-surface, var(--surface)));
     border-color: var(--glass-rim, var(--line));
     -webkit-backdrop-filter: blur(var(--glass-blur, 0px));
     backdrop-filter: blur(var(--glass-blur, 0px));
