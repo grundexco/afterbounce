@@ -11,8 +11,7 @@
   padding-bottom: 14px;
 }
 .project-shelf > header,
-.import-choices,
-.project-mobile {
+.import-choices {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -541,9 +540,6 @@
 .project-picker button[aria-pressed="true"] {
   color: var(--mint);
 }
-.project-mobile {
-  display: none;
-}
 @media (max-width: 1000px) {
   .project-nav {
     display: none;
@@ -563,20 +559,6 @@
   }
   .project-catalog {
     grid-template-columns: 1fr;
-  }
-  .project-mobile {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 0 20px 18px;
-  }
-  .project-mobile select {
-    max-width: 60vw;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--text);
-    border-radius: 4px;
-    padding: 7px;
   }
   .page-heading .project-heading-actions {
     justify-content: flex-end;

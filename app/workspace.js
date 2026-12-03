@@ -1011,6 +1011,35 @@ export default function Workspace({
                 {track?.title ||
                   (currentProject ? "Tracks" : collectionLabels[filter])}
               </strong>
+              {browsing && (
+                <label className="collection-switcher">
+                  <select
+                    aria-label="Browse library or project"
+                    value={projectId || filter}
+                    onChange={(e) =>
+                      Object.hasOwn(collectionLabels, e.target.value)
+                        ? openCollection("", e.target.value)
+                        : openCollection(e.target.value)
+                    }
+                  >
+                    {Object.entries(collectionLabels)
+                      .filter(([key]) => !guest || key !== "shared")
+                      .map(([key, name]) => (
+                        <option key={key} value={key}>
+                          {name}
+                        </option>
+                      ))}
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+                    <path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </label>
+              )}
             </nav>
           )}
           <div className="topbar-right">
@@ -1077,32 +1106,6 @@ export default function Workspace({
                 )}
               </div>
             )}
-          </div>
-        )}
-        {!shared && browsing && (
-          <div className="project-mobile">
-            <select
-              aria-label="Browse library or project"
-              value={projectId || filter}
-              onChange={(e) =>
-                Object.hasOwn(collectionLabels, e.target.value)
-                  ? openCollection("", e.target.value)
-                  : openCollection(e.target.value)
-              }
-            >
-              {Object.entries(collectionLabels)
-                .filter(([key]) => !guest || key !== "shared")
-                .map(([key, name]) => (
-                  <option key={key} value={key}>
-                    {name}
-                  </option>
-                ))}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
           </div>
         )}
         {!loading && !shared && browsing && !projectId && filter === "all" && projects.length > 0 && (

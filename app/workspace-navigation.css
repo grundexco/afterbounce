@@ -37,6 +37,10 @@
   flex-shrink: 0;
 }
 
+.collection-switcher {
+  display: none;
+}
+
 @media (max-width: 1200px) {
   .producer-shell {
     --rail-width: 185px;
@@ -106,5 +110,45 @@
   }
   .producer-shell .breadcrumb > button:first-child {
     flex-shrink: 0;
+  }
+  .breadcrumb:has(.collection-switcher) > :is(strong, .crumb-project, .crumb-project + span) {
+    display: none;
+  }
+  .collection-switcher {
+    display: inline-grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    min-width: 0;
+    overflow: clip;
+  }
+  .collection-switcher select {
+    grid-area: 1 / 1;
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 21px 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .collection-switcher select:is(:hover, :focus-visible) {
+    background: var(--panel);
+  }
+  .collection-switcher select:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: -2px;
+  }
+  .collection-switcher svg {
+    grid-area: 1 / 1;
+    justify-self: end;
+    margin-right: 4px;
+    color: var(--muted);
+    pointer-events: none;
   }
 }
