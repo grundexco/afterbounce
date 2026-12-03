@@ -146,10 +146,9 @@ export default function TimelineComments({ comments, duration, playbackTime, act
           const first = group.notes[0], count = group.notes.length;
           const expanded = group === openGroup;
           const badge = count > 1 ? count : initials(first.author);
-          const initialsLabel = count === 1 && badge.length > 1 ? ` (${badge})` : "";
           return (
             <button key={first.id} className="timeline-marker" type="button" style={{ left: group.x }}
-              aria-label={count === 1 ? `Hear ${first.author}’s note at ${formatTime(first.time)}${initialsLabel}` :
+              aria-label={count === 1 ? `${badge} · Hear ${first.author}’s note at ${formatTime(first.time)}` :
                 `${count} timeline notes near ${formatTime(first.time)}`}
               data-marker-cue={first.id} data-cluster={count > 1 || undefined} data-at-playhead={caption?.group === group || undefined}
               aria-expanded={expanded || false} aria-controls={expanded ? previewId : undefined}

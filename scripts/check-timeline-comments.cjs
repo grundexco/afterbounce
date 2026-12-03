@@ -44,8 +44,8 @@ async function main() {
     await listener.goto(new URL("/share/" + share_token, origin).href);
     const timeline = listener.getByRole("region", { name: "Timeline comments" });
     const cluster = timeline.getByRole("button", { name: "4 timeline notes near 0:09" });
-    const opening = timeline.getByRole("button", { name: "Hear Start’s note at 0:00" });
-    const end = timeline.getByRole("button", { name: /^Hear Outro’s note at / });
+    const opening = timeline.getByRole("button", { name: "S · Hear Start’s note at 0:00" });
+    const end = timeline.getByRole("button", { name: /^O · Hear Outro’s note at / });
     await opening.waitFor();
     await listener.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
     const caption = timeline.getByRole("note", { name: "Comment at playhead" });
@@ -159,7 +159,7 @@ async function main() {
     await opening.and(listener.locator(":focus")).waitFor();
     assert.ok(await listener.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await listener.setViewportSize({ width: 1440, height: 900 });
-    const separate = timeline.getByRole("button", { name: "Hear Mara V.’s note at 0:10.40 (MV)" });
+    const separate = timeline.getByRole("button", { name: "MV · Hear Mara V.’s note at 0:10.40" });
     await separate.focus();
     await listener.setViewportSize({ width: 320, height: 568 });
     await cluster.and(listener.locator(":focus")).waitFor();
