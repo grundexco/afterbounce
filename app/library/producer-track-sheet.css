@@ -549,3 +549,11 @@
   .ledger-toolbar:has(.track-layout-picker) { grid-template-areas: "title title" "search sort"; }
   .ledger-toolbar:has(.track-layout-picker) .ledger-sort > span { display: none; }
 }
+@container track-library (max-width: 21rem) {
+  .producer-track-sheet[data-layout="list"] .sheet-feedback {
+    margin-inline-start: 8px;
+    padding-inline-start: 8px;
+  }
+  .producer-track-sheet[data-layout="list"] .sheet-note-actions { column-gap: 6px; }
+  .producer-track-sheet[data-layout="list"] .sheet-audition { padding-inline-end: 0; }
+}

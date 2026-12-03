@@ -136,6 +136,12 @@ async function check(browser, origin, mobile) {
     }
     for (const note of [earlyNote, neighborNote, laterNote]) await assertCue(note, 1);
     await assertCue(revisedNote, 2);
+    if (mobile) {
+      const audition = await group(earlyNote).getByRole("button", { name: "Hear latest at " + earlyNote.stamp }).boundingBox();
+      const resolveAction = await resolve(earlyNote).boundingBox();
+      assert.ok(audition.height >= 44 && resolveAction.height >= 44, "Compact note actions need full touch targets");
+      assert.ok(Math.abs(audition.y - resolveAction.y) < 1, "Compact fractional note actions should fit side by side");
+    }
 
     const audio = page.locator("audio");
     for (const note of [laterNote, earlyNote]) {
