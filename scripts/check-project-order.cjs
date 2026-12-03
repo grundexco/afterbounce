@@ -13,6 +13,16 @@ async function sheetOrder(page, titles) {
   }, titles);
 }
 
+async function assertActionsInView(dialog, names) {
+  for (const name of names) {
+    const visible = await button(dialog, name).evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    });
+    assert.ok(visible, name + " fell outside the viewport");
+  }
+}
+
 async function addSample(page, title, name) {
   await button(page, "Add tracks").click();
   const form = page.getByRole("dialog");
@@ -73,6 +83,16 @@ async function checkProjectOrder(page) {
   });
   assert.deepEqual(issues, [], "Arrange tracks accessibility");
   assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.setViewportSize({ width: 568, height: 320 });
+  const visibleRows = await dialog.getByRole("list", { name: "Listening order" }).evaluate(list => {
+    const bounds = list.getBoundingClientRect();
+    return Array.from(list.children).filter(row => {
+      const rect = row.getBoundingClientRect();
+      return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+    }).length;
+  });
+  assert.ok(visibleRows >= 2, "Short landscape must show neighboring tracks while arranging");
+  await assertActionsInView(dialog, ["Cancel", "Save order"]);
   await button(dialog, "Save order").click();
   await dialog.waitFor({ state: "hidden" });
   const saved = [cuts[2], cuts[0], cuts[1]];
@@ -101,6 +121,7 @@ async function checkConcurrentEditors(page) {
 
     const reload = button(dialog, "Reload order");
     await reload.waitFor();
+    await assertActionsInView(dialog, ["Reload order", "Cancel", "Save order"]);
     assert.equal(await button(dialog, "Save order").isDisabled(), true);
     await reload.focus();
     await page.keyboard.press("Enter");

@@ -84,3 +84,47 @@
 .order-conflict .button {
   margin-top: 8px;
 }
+
+@media (orientation: landscape) and (max-height: 450px) {
+  dialog[open]:has(.project-order-editor) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 12px);
+    padding: 8px 16px;
+    overflow-y: auto;
+  }
+  dialog:has(.project-order-editor) .modal-head {
+    flex: none;
+    margin-bottom: 0;
+  }
+  .project-order-editor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .order-project, .order-actions, .order-conflict {
+    flex: none;
+  }
+  .order-project {
+    margin-bottom: 6px;
+  }
+  .order-tracks {
+    min-height: 44px;
+    max-height: none;
+  }
+  .order-track {
+    padding-block: 2px;
+  }
+  .order-actions, .order-conflict {
+    margin-top: 6px;
+  }
+  .order-conflict {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .order-conflict .button {
+    flex: none;
+    margin: 0;
+  }
+}
