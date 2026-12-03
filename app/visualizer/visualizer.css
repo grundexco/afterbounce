@@ -299,7 +299,7 @@
 }
 .preview-transport .button {
   min-width: 110px;
-  min-height: 40px;
+  min-height: 44px;
 }
 .preview-clock {
   font-size: 12px;
@@ -1440,4 +1440,23 @@ html[data-mode="light"] {
   .studio-heading > span { grid-area: 2 / 1; }
   .studio-save > span { grid-area: 2 / 2; text-align: right; }
   .studio-heading h1 { grid-area: 3 / 1 / 4 / -1; }
+}
+
+
+.studio-header[data-unpinned], .studio-header[data-unpinned] .studio-save { position: static; }
+.hook-controls .hook-audition { min-height: 44px; }
+@media (max-width: 480px) {
+  .hook-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hook-controls .time-field {
+    min-height: 44px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .hook-controls .time-field input { width: 100%; font-size: 16px; }
+  .hook-controls .range-dash { display: none; }
+  .hook-controls :is(.hook-audition, .hook-presets) { grid-column: 1 / -1; }
 }

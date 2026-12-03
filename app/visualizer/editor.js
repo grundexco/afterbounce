@@ -5,6 +5,7 @@ import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api"
 import ExportPanel from "./export-panel";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import StyleSample from "./style-sample";
+import useHookAuditionLayout from "./use-hook-audition-layout";
 import { feedbackMixLabel } from "../../lib/review-queue.mjs";
 import { frameSizes } from "../../lib/export-hook";
 import {
@@ -308,6 +309,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     latest = useRef(null),
     leaving = useRef(false),
     lastClock = useRef(0);
+  const hookLayout = useHookAuditionLayout(Boolean(transfer) && !loading && !auditionMix, hookStartField, transport);
   const version = track?.versions.find((v) => v.id === versionId);
   const guestSource = useGuestAudio(guest && draft ? version?.id : null);
   const dirty =
@@ -602,6 +604,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     if (!fullMix && (position < draft.start || position >= draft.end))
       seek(draft.start);
   }
+  function adjustTransferredHook() {
+    if (auditionMix) {
+      audio.current?.pause();
+      choosePreview(false);
+    }
+    hookLayout.focusStart();
+  }
   function setHookAtPlayhead() {
     const position = audio.current?.currentTime ?? time;
     const range = presetHook(
@@ -780,7 +789,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           )
         }
       />
-      <header className="studio-header">
+      <header className="studio-header" data-unpinned={hookLayout.unpinHeader || undefined}>
         <a
           href={transfer?.originalHref || libraryHref}
           onClick={back}
@@ -854,7 +863,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             Starting range <strong>{preciseTime(transfer.proposed.start)}–{preciseTime(transfer.proposed.end)}</strong>.
           </p>
           <button type="button" className="adjust-draft-hook" disabled={saving}
-            onClick={() => hookStartField.current?.focus()}>Adjust hook</button>
+            onClick={adjustTransferredHook}>Adjust hook</button>
         </section>
       )}
       {error && (
@@ -1021,11 +1030,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 onEditing={(editing) =>
                   setRangeEditing((current) => ({ ...current, start: editing }))
                 }
-                onCommit={(value) =>
-                  updateRange(
-                    resizeHook(draft, "start", value, version.duration),
-                  )
-                }
+                onCommit={value => {
+                  const range = resizeHook(draft, "start", value, version.duration);
+                  updateRange(range);
+                  if (transfer && !auditionMix && audio.current?.paused) seek(range.start);
+                }}
               />
               <span className="range-dash">—</span>
               <TimeField
@@ -1042,6 +1051,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   updateRange(resizeHook(draft, "end", value, version.duration))
                 }
               />
+              {transfer && !auditionMix && hookLayout.compact && (
+                <button type="button" className="button secondary hook-audition" ref={hookLayout.shortcut}
+                  onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
+                  onClick={play}>
+                  {playing ? "Pause audition" : "Audition hook"}
+                </button>
+              )}
               <div className="hook-presets">
                 {[15, 30].map((n) => (
                   <button
