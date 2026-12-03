@@ -373,6 +373,20 @@ async function checkPrivateGallery(page, origin, copy, middle) {
     const audio = document.querySelector("audio");
     return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - seconds) < 0.01;
   }, copiedNote.time);
+  const source = copy.versions.at(-1);
+  await savedLook.press("Enter");
+  const backToGallery = link(page, "Back to gallery");
+  const artworkReturn = new URL(await backToGallery.getAttribute("href"), origin);
+  assert.equal(artworkReturn.searchParams.get("returnRecipe"), source.visualizers[0].id);
+  assert.equal(artworkReturn.searchParams.get("view"), "review");
+  assert.equal(artworkReturn.searchParams.get("track"), copy.id);
+  await page.goBack();
+  await savedLook.and(page.locator(":focus")).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), middle.id);
+  await savedLook.press("Enter");
+  await backToGallery.press("Enter");
+  await savedLook.and(page.locator(":focus")).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("mix"), source.id);
 }
 
 // With the local app and local Supabase running, pass the app origin and browser name.

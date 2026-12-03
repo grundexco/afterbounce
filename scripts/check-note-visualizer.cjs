@@ -1,6 +1,6 @@
 // Exercises the guest workspace using two browser contexts and generated PCM audio.
 const assert = require("node:assert/strict");
-const { createHash } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 const { chromium, webkit, devices } = require("playwright-core");
 const { upload } = require("./check-mix-approval.cjs");
 const { tone } = require("./check-mix-compare.cjs");
@@ -29,6 +29,17 @@ async function assertPausedAt(page, seconds) {
     const audio = document.querySelector("audio");
     return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - cue) < 0.01;
   }, seconds);
+}
+
+async function assertFocusedInView(page, target) {
+  await target.and(page.locator(":focus")).waitFor();
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    const rect = active.getBoundingClientRect();
+    return active !== document.body && active.contains(
+      document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    );
+  });
 }
 
 async function samplePoster(row) {
@@ -154,7 +165,11 @@ async function check(browser, origin, engine) {
   await button(comment, "Resolve note").click();
   await comment.waitFor({ state: "hidden" });
   await library.close();
-  await page.reload();
+  // A note takes precedence if both navigation cues reach the studio.
+  const bothCues = new URL(page.url());
+  bothCues.searchParams.set("returnRecipe", bothCues.searchParams.get("recipe"));
+  await page.goto(bothCues.href);
+  assert.equal((await backToNote.getAttribute("href")).includes("returnRecipe="), false);
   await activate(backToNote);
   await selected.getByText("Start the hook on this attack.", { exact: true }).waitFor();
   await selected.and(page.locator(":focus")).waitFor();
@@ -230,14 +245,7 @@ async function check(browser, origin, engine) {
   assert.deepEqual(await titles.allTextContents(), allTitles);
   assert.equal(await collapse.first().getAttribute("aria-expanded"), "true");
   await activate(collapse.last());
-  await expand.and(page.locator(":focus")).waitFor();
-  await page.waitForFunction(() => {
-    const button = document.activeElement;
-    const rect = button.getBoundingClientRect();
-    return button.matches(".recipe-disclosure") && button.contains(
-      document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
-    );
-  });
+  await assertFocusedInView(page, expand);
   assert.deepEqual(await titles.allTextContents(), allTitles.slice(0, 4));
   await activate(expand);
   const samples = [];
@@ -266,8 +274,13 @@ async function check(browser, origin, engine) {
   else await originalLook.click({ position });
   await page.waitForURL(url => url.pathname === noteUrl.pathname && url.searchParams.get("recipe") === recipe);
   await assertRange(page, 3.2, 6);
-  await link(page, "Back to library").waitFor();
-  assert.equal(await backToNote.count(), 0, "A standalone saved recipe has its own library return");
+  const backToGallery = link(page, "Back to gallery");
+  const studio = new URL(page.url());
+  assert.equal(studio.searchParams.get("returnRecipe"), recipe);
+  const galleryReturn = new URL(await backToGallery.getAttribute("href"), origin);
+  assert.equal(galleryReturn.searchParams.get("returnRecipe"), recipe);
+  assert.equal(galleryReturn.searchParams.get("mix"), source);
+  assert.equal(galleryReturn.searchParams.get("project"), projectId);
   await page.getByRole("button", { name: /Halation/, pressed: true }).waitFor();
   await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
   const digest = await page.locator("audio").evaluate(async el => {
@@ -281,6 +294,58 @@ async function check(browser, origin, engine) {
     const { data } = el.getContext("2d").getImageData(0, 0, el.width, el.height);
     return new Set(new Uint32Array(data.buffer).filter((_, i) => i % 191 === 0)).size > 16;
   }), "The saved preset should render a populated frame");
+
+  // Browser Back restores the gallery as viewed, including a revision newer than the artwork.
+  await page.goBack();
+  await assertFocusedInView(page, originalLook);
+  assert.deepEqual(await titles.allTextContents(), allTitles);
+  assert.equal(new URL(page.url()).searchParams.get("mix"), third);
+  assert.equal(new URL(page.url()).searchParams.get("project"), projectId);
+  await activate(originalLook);
+  await backToGallery.waitFor();
+
+  const name = page.getByLabel("Visualizer name");
+  await name.fill("Alternate exposure");
+  page.once("dialog", dialog => dialog.dismiss());
+  await activate(backToGallery);
+  assert.equal(await name.inputValue(), "Alternate exposure");
+  await button(page, "Save as a new visualizer").click();
+  await page.waitForURL(url => url.searchParams.get("recipe") !== recipe && url.searchParams.has("recipe"));
+  await page.reload();
+  await activate(backToGallery);
+  await assertFocusedInView(page, originalLook);
+  assert.equal(await titles.count(), 6, "The previously hidden source artwork should be revealed");
+  assert.equal(new URL(page.url()).searchParams.get("mix"), source);
+  assert.equal(new URL(page.url()).searchParams.get("project"), projectId);
+  await activate(collapse.last());
+  await assertFocusedInView(page, button(gallery, "Show all 6 visualizers"));
+  assert.equal(await titles.count(), 4, "The completed return must not force the gallery back open");
+
+  const firstLook = gallery.getByRole("link", { name: /Short transition/ });
+  await activate(firstLook);
+  await activate(backToGallery);
+  await assertFocusedInView(page, firstLook);
+  assert.equal(await titles.count(), 4);
+  assert.equal(new URL(page.url()).searchParams.get("mix"), third);
+
+  galleryReturn.searchParams.set("mix", third);
+  await page.goto(galleryReturn.href);
+  const galleryHeading = gallery.getByRole("heading", { name: /Visualizers/ });
+  await assertFocusedInView(page, galleryHeading);
+  assert.equal(await titles.count(), 4, "A different mix cannot claim the recipe");
+
+  const missingStudio = new URL(studio), missingId = randomUUID();
+  missingStudio.searchParams.set("recipe", missingId);
+  missingStudio.searchParams.set("returnRecipe", missingId);
+  await page.goto(missingStudio.href);
+  await page.getByRole("heading", { name: "Unable to open visualizer" }).waitFor();
+  await activate(backToGallery);
+  await assertFocusedInView(page, galleryHeading);
+  assert.equal(new URL(page.url()).searchParams.get("mix"), source);
+  studio.searchParams.delete("returnRecipe");
+  await page.goto(studio.href);
+  await link(page, "Back to library").waitFor();
+  assert.equal(await backToGallery.count(), 0);
   assert.deepEqual(cloudWrites, []);
   assert.deepEqual(errors, []);
 
@@ -299,7 +364,7 @@ async function main() {
     : await webkit.launch();
   try {
     await check(browser, origin, engine);
-    console.log(engine + " passed note hooks, paused note return, gallery disclosure and focus, silent previews, earlier-mix recipe reopen and guest isolation.");
+    console.log(engine + " passed note return, silent previews, source-bound gallery round trips, missing artwork, standalone recipes and guest isolation.");
   } finally {
     await browser.close();
   }
