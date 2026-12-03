@@ -379,6 +379,11 @@ async function checkPrivateGallery(page, origin, copy, middle, hashes) {
     const audio = document.querySelector("audio");
     return audio?.readyState >= 1 && audio.paused && Math.abs(audio.currentTime - seconds) < 0.01;
   }, copiedNote.time);
+  const { checkSelectedNoteComparison } = require("./check-note-comparison.cjs");
+  const comparison = await checkSelectedNoteComparison(page, {
+    source: middle, latest: copy.versions[0], note: copiedNote, sourceHash: hashes[1], latestHash: hashes[0],
+  });
+  console.log("Private note comparison passed both source hashes, first playback cues, draft and focused return.", comparison);
   const source = copy.versions.at(-1);
   await savedLook.press("Enter");
   const backToGallery = link(page, "Back to gallery");
