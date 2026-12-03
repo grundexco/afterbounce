@@ -1798,6 +1798,7 @@ dialog::backdrop {
   background: var(--surface);
 }
 .cue-compare:hover { border-color: var(--mint); }
+.comment-content > .cue-compare { margin-block-start: 4px; }
 .wave-markers button[aria-pressed="true"] span {
   outline: 2px solid #f1bc8f;
   outline-offset: 3px;

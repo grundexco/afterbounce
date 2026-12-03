@@ -2089,9 +2089,9 @@ export default function Workspace({
                                   >
                                     {formatNoteTime(c.time)}
                                   </button>
-                                  {c.id === activeNoteId && compareNoteAction}
                                   <span>{date(c.created_at)}</span>
                                 </div>
+                                {c.id === activeNoteId && compareNoteAction}
                                 <p id={"note-text-" + c.id}>{c.body}</p>
                                 {c.id === reviewCue?.id && backToSheet}
                                 {!!c.resolved && (
