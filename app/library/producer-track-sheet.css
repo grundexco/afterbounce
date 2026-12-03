@@ -5,6 +5,13 @@
   list-style: none;
 }
 
+.producer-track-sheet {
+  border: 1px solid var(--glass-rim, var(--line));
+  border-radius: 14px;
+  background-color: var(--glass-surface, var(--surface));
+  box-shadow: var(--glass-shadow, 0 2px 8px #0001);
+}
+
 .sheet-track {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
@@ -13,14 +20,13 @@
     "versions feedback"
     "history history";
   align-items: start;
-  gap: 4px clamp(20px, 4cqi, 60px);
-  padding: 18px 4px 10px;
+  gap: 4px clamp(16px, 3cqi, 42px);
+  padding: 18px clamp(12px, 2cqi, 24px) 10px;
   color: var(--text);
-  border-top: 1px solid var(--line);
 }
 
-.sheet-track:last-child {
-  border-bottom: 1px solid var(--line);
+.sheet-track + .sheet-track {
+  border-top: 1px solid var(--glass-rim, var(--line));
 }
 
 .sheet-identity {
@@ -39,7 +45,9 @@
   flex: none;
   width: 54px;
   height: 54px;
-  border-radius: 3px;
+  border-radius: 5px;
+  outline: 1px solid var(--glass-rim, var(--line));
+  outline-offset: -1px;
 }
 
 .sheet-title-block {
@@ -103,7 +111,7 @@
   align-items: baseline;
   column-gap: 8px;
   min-width: 0;
-  margin-bottom: 2px;
+  margin-bottom: 5px;
 }
 
 .sheet-label {
@@ -184,6 +192,12 @@
   margin-top: 8px;
   font-weight: 600;
   color: var(--text);
+}
+
+.sheet-note-group {
+  border-inline-start: 2px solid color-mix(in srgb, var(--mint) 49%, var(--line));
+  padding-inline-start: 10px;
+  margin: 5px 0 8px;
 }
 
 .sheet-note {
@@ -308,7 +322,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "identity" "monitor" "feedback" "versions" "history";
     gap: 6px;
-    padding: 16px 2px 6px;
+    padding: 15px clamp(10px, 3cqi, 16px) 6px;
   }
   .sheet-identity .cover {
     width: 44px;
@@ -321,7 +335,7 @@
     margin-top: 4px;
   }
   .sheet-versions {
-    border-top: 1px dotted var(--line);
+    border-top: 1px solid var(--glass-rim, var(--line));
   }
 }
 
