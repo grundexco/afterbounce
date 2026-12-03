@@ -35,6 +35,7 @@ import {
 } from "../lib/library-view.mjs";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
+import { bindDevicePlayback } from "../lib/device-playback.mjs";
 
 const playbackError =
   "Playback could not start. Reload this mix or try another audio export.";
@@ -318,6 +319,26 @@ export default function Workspace({
     track?.versions.find((v) => v.id === track.current_version_id);
   const guestSource = useGuestAudio(guest ? version?.id : null);
   const activeMixLabel = version ? feedbackMixLabel(track.versions, version) : "";
+  const startPlayback = useCallback(async (el) => {
+    try {
+      await el.play();
+      if (audio.current === el)
+        setError((current) => (current === playbackError ? "" : current));
+    } catch (err) {
+      if (audio.current === el && err?.name !== "AbortError") setError(playbackError);
+    }
+  }, []);
+  const trackTitle = track?.title;
+  const attachAudio = useCallback((element) => {
+    audio.current = element;
+    const unbind = bindDevicePlayback(element, {
+      title: trackTitle, mix: activeMixLabel, play: startPlayback,
+    });
+    return () => {
+      unbind?.();
+      audio.current = null;
+    };
+  }, [trackTitle, activeMixLabel, startPlayback]);
   const addressedFeedback = useMemo(() => {
     if (!version?.addressed_comment_id) return null;
     for (const mix of track.versions) {
@@ -729,15 +750,6 @@ export default function Workspace({
   }
   const activeNote = version?.comments.find((c) => c.id === activeNoteId);
 
-  async function startPlayback(el) {
-    try {
-      await el.play();
-      if (audio.current === el)
-        setError((current) => (current === playbackError ? "" : current));
-    } catch (err) {
-      if (audio.current === el && err?.name !== "AbortError") setError(playbackError);
-    }
-  }
   function togglePlay() {
     const el = audio.current;
     if (!el) return;
@@ -1436,7 +1448,7 @@ export default function Workspace({
                       </div>
                       <audio
                         key={version.id}
-                        ref={audio}
+                        ref={attachAudio}
                         crossOrigin="anonymous"
                         src={audioUrl(version)}
                         preload="metadata"
