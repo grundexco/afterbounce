@@ -67,10 +67,16 @@
   background: #18201b;
 }
 .studio-source > div {
+  min-width: 0;
   display: flex;
   gap: 9px;
   align-items: center;
   flex-wrap: wrap;
+}
+.studio-source strong,
+.studio-inspector .inspector-section p,
+.studio-message {
+  overflow-wrap: anywhere;
 }
 .studio-source strong {
   font-weight: 550;

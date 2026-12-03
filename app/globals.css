@@ -512,6 +512,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 .track-title .eyebrow {
+  overflow-wrap: anywhere;
   font-size: 9px;
 }
 .metadata {
@@ -555,6 +556,11 @@ h1 {
   min-height: 36px;
   padding: 8px 11px;
 }
+.track-actions .download-button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .download-button {
   margin-left: auto;
 }
@@ -571,7 +577,13 @@ h1 {
   color: #b4c6ba;
   font-size: 12px;
 }
+.player-header > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .player-header > span:last-child {
+  flex: none;
+  margin-inline-start: 8px;
   font-size: 9px;
   letter-spacing: 1.2px;
   color: #869c8d;
@@ -728,13 +740,18 @@ h1 {
   white-space: nowrap;
 }
 .version-strip > div {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   gap: 7px;
   overflow-x: auto;
   padding: 3px;
 }
 .version-tab {
-  white-space: nowrap;
+  flex: none;
+  max-width: min(17rem, 100%);
+  white-space: normal;
+  overflow-wrap: anywhere;
   border: 1px solid #303d33;
   border-radius: 5px;
   padding: 7px 12px;
@@ -804,6 +821,7 @@ h1 {
   accent-color: var(--mint);
 }
 .notes-caption {
+  overflow-wrap: anywhere;
   font-size: 11px;
   color: #7b9082;
   margin-top: 5px;
@@ -1019,6 +1037,7 @@ dialog::backdrop {
   font-weight: 550;
 }
 .modal-description {
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: #94ab9d;
   line-height: 1.7;

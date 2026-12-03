@@ -43,6 +43,9 @@ async function guestChecks(page) {
   await dialog.locator("input[type=file]").setInputFiles({
     name: "Relay.wav", mimeType: "audio/wav", buffer: await fixture.body(),
   });
+  const mixName = "LeadVocal_MainPass_WithDoubles_01_DRY_MIX_24bit_WetTail_AltRevision_ReleaseReference";
+  await dialog.locator("summary").filter({ hasText: "Mix name and tags" }).click();
+  await dialog.getByLabel("Mix name", { exact: true }).fill(mixName);
   const add = button(dialog, "Add to library");
   await sweep(page, "upload with a selected file", add);
   await add.click();
