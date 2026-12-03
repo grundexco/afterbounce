@@ -116,7 +116,18 @@ async function checkHookAudition(page, mobile, original) {
       if (mobile) await adjust.tap();
       else await adjust.press("Enter");
       await start.and(page.locator(":focus")).waitFor();
-      const compact = await button(page, "Audition hook").isVisible();
+      // Adjust focuses Start before a queued media pause updates the transport
+      // label. Select the settled hook action without scrolling it into view.
+      const reached = await page.waitForFunction(() => {
+        const local = document.querySelector(".hook-audition");
+        const action = local || document.querySelector(".preview-transport > button");
+        if (action?.textContent.trim() !== (local ? "Audition hook" : "Play hook")) return false;
+        const rect = action.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return action.contains(hit) && (local ? "compact" : "standard");
+      }, null, { timeout: 3000 });
+      const compact = await reached.jsonValue() === "compact";
+      await reached.dispose();
       const play = button(page, compact ? "Audition hook" : "Play hook");
       const pause = button(page, compact ? "Pause audition" : "Pause hook");
       await hitCenter(start, layout + " hook start");
