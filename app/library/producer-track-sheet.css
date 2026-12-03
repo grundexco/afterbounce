@@ -229,10 +229,7 @@
 .sheet-note-body {
   grid-area: comment;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  white-space: pre-line;
   font-size: 14px;
   line-height: 1.45;
 }
@@ -255,6 +252,16 @@
 }
 
 .sheet-audition:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sheet-note-disclosure {
+  min-height: 44px;
+  margin-inline-end: 12px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

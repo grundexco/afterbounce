@@ -15,6 +15,12 @@ function SheetNote({ entry, latest, onOpen, onAudition, titleId }) {
   const time = formatCueTime(note.time);
   const earlier = mix.id !== latest.id;
   const bodyId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const characters = Array.from(note.body);
+  const long = characters.length > 360;
+  const visibleBody = long && !expanded
+    ? characters.slice(0, 280).join("").replace(/\s+\S{0,32}$/u, "").trimEnd() + "…"
+    : note.body;
   return (
     <div className="sheet-note-group">
       <button type="button" className="sheet-note" id={"sheet-note-" + note.id} onClick={() => onOpen(entry)}>
@@ -22,9 +28,15 @@ function SheetNote({ entry, latest, onOpen, onAudition, titleId }) {
           <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
           <span className="sheet-note-source">{source} · {earlier ? "Earlier recording" : "Latest"}</span>
         </span>
-        <span className="sheet-note-body" id={bodyId}>{note.body}</span>
+        <span className="sheet-note-body" id={bodyId}>{visibleBody}</span>
         <span className="sheet-note-arrow" aria-hidden="true">↗</span>
       </button>
+      {long && (
+        <button type="button" className="sheet-note-disclosure" aria-expanded={expanded} aria-controls={bodyId}
+          aria-describedby={titleId} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show less" : "Read full note"}<span className="review-sr-only"> at {time}</span>
+        </button>
+      )}
       {earlier && Number.isFinite(note.time) && note.time >= 0 && note.time < latest.duration && (
         <button type="button" className="sheet-audition" aria-describedby={titleId + " " + bodyId}
           onClick={() => onAudition(note.time)}>
