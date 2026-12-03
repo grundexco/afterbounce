@@ -16,6 +16,53 @@ const executable = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ].find((bin) => bin && existsSync(bin));
 
+// Exercise the on-disk format before guestRequest opens and upgrades the database.
+async function legacyProjectSequenceCheck() {
+  const projectId = crypto.randomUUID();
+  const [a, b, c] = Array.from({ length: 3 }, () => crypto.randomUUID());
+  const legacy = await new Promise((resolve, reject) => {
+    const req = indexedDB.open("afterbounce-guest", 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      const tracks = db.createObjectStore("tracks", { keyPath: "id" });
+      tracks.createIndex("project", "project_id");
+      db.createObjectStore("projects", { keyPath: "id" }).put({ id: projectId, name: "Session", created_at: "0" });
+      db.createObjectStore("audio");
+      db.createObjectStore("owners");
+      [a, b, c].forEach((id, i) => tracks.put({
+        id, project_id: projectId, created_at: String(i), title: "Track " + i, versions: [],
+      }));
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  legacy.close();
+  const { guestRequest: api } = await import("/lib/guest-library.mjs");
+  const route = "projects/" + projectId;
+  const order = async () => (await api("projects")).find((row) => row.id === projectId).track_ids.join();
+  if (await order() !== [c, b, a].join()) throw Error("Legacy listening order was not preserved");
+
+  const reorder = (track_ids) => api(route + "/order", "PUT", { expected_track_ids: [c, b, a], track_ids });
+  const concurrent = await Promise.allSettled([reorder([c, a, b]), reorder([a, b, c])]);
+  const saved = concurrent.find((r) => r.status === "fulfilled")?.value.track_ids;
+  if (!saved || concurrent.filter((r) => r.status === "rejected" && r.reason.status === 409).length !== 1)
+    throw Error("Concurrent sequence edits overwrote each other");
+  await reorder(saved);
+  await api(route + "/tracks/" + saved[0], "PUT");
+  if (await order() !== saved.join()) throw Error("An idempotent file changed the sequence");
+  const other = await api("projects", "POST", { name: "Extras" });
+  await api("projects/" + other.id + "/tracks/" + saved[0], "PUT");
+  try {
+    await reorder(saved);
+    throw Error("Outdated membership was accepted");
+  } catch (error) {
+    if (error.status !== 409) throw error;
+  }
+  await api(route + "/tracks/" + saved[0], "PUT");
+  if (await order() !== [saved[1], saved[2], saved[0]].join()) throw Error("Moving back must append");
+  await api("library", "DELETE");
+}
+
 // This runs inside a fresh Chromium profile. Reloading exercises actual IndexedDB and Blob persistence.
 async function browserCheck() {
   const {
@@ -147,7 +194,7 @@ async function browserCheck() {
   if (stored.type !== "audio/wav" || (await stored.text()) !== "guest audio fixture")
     throw Error("Original audio bytes or MIME type changed after reload");
   const oldLibrary = await new Promise((resolve, reject) => {
-    const request = indexedDB.open("afterbounce-guest", 2);
+    const request = indexedDB.open("afterbounce-guest");
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -264,6 +311,7 @@ test(
     const report = Promise.withResolvers();
     const allowed = new Set([
       "/lib/guest-library.mjs",
+      "/lib/project-order.mjs",
       "/lib/producer-profile.mjs",
       "/lib/profile-image.mjs",
       "/lib/profile-image-client.mjs",
@@ -283,7 +331,8 @@ test(
         res.writeHead(200, { "Content-Type": "text/javascript" });
         res.end(
           `const report = (body) => fetch("/report", {method: "POST", body});
-           (${browserCheck})()
+           (sessionStorage.getItem("fixture") ? Promise.resolve() : (${legacyProjectSequenceCheck})())
+             .then(() => (${browserCheck})())
              .then(result => result === "reload" ? location.reload() : report(result))
              .catch(error => report(error.stack || String(error)));`,
         );
@@ -311,6 +360,8 @@ test(
       const page = await browser.newPage();
       phase = "opening the fixture";
       await page.goto(origin);
+      phase = "upgrading an older project and reordering tracks";
+      await page.evaluate(legacyProjectSequenceCheck);
       phase = "saving the guest library and profile";
       assert.equal(await page.evaluate(browserCheck), "reload");
       phase = "reloading the same origin";
