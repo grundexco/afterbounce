@@ -45,7 +45,16 @@ assert.equal(invalidRecovery.headers.get("location"), "/login?mode=recover&error
 await invalidRecovery.body?.cancel();
 
 for (const path of ["/", "/try"]) {
-  assert.ok(/<button\b[^>]*>Guest library<\/button>/i.test(await markup(path)), path + " must offer the guest library");
+  const library = await markup(path);
+  assert.ok(/<button\b[^>]*>Guest library<\/button>/i.test(library), path + " must offer the guest library");
+  if (process.env.AFTERBOUNCE_DEMO_LINK) {
+    assert.match(library, /<a\b(?=[^>]*href="\/demo\/studio")(?=[^>]*class="library-demo")[^>]*>/);
+    assert.match(library, /<strong>Melody to master<\/strong>/);
+  }
+}
+if (process.env.AFTERBOUNCE_DEMO_LINK) {
+  const [token, firstMix] = process.env.AFTERBOUNCE_DEMO_LINK.split("/");
+  await redirectTo("/demo/studio?next=%2Fsettings", `/share/${token}?mix=${firstMix}`);
 }
 for (const [path, heading] of [
   ["/profile?guest=1", "Profile"],

@@ -250,6 +250,7 @@ export default function Workspace({
   guest = false,
   canSignIn = true,
   account = null,
+  showDemo = false,
 }) {
   const shared = !!shareToken;
   const [linkTarget, setLinkTarget] = useState(initialTarget);
@@ -1482,6 +1483,16 @@ export default function Workspace({
               </div>
             )}
           </div>
+        )}
+        {showDemo && guest && browsing && !projectId && filter === "all" && (
+          <a className="library-demo" href="/demo/studio">
+            <span className="library-demo-icon"><Icon name="play" size={19} /></span>
+            <span>
+              <strong>Melody to master</strong>
+              <small>Demo project · 4 mixes</small>
+            </span>
+            <span className="library-demo-action">Open demo <span aria-hidden="true">↗</span></span>
+          </a>
         )}
         {!loading && !shared && browsing && !projectId && filter === "all" && projects.length > 0 && (
           <ProjectShelf
