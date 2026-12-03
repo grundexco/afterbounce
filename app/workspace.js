@@ -9,6 +9,8 @@ import {
 } from "react";
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
+import ReviewQueueRows from "./library/review-queue-rows";
+import { formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
@@ -110,18 +112,9 @@ function Icon({ name, size = 20 }) {
     </svg>
   );
 }
-const formatTime = (n) =>
-  Math.floor((n || 0) / 60) +
-  ":" +
-  String(Math.floor((n || 0) % 60)).padStart(2, "0");
 const date = (s) =>
   new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const swatches = ["copper", "sage", "violet", "gold", "blue"];
-function reviewMix(track) {
-  const current = track.versions.find((v) => v.id === track.current_version_id);
-  if (current?.comments.some((c) => !c.resolved)) return current;
-  return track.versions.find((v) => v.comments.some((c) => !c.resolved));
-}
 const collectionLabels = {
   all: "All tracks",
   shared: "Shared tracks",
@@ -277,6 +270,7 @@ export default function Workspace({
   const [posting, setPosting] = useState(false),
     [showResolved, setShowResolved] = useState(false),
     [activeNoteId, setActiveNoteId] = useState(null),
+    [reviewNoteId, setReviewNoteId] = useState(null),
     [busy, setBusy] = useState(false);
   const lastDefaultAuthor = useRef(defaultAuthor);
   useEffect(() => {
@@ -293,6 +287,8 @@ export default function Workspace({
   const focusDestination = useRef(null);
   const collectionHeading = useRef(null);
   const mixHeading = useRef(null);
+  const lastReviewRow = useRef(null);
+  const resolvedFocus = useRef(null);
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [browsing, setBrowsing] = useState(true);
@@ -317,10 +313,14 @@ export default function Workspace({
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
   const guestSource = useGuestAudio(guest ? version?.id : null);
+  const reviewCue = version?.id === versionId
+    ? version?.comments.find((c) => c.id === reviewNoteId && !c.resolved)
+    : null;
   noteScope.current = {
     versionId: version?.id,
     trackId: track?.id,
     body: note,
+    reviewNoteId,
   };
   const refresh = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -361,8 +361,6 @@ export default function Workspace({
           window.history.pushState(null, "", activeLocation.current);
           return;
         }
-        if (event)
-          focusDestination.current = { row: noteScope.current?.trackId };
         activeLocation.current = window.location.href;
         if (event) setModal(null);
         const search = new URLSearchParams(window.location.search);
@@ -370,6 +368,16 @@ export default function Workspace({
         const view = Object.hasOwn(collectionLabels, search.get("view"))
           ? search.get("view")
           : "all";
+        const cue = search.get("mix") && search.get("track") && search.get("note");
+        if (event || cue) {
+          focusDestination.current = {
+            row: noteScope.current?.trackId,
+            queueRow: lastReviewRow.current,
+            cue,
+          };
+        }
+        if (cue) lastReviewRow.current = cue;
+        setReviewNoteId(cue);
         setProjectId(folder);
         setFilter(view);
         setOptions(readLibraryView(owner, folder, view));
@@ -431,6 +439,21 @@ export default function Workspace({
     setActiveNoteId(null);
   }, [version?.id]);
   useEffect(() => {
+    if (reviewNoteId && version && version.id === versionId && !reviewCue) {
+      setReviewNoteId(null);
+      setActiveNoteId((current) => current === reviewNoteId ? null : current);
+      writeLocation(projectId, filter, track.id, version.id, true);
+      return;
+    }
+    if (!reviewCue) return;
+    setActiveNoteId(reviewCue.id);
+    const el = audio.current;
+    if (el?.readyState >= 1) {
+      el.currentTime = Math.min(reviewCue.time, el.duration);
+      setTime(el.currentTime);
+    }
+  }, [reviewNoteId, version?.id, reviewCue?.id, reviewCue?.time]);
+  useEffect(() => {
     if (audio.current) audio.current.volume = volume;
   }, [volume, version?.id]);
   useEffect(() => {
@@ -465,7 +488,7 @@ export default function Workspace({
     }
     leavingNotes.current = true;
   }
-  function writeLocation(folder, view, item, mix, replace = false) {
+  function writeLocation(folder, view, item, mix, replace = false, cue = null) {
     if (shared) return;
     const url = new URL(window.location.href);
     for (const [key, value] of Object.entries({
@@ -473,6 +496,7 @@ export default function Workspace({
       view: view === "all" ? "" : view,
       track: item,
       mix,
+      note: cue,
     })) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
@@ -488,18 +512,20 @@ export default function Workspace({
   useEffect(() => {
     if (loading || modal || !focusDestination.current) return;
     const frame = requestAnimationFrame(() => {
-      const { row } = focusDestination.current || {};
+      const { row, queueRow, cue } = focusDestination.current || {};
       const destination = browsing
-        ? (row && document.getElementById("library-row-" + row)) ||
+        ? (filter === "review" && queueRow && (document.getElementById("review-row-" + queueRow) ||
+            document.querySelector(".review-row"))) ||
+          (row && document.getElementById("library-row-" + row)) ||
           collectionHeading.current
-        : mixHeading.current;
+        : (cue && document.getElementById("note-cue-" + cue)) || mixHeading.current;
       if (destination) {
         destination.focus();
         focusDestination.current = null;
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [browsing, projectId, selected, loading, modal, filter]);
+  }, [browsing, projectId, selected, version?.id, reviewNoteId, loading, modal, filter]);
   function adjustView(changes) {
     const next = { ...options, ...changes };
     setOptions(next);
@@ -509,6 +535,7 @@ export default function Workspace({
     if (note && !window.confirm("Discard the unsent note and leave this mix?"))
       return false;
     focusDestination.current = {
+      queueRow: !browsing && view === "review" ? lastReviewRow.current : null,
       row:
         !browsing && folder === projectId && view === filter ? selected : null,
     };
@@ -517,6 +544,7 @@ export default function Workspace({
     setFilter(view);
     setSelected(null);
     setVersionId(null);
+    setReviewNoteId(null);
     const sameParent = !browsing && folder === projectId && view === filter;
     const restored = nextOptions || (sameParent ? options : defaultView);
     setOptions(restored);
@@ -539,6 +567,7 @@ export default function Workspace({
   }
   function revealUpload(saved) {
     focusDestination.current = {};
+    setReviewNoteId(null);
     setBrowsing(false);
     if (modal !== "revision" && projectId)
       setProjects((folders) =>
@@ -556,16 +585,18 @@ export default function Workspace({
       !browsing,
     );
   }
-  function choose(t, id, atPosition = null) {
+  function choose(t, id, atPosition = null, cue = null) {
     const nextVersion = id || t.current_version_id;
-    if (track?.id === t.id && version?.id === nextVersion) return;
+    if (track?.id === t.id && version?.id === nextVersion && !cue) return;
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
-    if (browsing) focusDestination.current = {};
+    if (browsing || cue) focusDestination.current = { cue };
+    if (cue) lastReviewRow.current = cue;
+    setReviewNoteId(cue);
     compareResume.current = atPosition;
     setComparisonId(atPosition ? version.id : null);
     setBrowsing(false);
-    writeLocation(projectId, filter, t.id, nextVersion, !browsing);
+    writeLocation(projectId, filter, t.id, nextVersion, !browsing, cue);
     setSelected(t.id);
     setVersionId(nextVersion);
     setError("");
@@ -588,7 +619,14 @@ export default function Workspace({
   }
   function restoreComparison(event) {
     const resume = compareResume.current;
-    if (!resume || resume.id !== version.id) return;
+    if (!resume || resume.id !== version.id) {
+      if (reviewCue) {
+        const el = event.currentTarget;
+        el.currentTime = Math.min(reviewCue.time, version.duration);
+        setTime(el.currentTime);
+      }
+      return;
+    }
     compareResume.current = null;
     const el = event.currentTarget;
     const end = Math.min(
@@ -636,7 +674,13 @@ export default function Workspace({
       setTime(t);
     }
   }
+  function rememberCue(id) {
+    if (shared || (filter !== "review" && !reviewNoteId)) return;
+    setReviewNoteId(id);
+    writeLocation(projectId, filter, track.id, version.id, true, id);
+  }
   function selectNote(comment) {
+    rememberCue(comment.resolved ? null : comment.id);
     setActiveNoteId(comment.id);
     const el = audio.current;
     if (!el) return;
@@ -701,11 +745,11 @@ export default function Workspace({
     }
   }
   const filtered = useMemo(() => {
+    if (filter === "review") return [];
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const rows = projectTracks.filter((t) => {
       const mix = t.versions.find((v) => v.id === t.current_version_id);
       if (filter === "shared" && !t.share_token) return false;
-      if (filter === "review" && !reviewMix(t)) return false;
       const tags = t.tags.split(",").map((tag) => tag.trim().toLowerCase());
       if (tagFilter && !tags.includes(tagFilter.toLowerCase())) return false;
       const metadata = [
@@ -736,7 +780,9 @@ export default function Workspace({
     () => ({
       all: tracks.length,
       shared: tracks.filter((t) => t.share_token).length,
-      review: tracks.filter(reviewMix).length,
+      review: tracks.filter((t) => t.versions.some((v) =>
+        v.comments.some((c) => !c.resolved),
+      )).length,
     }),
     [tracks],
   );
@@ -744,6 +790,48 @@ export default function Workspace({
   const visibleNotes = (version?.comments || []).filter(
     (c) => showResolved || !c.resolved,
   );
+  const reviewing = filter === "review";
+  const reviewEntries = useMemo(
+    () => reviewing && browsing ? reviewQueue(projectTracks, options) : [],
+    [reviewing, browsing, projectTracks, options],
+  );
+  const listCount = reviewing ? reviewEntries.length : filtered.length;
+  const otherOpenNotes = useMemo(() => {
+    if (shared || !track || visibleNotes.length) return [];
+    return reviewQueue([track]).filter((entry) => entry.mix.id !== version?.id);
+  }, [shared, track, visibleNotes.length, version?.id]);
+  function openReviewNote({ track: sourceTrack, mix, note: cue }) {
+    choose(sourceTrack, mix.id, null, cue.id);
+  }
+  async function changeResolution(comment) {
+    const sourceMix = version.id;
+    const trigger = document.activeElement;
+    await action(async () => {
+      await api("comments/" + comment.id, "PATCH", { resolved: !comment.resolved });
+      if (noteScope.current?.versionId !== sourceMix || comment.resolved) return;
+      if (noteScope.current.reviewNoteId === comment.id) rememberCue(null);
+      setActiveNoteId((current) => current === comment.id ? null : current);
+      if (!showResolved && (document.activeElement === trigger || document.activeElement === document.body))
+        resolvedFocus.current = { mix: sourceMix, note: comment.id, trigger };
+    });
+  }
+  useEffect(() => {
+    const target = resolvedFocus.current;
+    if (!target) return;
+    if (version?.id !== target.mix) {
+      resolvedFocus.current = null;
+      return;
+    }
+    const index = version.comments.findIndex((c) => c.id === target.note && c.resolved);
+    if (index < 0) return;
+    resolvedFocus.current = null;
+    if (document.activeElement !== target.trigger && document.activeElement !== document.body) return;
+    const remaining = version.comments.slice(index + 1).find((c) => !c.resolved) ||
+      version.comments.find((c) => !c.resolved);
+    const destination = (remaining && document.getElementById("note-cue-" + remaining.id)) ||
+      document.getElementById("review-next-note") || document.getElementById("conversation-title");
+    destination?.focus();
+  }, [version]);
 
   const identity = {
     photo,
@@ -1051,12 +1139,12 @@ export default function Workspace({
                 {...ledgerDrop.handlers}
               >
                 <div className="list-heading">
-                  <h2>Tracks</h2>
+                  <h2>{reviewing ? "Open notes" : "Tracks"}</h2>
                   <div className="search">
                     <Icon name="search" size={18} />
                     <input
-                      aria-label="Search library"
-                      placeholder="Search tracks, tags, BPM…"
+                      aria-label={reviewing ? "Search open notes" : "Search library"}
+                      placeholder={reviewing ? "Find a note, mix, or track…" : "Search tracks, tags, BPM…"}
                       value={query}
                       onChange={(e) => adjustView({ query: e.target.value })}
                     />
@@ -1073,31 +1161,32 @@ export default function Workspace({
                 </div>
                 <div className="browse-controls">
                   <span className="ledger-drop-hint" role="status">
-                    <Icon name="upload" size={14} />
+                    {(!reviewing || ledgerDrop.over) && <Icon name="upload" size={14} />}
                     {ledgerDrop.over
                       ? "Release to review audio"
+                      : reviewing
+                        ? reviewEntries.length + (reviewEntries.length === 1 ? " open note" : " open notes")
                       : "Drop audio here to add tracks"}
                   </span>
                   <label>
                     <span>Sort</span>
                     <select
-                      aria-label="Sort tracks"
+                      aria-label={reviewing ? "Sort open notes" : "Sort tracks"}
                       value={sort}
                       onChange={(event) =>
                         adjustView({ sort: event.target.value })
                       }
                     >
-                      <option value="recent">Newest first</option>
+                      <option value="recent">{reviewing ? "Recent tracks" : "Newest first"}</option>
                       <option value="title">Title A–Z</option>
                       <option value="tempo">Tempo ↑</option>
                     </select>
                   </label>
                 </div>
-                <div className="list-label">
-                  <span role="status">
-                    {filtered.length}{" "}
-                    {filtered.length === 1 ? "TRACK" : "TRACKS"}
-                  </span>
+                {(!reviewing || tagFilter) && <div className="list-label">
+                  {!reviewing && <span role="status">
+                    {listCount} {listCount === 1 ? "TRACK" : "TRACKS"}
+                  </span>}
                   {tagFilter && (
                     <button
                       className="clear-tag"
@@ -1107,75 +1196,75 @@ export default function Workspace({
                       #{tagFilter} ×
                     </button>
                   )}
-                </div>
-                <div className="track-list">
-                  {filtered.map((t, index) => {
-                    const v = t.versions.find(
-                      (v) => v.id === t.current_version_id,
-                    );
-                    return (
-                      <button
-                        className={
-                          "track-row " + (t.id === track?.id ? "selected" : "")
-                        }
-                        key={t.id}
-                        id={"library-row-" + t.id}
-                        onClick={() =>
-                          choose(
-                            t,
-                            filter === "review" ? reviewMix(t)?.id : undefined,
-                          )
-                        }
-                      >
-                        <span className="track-index" aria-hidden="true">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <Cover track={t} small />
-                        <div className="track-row-text">
-                          <strong>{t.title}</strong>
-                          <span>
-                            {v.bpm ? v.bpm + " BPM" : "Tempo unset"}
-                            <b>·</b>
-                            {v.musical_key && (
-                              <>
-                                {v.musical_key}
-                                <b>·</b>
-                              </>
-                            )}
-                            {formatTime(v.duration)}
-                            <b>·</b>
-                            {t.versions.length} mix
-                            {t.versions.length > 1 ? "es" : ""}
-                          </span>
-                        </div>
-                        <span className="ledger-project">
-                          {
-                            projects.find((p) => p.track_ids.includes(t.id))
-                              ?.name
+                </div>}
+                {reviewing ? (
+                  <ReviewQueueRows entries={reviewEntries} onOpen={openReviewNote} />
+                ) : (
+                  <div className="track-list">
+                    {filtered.map((t, index) => {
+                      const v = t.versions.find(
+                        (v) => v.id === t.current_version_id,
+                      );
+                      return (
+                        <button
+                          className={
+                            "track-row " + (t.id === track?.id ? "selected" : "")
                           }
-                        </span>
-                        {t.share_token ? (
-                          <Icon name="link" size={15} />
-                        ) : (
-                          <span className="open-cue" aria-hidden="true">
-                            ›
+                          key={t.id}
+                          id={"library-row-" + t.id}
+                          onClick={() => choose(t)}
+                        >
+                          <span className="track-index" aria-hidden="true">
+                            {String(index + 1).padStart(2, "0")}
                           </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                {!filtered.length && (
+                          <Cover track={t} small />
+                          <div className="track-row-text">
+                            <strong>{t.title}</strong>
+                            <span>
+                              {v.bpm ? v.bpm + " BPM" : "Tempo unset"}
+                              <b>·</b>
+                              {v.musical_key && (
+                                <>
+                                  {v.musical_key}
+                                  <b>·</b>
+                                </>
+                              )}
+                              {formatTime(v.duration)}
+                              <b>·</b>
+                              {t.versions.length} mix
+                              {t.versions.length > 1 ? "es" : ""}
+                            </span>
+                          </div>
+                          <span className="ledger-project">
+                            {
+                              projects.find((p) => p.track_ids.includes(t.id))
+                                ?.name
+                            }
+                          </span>
+                          {t.share_token ? (
+                            <Icon name="link" size={15} />
+                          ) : (
+                            <span className="open-cue" aria-hidden="true">
+                              ›
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {!listCount && (
                   <p className="no-results">
                     {filter === "review" && !query && !tagFilter
                       ? "No outstanding notes."
-                      : "No matching tracks."}
+                      : reviewing ? "No matching notes." : "No matching tracks."}
                     <button
                       onClick={() => {
-                        openCollection();
+                        if (reviewing && (query || tagFilter)) adjustView({ query: "", tagFilter: "" });
+                        else openCollection();
                       }}
                     >
-                      Show all tracks
+                      {reviewing && (query || tagFilter) ? "Show all open notes" : "Show all tracks"}
                     </button>
                   </p>
                 )}
@@ -1393,7 +1482,10 @@ export default function Workspace({
                           </p>
                           <button
                             aria-label="Close selected note"
-                            onClick={() => setActiveNoteId(null)}
+                            onClick={() => {
+                              setActiveNoteId(null);
+                              rememberCue(null);
+                            }}
                           >
                             <Icon name="close" size={15} />
                           </button>
@@ -1506,8 +1598,9 @@ export default function Workspace({
                               <span className="current-dot" />
                             )}
                             <small>
-                              {v.comments.length} note
-                              {v.comments.length !== 1 ? "s" : ""}
+                              {shared
+                                ? v.comments.length + (v.comments.length === 1 ? " note" : " notes")
+                                : v.comments.filter((c) => !c.resolved).length + " open"}
                             </small>
                           </button>
                         ))}
@@ -1567,8 +1660,8 @@ export default function Workspace({
                     )}
                     <section className="notes">
                       <div className="notes-heading">
-                        <h3>
-                          Conversation <span>{version.comments.length}</span>
+                        <h3 id="conversation-title" tabIndex={-1}>
+                          Conversation <span>{visibleNotes.length}</span>
                         </h3>
                         <label className="show-resolved">
                           <input
@@ -1600,13 +1693,15 @@ export default function Workspace({
                                   <strong>{c.author}</strong>
                                   <button
                                     className="timestamp"
+                                    id={"note-cue-" + c.id}
+                                    aria-describedby={"note-text-" + c.id}
                                     onClick={() => selectNote(c)}
                                   >
                                     {formatTime(c.time)}
                                   </button>
                                   <span>{date(c.created_at)}</span>
                                 </div>
-                                <p>{c.body}</p>
+                                <p id={"note-text-" + c.id}>{c.body}</p>
                                 {!!c.resolved && (
                                   <small className="resolved-label">
                                     Resolved
@@ -1626,13 +1721,7 @@ export default function Workspace({
                                     c.resolved ? "Reopen note" : "Resolve note"
                                   }
                                   disabled={busy}
-                                  onClick={() =>
-                                    action(() =>
-                                      api("comments/" + c.id, "PATCH", {
-                                        resolved: !c.resolved,
-                                      }),
-                                    )
-                                  }
+                                  onClick={() => changeResolution(c)}
                                 >
                                   <Icon name="check" size={17} />
                                 </button>
@@ -1650,10 +1739,34 @@ export default function Workspace({
                                 : "No notes on this mix"}
                             </strong>
                             <p>
-                              {version.comments.length
+                              {otherOpenNotes.length
+                                ? otherOpenNotes.length + (otherOpenNotes.length === 1
+                                  ? " open note remains on this track."
+                                  : " open notes remain on this track.")
+                                : version.comments.length
                                 ? "The notes on this mix are resolved."
                                 : "Use Note at while listening to attach feedback to a time."}
                             </p>
+                            {otherOpenNotes.length > 0 && (
+                              <button
+                                type="button"
+                                id="review-next-note"
+                                className="review-next-note"
+                                onClick={() => openReviewNote(otherOpenNotes[0])}
+                              >
+                                Review next note · {otherOpenNotes[0].mix.label} at {formatTime(otherOpenNotes[0].note.time)}
+                              </button>
+                            )}
+                            {!shared && reviewing && !otherOpenNotes.length && (
+                              <button
+                                type="button"
+                                id="review-next-note"
+                                className="review-next-note"
+                                onClick={() => openCollection(projectId, filter)}
+                              >
+                                Back to Needs review
+                              </button>
+                            )}
                           </div>
                         </div>
                       )}

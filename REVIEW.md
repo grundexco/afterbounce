@@ -1,5 +1,17 @@
 # Afterbounce verification
 
+## Finding unresolved feedback — December 2, 2026
+
+The original review list showed the latest mix’s metadata even when an earlier recording needed attention. After resolving the last visible note, the conversation gave no direct route to open feedback on another mix.
+
+The revised queue was checked in fresh signed-out Chromium and WebKit sessions at 390px and 1280px in both light and dark modes. The fixture used synthetic audio, three open notes and a resolved note at the same timestamp as one open note.
+
+1. Searching found the open notes on their source mixes. Keyboard selection opened the exact comment and focused its timestamp with playback paused. Selecting the timestamp played the original recording.
+2. Returning to the queue restored the search and focused row. Reloading a direct note URL in WebKit restored the mix, cue and keyboard focus.
+3. Resolving the final open note on the revision offered the next note on the original. Cancelling the switch preserved an unsent draft. Resolving all three notes emptied the queue, and opening the track from All tracks still started its latest mix at zero.
+
+Two-tab Chromium checks also covered changing the selected cue, closing it and resolving it remotely. Reload restored the newly selected cue. Reopening a remotely resolved note left the other tab paused at the producer’s chosen position.
+
 ## Revision handoffs — December 2, 2026
 
 A producer added a handoff while uploading a new mix. A signed-out listener reopened the same production link and saw the handoff on the latest mix. Selecting the original mix brought back the listener’s 0:02 note and played that cue. The producer edited, reloaded and cleared the handoff. Revoking the room stopped access. The test used a disposable account and synthetic audio, both removed afterward. [Feature commit](https://github.com/grundexco/afterbounce/commit/564aeb5)
