@@ -1914,12 +1914,11 @@ export default function Workspace({
         <Modal title="Track details" onClose={() => setModal(null)}>
           <EditForm
             key={version.id}
+            api={api}
             guest={guest}
             track={track}
             version={version}
-            onSave={async (values) => {
-              await api("tracks/" + track.id, "PATCH", values);
-              await api("versions/" + version.id, "PATCH", values);
+            onSaved={async () => {
               await refresh();
               setModal(null);
               setToast("Track details saved.");
@@ -2037,26 +2036,113 @@ export default function Workspace({
   );
 }
 
-function EditForm({ guest, track, version, onSave }) {
-  const original = splitMood(track.tags);
+function EditForm({ api, guest, track, version, onSaved }) {
+  const [original, setOriginal] = useState(() => ({
+    title: track.title,
+    ...splitMood(track.tags),
+    bpm: String(version.bpm ?? ""),
+    musical_key: version.musical_key || "",
+  }));
+  const [baseHandoff, setBaseHandoff] = useState(version.change_note || "");
+  const [draftHandoff, setDraftHandoff] = useState(baseHandoff);
+  const [conflict, setConflict] = useState(null);
+  const handoffField = useRef(null);
+  const unacknowledgedHandoff = useRef(null);
   const [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
+  function resolveConflict(useSaved) {
+    setBaseHandoff(conflict);
+    if (useSaved) setDraftHandoff(conflict);
+    setConflict(null);
+    handoffField.current?.focus();
+  }
+  async function readSavedHandoff() {
+    const latest = await api("tracks/" + track.id);
+    const mix = latest.versions.find((item) => item.id === version.id);
+    if (!mix) throw new Error("This mix is no longer available.");
+    return mix.change_note || "";
+  }
+  async function saveMix(changes) {
+    let expected = baseHandoff;
+    const desired = draftHandoff.trim();
+    // A dropped response can leave a write committed. Reconcile before a retry.
+    if (unacknowledgedHandoff.current !== null) {
+      const saved = await readSavedHandoff();
+      const previousAttempt = unacknowledgedHandoff.current;
+      unacknowledgedHandoff.current = null;
+      if (saved !== expected && saved !== previousAttempt && saved !== desired) {
+        setConflict(saved);
+        return false;
+      }
+      expected = saved;
+      setBaseHandoff(saved);
+    }
+    if (desired !== expected) {
+      changes.change_note = desired;
+      changes.expected_change_note = expected;
+      unacknowledgedHandoff.current = desired;
+    }
+    if (!Object.keys(changes).length) return true;
+    try {
+      await api("versions/" + version.id, "PATCH", changes);
+    } catch (err) {
+      if (err.status >= 400 && err.status < 500)
+        unacknowledgedHandoff.current = null;
+      if (err.status !== 409 || !Object.hasOwn(changes, "change_note")) throw err;
+      const saved = await readSavedHandoff();
+      if (saved !== desired) {
+        setConflict(saved);
+        return false;
+      }
+      // Another save already applied this text. Preserve any pending mix edits.
+      delete changes.change_note;
+      delete changes.expected_change_note;
+      setBaseHandoff(saved);
+      if (Object.keys(changes).length)
+        await api("versions/" + version.id, "PATCH", changes);
+    }
+    unacknowledgedHandoff.current = null;
+    setBaseHandoff(desired);
+    return true;
+  }
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
+        if (saving || conflict !== null) return;
         const data = Object.fromEntries(new FormData(e.currentTarget));
+        const trackChanges = {};
+        const mixChanges = {};
         setSaving(true);
+        setError("");
         try {
-          data.tags = withMood(data.tags, data.mood);
-          if (data.tags.length > 300)
-            throw new Error(
-              "Shorten the tags and mood to 300 characters combined.",
-            );
-          delete data.mood;
-          if (data.change_note === (version.change_note || ""))
-            delete data.change_note;
-          await onSave(data);
+          if (data.title !== original.title) trackChanges.title = data.title;
+          if (data.tags !== original.tags || data.mood !== original.mood) {
+            trackChanges.tags = withMood(data.tags, data.mood);
+            if (trackChanges.tags.length > 300)
+              throw new Error(
+                "Shorten the tags and mood to 300 characters combined.",
+              );
+          }
+          if (data.bpm !== original.bpm) mixChanges.bpm = data.bpm;
+          if (data.musical_key !== original.musical_key)
+            mixChanges.musical_key = data.musical_key;
+          if (!(await saveMix(mixChanges))) return;
+          setOriginal((previous) => ({
+            ...previous,
+            bpm: data.bpm,
+            musical_key: data.musical_key,
+          }));
+          if (Object.keys(trackChanges).length) {
+            await api("tracks/" + track.id, "PATCH", trackChanges);
+            setOriginal((previous) => ({
+              ...previous,
+              title: data.title,
+              tags: data.tags,
+              mood: data.mood,
+            }));
+          }
+          await onSaved();
         } catch (err) {
           setError(err.message);
         } finally {
@@ -2069,24 +2155,55 @@ function EditForm({ guest, track, version, onSave }) {
         <input
           name="title"
           required
-          defaultValue={track.title}
+          disabled={saving}
+          defaultValue={original.title}
           maxLength={200}
         />
       </label>
       <label className="field">
         Mood
-        <input name="mood" defaultValue={original.mood} maxLength={40} />
+        <input name="mood" defaultValue={original.mood} maxLength={40} disabled={saving} />
       </label>
       <label className="field">
         Tags
-        <input name="tags" defaultValue={original.tags} maxLength={300} />
+        <input name="tags" defaultValue={original.tags} maxLength={300} disabled={saving} />
       </label>
       <p className="modal-description">Mix details for {version.label}</p>
       <MixChangeField
         guest={guest}
-        defaultValue={version.change_note || ""}
+        ref={handoffField}
+        value={draftHandoff}
+        onChange={(e) => setDraftHandoff(e.target.value)}
         disabled={saving}
       />
+      {conflict !== null && (
+        <div className="handoff-conflict">
+          <p role="alert">
+            A newer handoff was saved while you were editing. Your draft is still here.
+          </p>
+          <strong>Currently saved</strong>
+          <p className="saved-handoff">
+            {conflict || "No handoff is currently saved."}
+          </p>
+          <div className="track-actions">
+            <button
+              type="button"
+              className="button"
+              autoFocus
+              onClick={() => resolveConflict(true)}
+            >
+              Use saved text
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => resolveConflict(false)}
+            >
+              Keep my draft
+            </button>
+          </div>
+        </div>
+      )}
       <div className="form-row">
         <label className="field">
           BPM
@@ -2096,7 +2213,8 @@ function EditForm({ guest, track, version, onSave }) {
             min="20"
             max="300"
             step=".1"
-            defaultValue={version.bpm || ""}
+            defaultValue={original.bpm}
+            disabled={saving}
           />
         </label>
         <label className="field">
@@ -2104,7 +2222,8 @@ function EditForm({ guest, track, version, onSave }) {
           <input
             name="musical_key"
             maxLength={16}
-            defaultValue={version.musical_key}
+            defaultValue={original.musical_key}
+            disabled={saving}
           />
         </label>
       </div>
@@ -2113,7 +2232,10 @@ function EditForm({ guest, track, version, onSave }) {
           {error}
         </p>
       )}
-      <button disabled={saving} className="button primary full">
+      <button
+        disabled={saving || conflict !== null}
+        className="button primary full"
+      >
         {saving ? "Saving…" : "Save details"}
       </button>
     </form>

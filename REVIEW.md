@@ -6,6 +6,10 @@ A producer added a handoff while uploading a new mix. A signed-out listener reop
 
 Chromium and WebKit guest sessions exercised upload, editing, reload and removal at 320, 390 and 1280 pixels in light and dark modes. Multiline text and a long unbroken reference fit the narrow player. Guest sessions issued no private API requests. Existing SQLite and IndexedDB mixes reopened with a blank handoff. The hosted database checks covered atomic upload, preserving edits after a retry, and a 500-character limit.
 
+In a two-tab guest session, each editor drafted a different handoff for the same revision. The second editor saw the first editor’s saved text alongside their own draft. Both choices kept the edit form open until Save details. A third tab verified the stored text before and after each save and reopened the original mix with its own handoff intact.
+
+A separate Chromium check interrupted a track title update after the mix handoff had saved. Another tab confirmed the saved handoff. Retrying from the original editor restored the producer’s chosen text and saved the new title.
+
 ## Public signup and password recovery — December 2, 2026
 
 The production forms sent three emails from `accounts@afterbounce.grundex.co` through Supabase Auth and Resend. A private test inbox received each message. The tests opened links from the received email in fresh browser sessions and removed both disposable accounts afterward.

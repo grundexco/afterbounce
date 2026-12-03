@@ -77,7 +77,16 @@ async function browserCheck() {
       throw Error("Revision handoff was not saved");
     await api("versions/" + revision.current_version_id, "PATCH", {
       change_note: "Kick up 2 dB, with a shorter tail.",
+      expected_change_note: "Kick up 2 dB.",
     });
+    try {
+      await api("versions/" + revision.current_version_id, "PATCH", {
+        bpm: 65, change_note: "", expected_change_note: "Kick up 2 dB.",
+      });
+      throw Error("Stale mix handoff replaced the newer edit");
+    } catch (error) {
+      if (error.status !== 409) throw error;
+    }
     sessionStorage.setItem(
       "fixture",
       JSON.stringify({
@@ -148,6 +157,14 @@ async function browserCheck() {
   if ((await api("tracks/" + track.id)).versions[1].change_note !== "" ||
       (await api("library"))[0].versions[1].change_note !== "")
     throw Error("Missing default on a guest mix saved before handoffs");
+  const writers = await Promise.allSettled(
+    ["First draft", "Other draft"].map((change_note) =>
+      api("versions/" + first, "PATCH", { change_note, expected_change_note: "" }),
+    ),
+  );
+  if (writers.filter((r) => r.status === "fulfilled").length !== 1 ||
+      writers.filter((r) => r.status === "rejected" && r.reason.status === 409).length !== 1)
+    throw Error("Two editors must not both overwrite the same guest handoff");
   const legacy = await guestAudio(legacyKey);
   if (legacy.type !== stored.type || (await legacy.text()) !== (await stored.text()))
     throw Error("A recording from a previous release could not be reopened");

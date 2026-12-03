@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createClient } from "@supabase/supabase-js";
+import { editHostedVersion } from "../lib/hosted-api.mjs";
 import { audioFile, uploadMetadata, versionPatch } from "../lib/hosted-validation.mjs";
 import { GET, POST } from "../app/api/[...path]/route.js";
 
@@ -49,6 +51,48 @@ test("hosted API fails closed without platform credentials, without initializing
   const response = await query("library");
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /configuration/);
+});
+
+test("hosted handoff updates compare the saved note and keep ownership checks on conflicts", async () => {
+  const owner = "00000000-0000-4000-8000-000000000002";
+  const outsider = "00000000-0000-4000-8000-000000000003";
+  const missing = "00000000-0000-4000-8000-000000000004";
+  const saved = { change_note: "", bpm: 90 };
+  const calls = [];
+  const db = createClient("https://example.invalid", "fixture", {
+    global: {
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const params = new URL(request.url).searchParams;
+        const expected = params.get("change_note");
+        const owned = params.get("owner_id") === "eq." + owner && params.get("id") === "eq." + id;
+        const matches = owned && (expected === null || expected === "eq." + saved.change_note);
+        calls.push({ method: request.method, expected });
+        if (matches && request.method === "PATCH")
+          Object.assign(saved, await request.json());
+        return Response.json(matches ? [{ id }] : []);
+      },
+    },
+  });
+  const edit = (fields) => editHostedVersion(db, owner, id, fields);
+  const first = 'Hook, "A" + B & C\nSecond line.';
+  await edit({ change_note: first, expected_change_note: "" });
+  await assert.rejects(edit({ change_note: "Stale", expected_change_note: "", bpm: 75 }), { status: 409 });
+  assert.deepEqual(saved, { change_note: first, bpm: 90 });
+  assert.deepEqual(calls, [
+    { method: "PATCH", expected: "eq." },
+    { method: "PATCH", expected: "eq." },
+    { method: "GET", expected: null },
+  ]);
+  await edit({ change_note: "", expected_change_note: first });
+  await edit({ change_note: "Older client" });
+  await edit({ bpm: 100, expected_change_note: "stale" });
+  assert.deepEqual(saved, { change_note: "Older client", bpm: 100 });
+  const fields = { change_note: "Draft", expected_change_note: "Older client" };
+  await assert.rejects(editHostedVersion(db, outsider, id, fields), { status: 404 });
+  await assert.rejects(editHostedVersion(db, owner, missing, fields), { status: 404 });
+  await assert.rejects(editHostedVersion(db, outsider, id, { change_note: "Draft" }), { status: 404 });
+  assert.equal(saved.change_note, "Older client");
 });
 
 test("listening links check download permission before requesting a signed URL and keep guest reads scoped", async (t) => {

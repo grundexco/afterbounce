@@ -214,13 +214,16 @@ test("multipart upload creates a playable track; metadata and resolution persist
     context(mixPath),
   );
   assert.equal((await edit({ change_note: "  A little less low end.  " })).status, 200);
-  assert.equal((await edit({ bpm: 122 })).status, 200);
+  assert.equal((await edit({ bpm: 122, expected_change_note: "" })).status, 200);
+  assert.equal((await edit({ bpm: 99, change_note: "", expected_change_note: "" })).status, 409);
+  assert.equal((await edit({ change_note: "", expected_change_note: " A little less low end." })).status, 409);
+  assert.equal((await edit({ change_note: "", expected_change_note: null })).status, 400);
   assert.equal((await edit({ bpm: 100, change_note: "x".repeat(501) })).status, 400);
   const saved = store.getTrack(t.id).versions[0];
   assert.equal(saved.change_note, "A little less low end.");
   assert.equal(saved.bpm, 122);
   assert.equal(saved.musical_key, "C minor");
-  assert.equal((await edit({ change_note: "" })).status, 200);
+  assert.equal((await edit({ change_note: "", expected_change_note: saved.change_note })).status, 200);
   assert.equal(store.getTrack(t.id).versions[0].change_note, "");
 });
 
