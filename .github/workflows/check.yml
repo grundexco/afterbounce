@@ -6,6 +6,57 @@ permissions:
   contents: read
 
 jobs:
+  guest-copy:
+    name: Private guest copy with local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install the local stack and test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/copy-qa" --no-save --no-package-lock --no-audit --no-fund \
+            supabase@3.5.0 playwright-core@1.61.1 axe-core@4.14.1
+          node "$RUNNER_TEMP/copy-qa/node_modules/playwright-core/cli.js" install --with-deps --only-shell chromium
+      - name: Exercise private copying, listening links and revocation
+        env:
+          AFTERBOUNCE_MODE: hosted
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/copy-qa/node_modules"
+          export PATH="$NODE_PATH/.bin:$PATH"
+          stack="$RUNNER_TEMP/guest-copy"
+          mkdir -p "$stack"
+          supabase init --workdir "$stack"
+          cleanup() {
+            if [[ -n "${app_pid:-}" ]]; then kill "$app_pid" 2>/dev/null || true; fi
+            supabase stop --workdir "$stack" --no-backup
+          }
+          trap cleanup EXIT
+          # The start summary contains local keys. Errors still go to stderr.
+          supabase start --workdir "$stack" \
+            --exclude realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
+          mkdir -p "$stack/supabase/migrations"
+          cp supabase/migrations/*.sql "$stack/supabase/migrations/"
+          supabase migration up --workdir "$stack"
+          status=$(supabase status --workdir "$stack" --output json)
+          NEXT_PUBLIC_SUPABASE_URL=$(jq -er '.API_URL' <<< "$status")
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(jq -er '.PUBLISHABLE_KEY' <<< "$status")
+          SUPABASE_SECRET_KEY=$(jq -er '.SECRET_KEY' <<< "$status")
+          unset status
+          echo "::add-mask::$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          echo "::add-mask::$SUPABASE_SECRET_KEY"
+          export NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY
+          npm run build
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3259 &
+          app_pid=$!
+          curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
+            --output /dev/null http://127.0.0.1:3259/login
+          node scripts/check-guest-copy.cjs http://127.0.0.1:3259 chromium
+
   database:
     name: Database migrations and permissions
     runs-on: ubuntu-latest
