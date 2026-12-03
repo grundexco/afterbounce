@@ -1,4 +1,4 @@
-# Afterbounce visualizer design
+# Afterbounce design
 
 The visualizer turns a moment in a producer’s mix into a reusable visual treatment. Its central promise is continuity: reopening a saved visualizer restores the exact source audio, hook range, and appearance, even after the track receives a revision.
 
@@ -62,3 +62,12 @@ The guest import surface uses original sleeve artwork, a full-width audio drop t
 Cascade’s reel shows a producer moving from a beat drop area to a grid of visual looks. Its Portraits page describes previewing beat-reactive vertical videos before export. Seeing the choices together makes it easier to decide what suits a track. [Original reel](https://www.instagram.com/reel/DgY8F-XBaYv/) · [Cascade](https://getcascade.net/)
 
 Afterbounce’s three motion-style buttons each show the same illustrative audio frame, drawn by the app’s own renderer in the selected palette. Choosing a style applies it to the current hook so the producer can hear and see it against the source mix. The stills draw only when the style or palette changes.
+
+
+## Producer track sheet
+
+A track row brings the latest recording, producer approval, and unresolved feedback together. The waveform uses the peaks saved with that recording. Opening a note cues the original mix at the reviewer’s timestamp. On a phone, the listening controls and feedback sit directly below the title.
+
+- The **audio/ui design** skill informed the order of controls and the play, seek, and focus states. Its Altair-16 sampler demonstrates how a control can identify the piece of audio it acts on. [Skill](https://github.com/ouestlabs/audio-ui/blob/main/skills/design/SKILL.md) · [Instrument demo](https://lab.audio-ui.dev/altair-16)
+- The **UI Component Typography** skill informed the fixed-width digits in timestamps and mix numbers. Full track titles wrap, and expanded history gives long mix labels room. [Skill](https://github.com/jpoindexter/typography-skills/blob/main/skills/ui-component-typography/SKILL.md)
+- **axe-core** checks the expanded sheet on a dark desktop and a light phone viewport in our browser tests. Keyboard, touch, audio identity, and focus restoration have separate interaction checks. [Accessibility engine](https://github.com/dequelabs/axe-core)
