@@ -1,0 +1,90 @@
+.sheet-player {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-width: 0;
+}
+.sheet-player-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+.sheet-player-toggle:hover,
+.sheet-player[data-phase="playing"] .sheet-player-toggle,
+.sheet-player[data-phase="loading"] .sheet-player-toggle {
+  color: var(--mint);
+  border-color: var(--mint);
+}
+.sheet-player[data-phase="loading"] .sheet-player-toggle {
+  border-style: dashed;
+}
+.sheet-player-wave {
+  min-width: 0;
+  height: 44px;
+  position: relative;
+  display: grid;
+  align-items: center;
+  color: var(--muted);
+}
+.sheet-player-wave svg {
+  width: 100%;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: .7;
+}
+.sheet-player-wave-played {
+  color: var(--mint);
+  clip-path: inset(0 calc(100% - var(--sheet-progress)) 0 0);
+}
+.sheet-player-wave::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: clamp(0px, var(--sheet-progress), calc(100% - 2px));
+  height: 32px;
+  width: 2px;
+  background: var(--mint);
+  opacity: 0;
+}
+.sheet-player:not([data-phase="idle"]) .sheet-player-wave::after,
+.sheet-player-wave:focus-within::after {
+  opacity: 1;
+}
+.sheet-player-wave input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sheet-player-wave:has(input:focus-visible) {
+  outline: 2px solid var(--mint);
+  outline-offset: 1px;
+}
+.sheet-player-clock {
+  min-width: 4ch;
+  color: var(--muted);
+  font: 500 12px/1.2 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.sheet-player-message {
+  grid-column: 1 / -1;
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (forced-colors: active) {
+  .sheet-player-wave::after { background: Highlight; }
+  .sheet-player-wave-played { color: Highlight; }
+}
