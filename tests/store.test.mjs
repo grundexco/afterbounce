@@ -387,6 +387,8 @@ test("a project link streams only current filed recordings in saved order and ca
   assert.deepEqual(Object.keys(playlist.tracks[1]).sort(), ["duration", "id", "label", "peaks", "title", "version_id"]);
   for (const other of [oldMix, outside.current_version_id])
     assert.equal((await read(token, other)).status, 404);
+  const audioPath = "shared-projects/" + token + "/audio/" + mix;
+  assert.equal((await GET(request(audioPath + "?download"), context(audioPath))).status, 403);
   const audio = await read(token, mix, { Range: "bytes=44-63" });
   assert.equal(audio.status, 206);
   assert.deepEqual(Buffer.from(await audio.arrayBuffer()), revisedBytes.subarray(44, 64));

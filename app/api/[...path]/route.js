@@ -153,8 +153,11 @@ async function handle(req, context) {
     }
     if (p[0] === "shared-projects" && method === "GET") {
       if (p.length === 2) return json(store.getSharedProject(p[1]));
-      if (p.length === 4 && p[2] === "audio")
+      if (p.length === 4 && p[2] === "audio") {
+        if (new URL(req.url).searchParams.has("download"))
+          throw new AppError("This project link is for listening.", 403);
         return streamAudio(req, store.MEDIA_DIR, store.sharedProjectAudio(p[1], p[3]));
+      }
     }
     if (p[0] === "shared") {
       if (p.length === 2 && method === "GET")
