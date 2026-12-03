@@ -5,7 +5,7 @@ const { chromium, firefox, webkit } = require("playwright-core");
 
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 
-async function upload(page, audio, revision) {
+async function upload(page, audio, revision, title) {
   await button(page, revision ? "Upload revision" : "Add tracks").click();
   const dialog = page.getByRole("dialog");
   await dialog.locator('input[type="file"]').setInputFiles({
@@ -14,6 +14,7 @@ async function upload(page, audio, revision) {
     buffer: audio,
   });
   if (!revision) {
+    if (title) await dialog.getByLabel("Track title", { exact: true }).fill(title);
     await dialog.locator("summary").filter({ hasText: "Mix name and tags" }).click();
   }
   // Producers often reuse an export name across multiple bounces.
