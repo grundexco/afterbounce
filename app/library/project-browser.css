@@ -616,6 +616,9 @@
   padding-top: clamp(22px, 3vw, 45px);
 }
 .topbar .guest-login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--text);
   padding: 6px 12px;
   border: 1px solid var(--line);

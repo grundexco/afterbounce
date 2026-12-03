@@ -347,6 +347,9 @@ export default function Workspace({
   const version =
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
+  const guestCopyHref = guest && canSignIn && track && version
+    ? workspacePath("/guest-copy/" + track.id, { mix: version.id })
+    : null;
   const canComment = !shared || track?.allow_comments !== false;
   let linkMessage = linkTarget?.message;
   if (linkTarget?.mix && version) {
@@ -1184,7 +1187,7 @@ export default function Workspace({
               afterbounce<span className="brand-dot">.</span>
             </a>
           ) : (
-            <nav className="breadcrumb" aria-label="Breadcrumb">
+            <nav className="breadcrumb" data-copyable={guestCopyHref ? true : undefined} aria-label="Breadcrumb">
               <button onClick={() => openCollection()}>
                 {guest ? "Guest library" : "Library"}
               </button>
@@ -1248,8 +1251,8 @@ export default function Workspace({
           )}
           <div className="topbar-right">
             {guest && canSignIn && (
-              <a className="guest-login" href="/login" onClick={guardLeave}>
-                Sign in
+              <a className="guest-login" href={guestCopyHref || "/login"} onClick={guardLeave}>
+                {guestCopyHref ? "Save track to account" : "Sign in"}
               </a>
             )}
             {shared && (
@@ -2357,7 +2360,7 @@ export default function Workspace({
           </p>
           {canSignIn ? (
             <div className="track-actions">
-              <a className="button primary" href={workspacePath("/guest-copy/" + track.id, { mix: version?.id })} onClick={guardLeave}>
+              <a className="button primary" href={guestCopyHref} onClick={guardLeave}>
                 Continue to copy
               </a>
             </div>

@@ -131,15 +131,22 @@ async function guestChecks(page) {
   // The dialog can close while the refreshed project list is still rendering.
   const folder = page.locator(".track-folder").and(button(page, project));
   await folder.waitFor();
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  const save = page.getByRole("link", { name: "Save track to account", exact: true });
   for (const size of [[320, 568], [761, 768], [922, 900]]) {
     await resize(page, size, "mix filed in a long project");
+    if (size[0] === 320 && await save.count()) {
+      assert.equal((await trail.innerText()).trim(), project, "Only the parent belongs in the compact trail");
+      await reach(button(trail, project));
+      await reach(save);
+    }
     await reach(folder);
     await folder.click();
     await reach(button(dialog, project));
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "Project picker scrolls horizontally");
     await page.keyboard.press("Escape");
   }
-  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: project, exact: true }).click();
+  await button(trail, project).click();
   await sweep(page, "long project heading", page.getByRole("heading", { name: project, exact: true }));
 
   for (const [path, title] of [

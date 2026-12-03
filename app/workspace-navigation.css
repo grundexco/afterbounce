@@ -77,6 +77,32 @@
 .producer-shell .topbar-right {
   flex-shrink: 0;
 }
+.breadcrumb[data-copyable] {
+  container: guest-path / inline-size;
+}
+/* The track title is visible in the mix room. When space is tight, keep the
+   destination that takes the producer back one level beside the save action. */
+@container guest-path (max-width: 14rem) {
+  .breadcrumb > :is(span, strong),
+  .breadcrumb:has(.crumb-project) > button:first-child {
+    display: none;
+  }
+  .breadcrumb > button {
+    min-height: 44px;
+    max-width: 100%;
+    text-align: start;
+  }
+  .breadcrumb > button::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin: 0 6px 1px 2px;
+    border: solid currentColor;
+    border-width: 0 0 1.5px 1.5px;
+    transform: rotate(45deg);
+  }
+}
 
 .collection-switcher {
   display: none;

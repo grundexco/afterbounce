@@ -150,8 +150,21 @@ async function checkGuestCopy(page, origin, signIn) {
       writes.push(path);
   });
   const { source, hashes, guestUrl } = await seedGuest(page, origin);
-  await shareGuest(page);
+  const save = link(page, "Save track to account");
+  await save.waitFor();
+  const target = await save.boundingBox();
+  assert.ok(target && target.height >= 44 && target.width >= 44, "Private save needs a full touch target");
+  const accountMenu = page.getByRole("button", { name: /^Account menu for / });
+  await accountMenu.click();
+  const ordinarySignIn = page.getByRole("menuitem", { name: "Sign in", exact: true });
+  await ordinarySignIn.click();
+  await page.waitForURL(url => url.pathname === "/login" && !url.searchParams.has("next"));
+  await page.goBack();
+  await save.waitFor();
+  assert.equal(page.url(), guestUrl);
+  await save.press("Enter");
   await page.waitForURL(url => url.pathname === "/login");
+  assert.deepEqual(writes, [], "Opening either sign-in path must leave guest files in this browser");
   const email = await signIn(page);
   const selectedMix = new URL(guestUrl).searchParams.get("mix");
   const consent = url => url.pathname === "/guest-copy/" + source.id && url.searchParams.get("mix") === selectedMix;
@@ -214,6 +227,7 @@ async function checkGuestCopy(page, origin, signIn) {
   const library = await privateLibrary();
   assert.equal(library.length, 1);
   const [copy] = library;
+  assert.equal(await save.count(), 0, "The account copy must not offer to import itself");
   assert.notEqual(copy.id, source.id);
   assert.equal(copy.id, receipt.id);
   assert.equal(copy.title, source.title);
@@ -257,6 +271,7 @@ async function checkGuestCopy(page, origin, signIn) {
     await button(share, "Close dialog").click();
     await listener.goto(listeningUrl.href);
     await listener.locator(".comment").filter({ hasText: latest.comments[0].body }).waitFor();
+    assert.equal(await link(listener, "Save track to account").count(), 0);
     await listener.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
     const publicAudio = await listener.locator("audio").evaluate(el => el.currentSrc);
     assert.equal(digest(await checkedBody(listener, publicAudio)), hashes[0]);
@@ -300,10 +315,10 @@ async function checkGuestCopy(page, origin, signIn) {
     assert.equal(checksum, hashes[i], "Original guest mix should still be playable in the same browser");
   }
   assert.deepEqual(await guestRecord(page, source.id), source);
-  await shareGuest(page);
+  const writeCount = writes.length;
+  await save.click();
   const reopen = link(page, "Open copied track");
   await reopen.waitFor();
-  const writeCount = writes.length;
   await reopen.click();
   await page.waitForURL(url => url.pathname === "/" && url.searchParams.get("track") === copy.id);
   assert.equal(writes.length, writeCount, "Opening the existing copy must not upload it again");
