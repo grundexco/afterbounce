@@ -23,6 +23,14 @@ begin
   perform public.ab_share(alice,track,true);
   select share_token into token from public.ab_tracks where id=track;
   source_note := public.ab_guest_note(token,original,'Test listener','Original note',1.0);
+  if (select allow_comments from public.ab_tracks where id=track) is distinct from true then raise exception 'Existing reviewer behavior changed'; end if;
+  update public.ab_tracks set allow_comments=false where id=track;
+  begin
+    perform public.ab_guest_note(token,original,'Test listener','Disabled note',1.0);
+    raise exception 'Listen-only note was accepted';
+  exception when sqlstate 'AB007' then null; end;
+  if (select count(*) from public.ab_comments where version_id=original) <> 1 then raise exception 'Denied listener note was stored'; end if;
+  update public.ab_tracks set allow_comments=true where id=track;
   if exists(select 1 from public.ab_track_approvals where track_id = track) then raise exception 'Unexpected default approval'; end if;
   if public.ab_set_approval(alice,track,original,null) is distinct from original then raise exception 'Approval was not committed'; end if;
   perform public.ab_finish_upload(alice,sibling_mix,null,alice||'/'||sibling_mix||'.wav',details);

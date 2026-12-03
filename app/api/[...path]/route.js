@@ -162,11 +162,8 @@ async function handle(req, context) {
     if (p[0] === "shared") {
       if (p.length === 2 && method === "GET")
         return json(store.getShared(p[1]));
-      if (p[2] === "comments" && method === "POST") {
-        const data = await req.json();
-        store.checkSharedVersion(p[1], data.version_id);
-        return json(store.commentOnVersion(data.version_id, data));
-      }
+      if (p.length === 3 && p[2] === "comments" && method === "POST")
+        return json(store.commentThroughLink(p[1], await req.json()));
     }
     if (p[0] === "audio" && method === "GET") {
       const url = new URL(req.url),

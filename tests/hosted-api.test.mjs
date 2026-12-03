@@ -128,10 +128,12 @@ test("listening links check download permission before requesting a signed URL a
         },
       ]);
     if (url.pathname === "/rest/v1/ab_tracks")
-      return Response.json([{ id, title: "Test", approval: { approved_version_id: id }, versions: [
+      return Response.json([{ id, title: "Test", allow_comments: false, approval: { approved_version_id: id }, versions: [
         { created_at: "2026-12-02", comments: [], feedback: { comment_id: id } },
         { created_at: "2026-12-01", comments: [], feedback: null },
       ] }]);
+    if (url.pathname === "/rest/v1/rpc/ab_guest_note")
+      return Response.json({ code: "AB007", message: "This link is listen-only" }, { status: 400 });
     throw new Error("Unexpected remote request");
   });
   let response = await query(`audio/${id}?share=${id}&download=1`);
@@ -145,6 +147,8 @@ test("listening links check download permission before requesting a signed URL a
   assert.match(calls[1].searchParams.get("select"), /feedback:ab_revision_feedback\(comment_id\)/);
   assert.match(calls[1].searchParams.get("select"), /approval:ab_track_approvals\(approved_version_id\)/);
   const shared = await response.json();
+  assert.match(calls[1].searchParams.get("select"), /(?:^|,)allow_comments(?:,|$)/);
+  assert.equal(shared.allow_comments, false);
   assert.equal(shared.approved_version_id, id);
   assert.ok(!Object.hasOwn(shared, "approval"));
   const { versions } = shared;
@@ -158,6 +162,9 @@ test("listening links check download permission before requesting a signed URL a
   const denied = await query(`shared/${id}/approval`, "PUT", { version_id: id, expected_version_id: null });
   assert.equal(denied.status, 404);
   assert.equal(calls.length, 2);
+  const readOnly = await query(`shared/${id}/comments`, "POST", { version_id: id, time: 0, author: "Guest", body: "First note" });
+  assert.equal(readOnly.status, 403);
+  assert.match((await readOnly.json()).error, /listen-only/);
 });
 
 test("approval writes use the current producer and map database outcomes to an exact-mix result", async () => {
