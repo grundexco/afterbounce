@@ -53,6 +53,8 @@ async function browserCheck() {
       scan,
     );
     const first = track.current_version_id;
+    if (track.approved_version_id !== null) throw Error("A new track already has approval");
+    await api("tracks/" + track.id + "/approval", "PUT", { version_id: first, expected_version_id: null });
     const note = await api("versions/" + first + "/comments", "POST", {
       author: "Guest",
       body: "Bring the kick up",
@@ -119,6 +121,7 @@ async function browserCheck() {
   const [track] = await api("library");
   if (
     track.current_version_id === first ||
+    track.approved_version_id !== first ||
     track.versions[0].label !== "Revised"
   )
     throw Error("Revision selection");
@@ -154,7 +157,8 @@ async function browserCheck() {
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
     tx.objectStore("audio").put(audio.slice(0, audio.size, audio.type), legacyKey);
-    // Previously saved tracks have no handoff field.
+    // Earlier libraries lack approval and handoff fields.
+    delete track.approved_version_id;
     delete track.versions[1].change_note;
     delete track.versions[1].addressed_comment_id;
     tx.objectStore("tracks").put(track);
@@ -165,6 +169,20 @@ async function browserCheck() {
   if (reopened.change_note !== "" || listed.change_note !== "" ||
       reopened.addressed_comment_id !== null || listed.addressed_comment_id !== null)
     throw Error("Missing default on a guest mix saved before handoffs");
+  const approve = (version_id, expected_version_id) => api("tracks/" + track.id + "/approval", "PUT", {
+    version_id, expected_version_id,
+  });
+  if ((await api("tracks/" + track.id)).approved_version_id !== null || (await api("library"))[0].approved_version_id !== null)
+    throw Error("An older track must open without approval");
+  const approvals = await Promise.allSettled([
+    approve(first, null), approve(track.current_version_id, null),
+  ]);
+  const winner = approvals.find((outcome) => outcome.status === "fulfilled");
+  if (!winner || approvals.filter((outcome) => outcome.status === "rejected" && outcome.reason.status === 409).length !== 1)
+    throw Error("Concurrent guest approvals must preserve the first writer");
+  const approved = winner.value.approved_version_id;
+  if ((await approve(approved, null)).approved_version_id !== approved)
+    throw Error("Retry did not acknowledge the saved approval");
   const writers = await Promise.allSettled(
     ["First draft", "Other draft"].map((change_note) =>
       api("versions/" + first, "PATCH", { change_note, expected_change_note: "" }),
@@ -193,6 +211,16 @@ async function browserCheck() {
   )
     throw Error("Lost update");
   const other = await storeGuestMix(audio, { title: "Unrelated" }, scan);
+  try {
+    await approve(other.current_version_id, approved);
+    throw Error("Approved another track’s mix");
+  } catch (error) {
+    if (error.status !== 400) throw error;
+  }
+  if ((await api("tracks/" + track.id)).approved_version_id !== approved)
+    throw Error("Approval changed during unrelated edits");
+  if ((await approve(null, approved)).approved_version_id !== null || (await approve(null, approved)).approved_version_id !== null)
+    throw Error("Clearing approval should be retryable");
   for (const fields of [
     { title: "Initial mix", addressed_comment_id: noteId },
     { trackId: other.id, addressed_comment_id: noteId },

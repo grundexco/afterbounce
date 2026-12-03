@@ -45,6 +45,12 @@ async function handle(req, context) {
       return json(store.getTrack(p[1]));
     if (p[0] === "tracks" && p.length === 2 && method === "PATCH")
       return json(store.editTrack(p[1], await req.json()));
+    if (p[0] === "tracks" && p.length === 3 && p[2] === "approval" && method === "PUT") {
+      const fields = await req.json().catch(() => {
+        throw new AppError("Invalid request details.");
+      });
+      return json(store.setApproval(p[1], fields));
+    }
     if (p[0] === "tracks" && p[2] === "share" && method === "POST")
       return json(store.shareTrack(p[1], (await req.json()).enabled));
     if (p[0] === "upload" && method === "POST") {

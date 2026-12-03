@@ -7,7 +7,7 @@ import path from "node:path";
 const testDirectory = mkdtempSync(path.join(tmpdir(), "afterbounce-test-"));
 process.env.AFTERBOUNCE_DATA_DIR = testDirectory;
 const store = await import("../lib/store.mjs");
-const { GET, POST, PATCH } = await import("../app/api/[...path]/route.js");
+const { GET, POST, PATCH, PUT } = await import("../app/api/[...path]/route.js");
 after(() => rmSync(testDirectory, { recursive: true, force: true }));
 function wav(frequency = 440) {
   const rate = 8000,
@@ -110,6 +110,40 @@ test("an invalid feedback reference leaves the library and media files untouched
   assert.deepEqual(store.library(), beforeLibrary);
   assert.deepEqual(readdirSync(store.MEDIA_DIR).sort(), beforeMedia);
 });
+test("approval stays with the chosen mix through uploads, retries, reassignment, and clearing", async () => {
+  const track = make("Approval");
+  const first = track.current_version_id;
+  const { share_token } = store.shareTrack(track.id);
+  const path = "tracks/" + track.id + "/approval";
+  const put = (fields, endpoint = path) => PUT(request(endpoint, {
+    method: "PUT", body: JSON.stringify(fields),
+  }), context(endpoint));
+  const approve = (version_id, expected_version_id) => put({ version_id, expected_version_id });
+
+  assert.equal(track.approved_version_id, null);
+  assert.deepEqual(await (await approve(first, null)).json(), { approved_version_id: first });
+  const revision = store.addAudio({ trackId: track.id, bytes: wav(880), filename: "next.wav" });
+  const next = revision.current_version_id;
+  assert.equal(revision.approved_version_id, first);
+  assert.equal(store.getShared(share_token).current_version_id, next);
+  assert.equal(store.getShared(share_token).approved_version_id, first);
+  assert.deepEqual(await (await approve(first, null)).json(), { approved_version_id: first });
+
+  for (const fields of [null, {}, { version_id: null }, { expected_version_id: first },
+    { version_id: "", expected_version_id: first }, { version_id: null, expected_version_id: 0 }]) {
+    assert.equal((await put(fields)).status, 400);
+  }
+  assert.equal((await approve(make("Other approval").current_version_id, first)).status, 400);
+  assert.equal((await put({ version_id: null, expected_version_id: first }, "shared/" + share_token + "/approval")).status, 404);
+  assert.equal((await approve(next, null)).status, 409);
+  assert.equal(store.getTrack(track.id).approved_version_id, first);
+  assert.deepEqual(await (await approve(next, first)).json(), { approved_version_id: next });
+  assert.equal((await approve(null, first)).status, 409);
+  assert.deepEqual(await (await approve(null, next)).json(), { approved_version_id: null });
+  assert.equal((await approve(null, next)).status, 200);
+  assert.equal(store.getShared(share_token).approved_version_id, null);
+});
+
 test("failed revision does not change the current mix", () => {
   const track = make("Failure test");
   assert.throws(() =>
