@@ -21,7 +21,7 @@ import MixApproval from "./mix-approval";
 import MixComparison from "./mix-comparison";
 import TrackShareDialog from "./share/track-share-dialog";
 import TimelineComments from "./share/timeline-comments";
-import RecipeArtwork from "./visualizer/recipe-artwork";
+import SavedVisualizers from "./visualizer/saved-visualizers";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
   FolderIcon,
@@ -48,7 +48,6 @@ import {
 import { readSettingsReturn, saveSettingsReturn, workspaceReturnHref } from "../lib/settings-return.mjs";
 import { workspacePath } from "../lib/supabase/destination.js";
 import { guestResetKey } from "../lib/producer-profile.mjs";
-import { visualizerStyles } from "../lib/visualizer-styles.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
 
@@ -1900,56 +1899,13 @@ export default function Workspace({
                       </div>
                     </div>
                     {!shared && (
-                      <section
-                        className="saved-visualizers"
-                        aria-label="Saved visualizers"
-                      >
-                        <header>
-                          <h2>Visualizers</h2>
-                          <a
-                            onClick={guardLeave}
-                            href={studioLink(version.id, {
-                              start: time.toFixed(2),
-                            })}
-                          >
-                            Create from this mix
-                          </a>
-                        </header>
-                        {track.versions.some((v) => v.visualizers?.length) ? (
-                          <div className="recipe-list">
-                            {track.versions.flatMap((v) =>
-                              (v.visualizers || []).map((recipe) => (
-                                <a
-                                  key={recipe.id}
-                                  className="saved-visualizer"
-                                  onClick={guardLeave}
-                                  href={studioLink(v.id, { recipe: recipe.id })}
-                                >
-                                  <RecipeArtwork recipe={recipe} mix={v} />
-                                  <div>
-                                    <strong>{recipe.name}</strong>
-                                    <small>
-                                      {visualizerStyles[recipe.settings.style]?.name || recipe.settings.style}
-                                      {" · "}{recipe.settings.aspect}
-                                    </small>
-                                    <small>
-                                      {feedbackMixLabel(track.versions, v)}
-                                      {" · "}{v.id === track.current_version_id ? "Current mix" : "Earlier mix"}
-                                      {" · "}<span className="recipe-range">{preciseTime(recipe.start)}–{preciseTime(recipe.end)}</span>
-                                    </small>
-                                  </div>
-                                  <span className="recipe-open" aria-hidden="true">→</span>
-                                </a>
-                              )),
-                            )}
-                          </div>
-                        ) : (
-                          <p className="visualizer-empty">
-                            Choose a hook and give it a visual. Saved settings
-                            stay with the mix you used.
-                          </p>
-                        )}
-                      </section>
+                      <SavedVisualizers
+                        key={track.id}
+                        track={track}
+                        createHref={studioLink(version.id, { start: time.toFixed(2) })}
+                        studioLink={studioLink}
+                        guardLeave={guardLeave}
+                      />
                     )}
                     <section className="notes">
                       <div className="notes-heading">

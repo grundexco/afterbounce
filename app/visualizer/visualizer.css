@@ -753,18 +753,65 @@
 }
 .saved-visualizers > header {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 .saved-visualizers h2 {
   font-size: 15px;
   font-weight: 550;
 }
+.recipe-total {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: 2px;
+}
 .saved-visualizers > header a {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
   font-size: 12px;
   color: #b2d8c6;
   text-decoration: underline;
+}
+.recipe-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mint);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  min-height: 44px;
+  padding: 0 5px;
+  scroll-margin-block: 60px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.recipe-disclosure::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-inline-end: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: translateY(-2px) rotate(45deg);
+}
+.recipe-disclosure[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.recipe-disclosure:hover { text-decoration: underline; }
+.recipe-disclosure:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 1px;
+}
+.recipe-collapse { margin-top: 6px; }
+@container saved-looks (max-width: 22rem) {
+  .recipe-create-context { display: none; }
 }
 .saved-visualizer {
   display: grid;
