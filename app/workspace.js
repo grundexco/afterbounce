@@ -598,7 +598,7 @@ export default function Workspace({
     setInitialFiles(files);
     setModal("upload");
   }
-  function revealUpload(saved) {
+  function revealUpload(saved, uploadedMixId) {
     focusDestination.current = {};
     setReviewNoteId(null);
     setFromMixId(null);
@@ -615,7 +615,7 @@ export default function Workspace({
       projectId,
       filter,
       saved.id,
-      saved.current_version_id,
+      uploadedMixId,
       !browsing,
     );
   }
@@ -2064,9 +2064,12 @@ export default function Workspace({
                 return false;
               setBusy(true);
               try {
-                const saved = hosted
+                const upload = hosted
                   ? await uploadHostedAudio(form)
-                  : await api("upload", "POST", form);
+                  : { track: await api("upload", "POST", form) };
+                const saved = upload.track;
+                // A later revision can be current by the time this upload is acknowledged.
+                const uploadedMixId = upload.versionId ?? saved.current_version_id;
                 // A library read started before this save can still be in flight.
                 ++loadSequence.current;
                 setTracks((current) =>
@@ -2077,9 +2080,9 @@ export default function Workspace({
                     : [saved, ...current],
                 );
                 setLoading(false);
-                revealUpload(saved);
+                revealUpload(saved, uploadedMixId);
                 setSelected(saved.id);
-                setVersionId(saved.current_version_id);
+                setVersionId(uploadedMixId);
               } finally {
                 setBusy(false);
               }

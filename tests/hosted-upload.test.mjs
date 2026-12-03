@@ -29,6 +29,12 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     versionId = "10000000-0000-4000-8000-000000000001";
   const originalNote = "10000000-0000-4000-8000-000000000002";
   const replacementNote = "10000000-0000-4000-8000-000000000003";
+  const newerMix = "10000000-0000-4000-8000-000000000005";
+  const savedTrack = {
+    id: "10000000-0000-4000-8000-000000000004",
+    current_version_id: newerMix,
+    versions: [{ id: newerMix }, { id: versionId, addressed_comment_id: replacementNote }],
+  };
   t.mock.method(globalThis, "fetch", async (input, init) => {
     const url = String(input);
     if (url === "/api/uploads/prepare") {
@@ -70,7 +76,7 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
     if (finalizations === 3)
       return Response.json({ error: "Retry later" }, { status: 429 });
     assert.equal(details.title, "Corrected title");
-    return Response.json({ id: "mix" });
+    return Response.json(savedTrack);
   });
   const form = new FormData();
   form.set(
@@ -89,7 +95,7 @@ test("large audio bypasses Next and retrying completion reuses the signed upload
   form.delete("addressed_comment_id");
   await assert.rejects(uploadHostedAudio(form), { message: "Retry later", feedbackLocked: true });
   form.set("title", "Corrected title");
-  assert.deepEqual(await uploadHostedAudio(form), { id: "mix" });
+  assert.deepEqual(await uploadHostedAudio(form), { track: savedTrack, versionId });
   assert.deepEqual(
     { preparations, transfers, finalizations },
     { preparations: 1, transfers: 1, finalizations: 4 },
