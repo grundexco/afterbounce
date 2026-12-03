@@ -45,6 +45,10 @@ import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
 
+function noteTimestamp(seconds) {
+  return preciseTime(seconds).replace(/\.00$/, "");
+}
+
 const playbackError =
   "Playback could not start. Reload this mix or try another audio export.";
 
@@ -845,6 +849,15 @@ export default function Workspace({
       setTime(t);
     }
   }
+  function readPlayhead() {
+    const el = audio.current;
+    const seconds = el?.readyState >= 1 ? el.currentTime : time;
+    return Math.max(0, Math.min(seconds, version.duration));
+  }
+  function beginTimedNote() {
+    setNoteTime(readPlayhead());
+    document.getElementById(author.trim() ? "note-body" : "note-author")?.focus();
+  }
   function rememberCue(id) {
     if (!returnMix && (shared || (filter !== "review" && !reviewNoteId))) return;
     setReviewNoteId(id);
@@ -879,7 +892,7 @@ export default function Workspace({
   async function postNote(e) {
     e.preventDefault();
     const id = version.id,
-      capturedTime = noteTime ?? time,
+      capturedTime = noteTime ?? readPlayhead(),
       body = note;
     setPosting(true);
     setError("");
@@ -1597,6 +1610,7 @@ export default function Workspace({
                             step=".1"
                             value={Math.min(time, version.duration)}
                             aria-label="Playback position"
+                            aria-valuetext={preciseTime(time) + " of " + preciseTime(version.duration)}
                             onChange={(e) => seek(Number(e.target.value))}
                           />
                           <div className="wave-markers">
@@ -1607,7 +1621,7 @@ export default function Workspace({
                                   "Hear " +
                                   c.author +
                                   "’s note at " +
-                                  formatTime(c.time)
+                                  noteTimestamp(c.time)
                                 }
                                 aria-pressed={activeNoteId === c.id}
                                 key={c.id}
@@ -1628,7 +1642,7 @@ export default function Workspace({
                       </div>
                       {activeNote && (
                         <div className="cue-readout" aria-label="Selected note">
-                          <time>{formatTime(activeNote.time)}</time>
+                          <time>{noteTimestamp(activeNote.time)}</time>
                           <p>
                             <strong>{activeNote.author}</strong>{" "}
                             {activeNote.body}
@@ -1658,10 +1672,7 @@ export default function Workspace({
                         </span>
                         <button
                           className="button note-at-time"
-                          onClick={() => {
-                            setNoteTime(time);
-                            document.getElementById("note-body")?.focus();
-                          }}
+                          onClick={beginTimedNote}
                         >
                           <Icon name="chat" size={16} />
                           Note at {formatTime(time)}
@@ -1894,10 +1905,11 @@ export default function Workspace({
                                   <button
                                     className="timestamp"
                                     id={"note-cue-" + c.id}
+                                    aria-label={"Play note at " + noteTimestamp(c.time)}
                                     aria-describedby={"note-text-" + c.id}
                                     onClick={() => selectNote(c)}
                                   >
-                                    {formatTime(c.time)}
+                                    {noteTimestamp(c.time)}
                                   </button>
                                   <span>{date(c.created_at)}</span>
                                 </div>
@@ -1978,40 +1990,48 @@ export default function Workspace({
                             <input
                               required
                               maxLength={60}
+                              id="note-author"
+                              autoComplete="nickname"
+                              pattern={".*\\S.*"}
                               aria-label="Your name"
-                              placeholder="Name"
                               value={author}
                               onChange={(e) => setAuthor(e.target.value)}
                             />
                           </label>
-                          <button
-                            type="button"
-                            className="timestamp"
-                            title="Use current playback time"
-                            onClick={() => setNoteTime(time)}
-                          >
-                            <Icon name="clock" size={14} />
-                            {formatTime(noteTime ?? time)}
-                          </button>
                           <span className="composer-mix">{version.label}</span>
                         </div>
                         <textarea
                           id="note-body"
                           aria-label="Comment"
+                          aria-describedby="draft-cue"
                           required
                           maxLength={2000}
                           placeholder="What’s working? What needs another take?"
                           value={note}
                           onFocus={() => {
-                            if (noteTime === null) setNoteTime(time);
+                            const position = readPlayhead();
+                            setNoteTime((pinned) => pinned ?? position);
                           }}
                           onChange={(e) => setNote(e.target.value)}
                         />
                         <div className="composer-bottom">
-                          <span>Saved with this exact mix.</span>
+                          <div className="composer-cue">
+                            <div className="cue-stamp" id="draft-cue">
+                              <span>{noteTime === null ? "Playhead" : "Pinned"}</span>
+                              <time>{preciseTime(noteTime ?? time)}</time>
+                            </div>
+                            <button
+                              type="button"
+                              className="use-playhead"
+                              aria-describedby="draft-cue"
+                              onClick={() => setNoteTime(readPlayhead())}
+                            >
+                              Use playhead
+                            </button>
+                          </div>
                           <button
                             className="button primary"
-                            disabled={posting || !note.trim() || !author.trim()}
+                            disabled={posting || !note.trim()}
                           >
                             {posting ? "Saving…" : "Post note"}
                           </button>

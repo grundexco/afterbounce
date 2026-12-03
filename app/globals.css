@@ -707,8 +707,8 @@ h1 {
 .note-at-time {
   font-size: 11px;
   padding: 5px 10px;
-  min-height: 30px;
-  color: #a7bfae;
+  min-height: 44px;
+  color: var(--mint);
   margin-left: auto;
 }
 .note-at-time:hover {
@@ -762,8 +762,11 @@ h1 {
 }
 .version-tab small {
   font-size: 10px;
-  color: #718977;
+  color: var(--muted);
   margin-top: 1px;
+}
+.version-tab.active small {
+  color: var(--text);
 }
 .version-tab.active {
   background: #2a3a2f;
@@ -815,12 +818,12 @@ h1 {
 .notes-caption {
   overflow-wrap: anywhere;
   font-size: 11px;
-  color: #7b9082;
+  color: var(--muted);
   margin-top: 5px;
 }
 .notes-caption strong {
   font-weight: 500;
-  color: #a7b6ac;
+  color: var(--text);
 }
 .empty-notes {
   display: flex;
@@ -835,7 +838,7 @@ h1 {
   font-weight: 450;
 }
 .empty-notes p {
-  color: #6f8778;
+  color: var(--muted);
   font-size: 11px;
   margin-top: 4px;
 }
@@ -890,7 +893,7 @@ h1 {
 }
 .comment-meta > span {
   margin-left: auto;
-  color: #708677;
+  color: var(--muted);
   font-size: 10px;
 }
 .comment .timestamp {
@@ -945,7 +948,7 @@ h1 {
   display: flex;
   gap: 10px;
   align-items: center;
-  padding: 12px 14px 0;
+  padding: 4px 14px 0;
 }
 .composer-top label {
   display: flex;
@@ -955,21 +958,30 @@ h1 {
   min-width: 0;
 }
 .composer-top label > span {
-  font-size: 10px;
-  color: #6f8777;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 .composer-top input {
-  background: none;
+  width: 100%;
+  max-width: 20ch;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
   border: 0;
-  padding: 0;
-  width: 130px;
-  font-size: 12px;
-  min-width: 0;
+  border-bottom: 1px solid var(--glass-rim);
+  background: transparent;
+  font-size: 14px;
+}
+.composer input::placeholder,
+.composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 .composer-mix {
-  font-size: 10px;
-  color: #8da494;
-  max-width: 100px;
+  font-size: 11px;
+  color: var(--muted);
+  max-width: min(32%, 16ch);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -984,24 +996,57 @@ h1 {
   font-size: 13px;
   outline: none;
 }
-.composer textarea::placeholder {
-  color: #718a7a;
+@media (max-width: 760px), (pointer: coarse) {
+  .composer-top input,
+  .composer textarea {
+    font-size: 16px;
+  }
+}
+.composer textarea:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -3px;
 }
 .composer-bottom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 12px 12px;
-  gap: 10px;
+  gap: 4px 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
 }
-.composer-bottom > span {
-  font-size: 10px;
-  color: #6e8777;
+.composer-cue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cue-stamp {
+  display: inline-grid;
+  gap: 1px;
+  padding: 3px 8px;
+  color: var(--display-ink);
+  background: var(--display-face);
+  border: 1px solid var(--display-edge);
+  border-radius: 4px;
+  font: 600 13px/1.2 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.cue-stamp > span {
+  font: 500 10px/1.2 var(--font);
+}
+.use-playhead {
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--mint);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .composer-bottom .button {
-  min-height: 31px;
+  min-height: 44px;
+  margin-inline-start: auto;
   padding: 6px 13px;
-  font-size: 11px;
+  font-size: 12px;
 }
 footer {
   padding: 0 38px 25px;
@@ -1435,9 +1480,6 @@ dialog::backdrop {
   .metadata > span + span:before {
     margin: 0 7px;
   }
-  .composer-top label > span {
-    display: none;
-  }
   .section-label {
     font-size: 8px;
   }
@@ -1570,19 +1612,7 @@ dialog::backdrop {
     font-size: 10px;
   }
   .composer textarea {
-    font-size: 14px;
     min-height: 90px;
-  }
-  .composer-top input {
-    font-size: 13px;
-    width: 115px;
-  }
-  .composer-bottom > span {
-    font-size: 10px;
-  }
-  .composer-bottom .button {
-    font-size: 12px;
-    min-height: 36px;
   }
   .version-banner {
     display: block;
@@ -1835,7 +1865,7 @@ html[data-mode="light"] {
     .metadata, .time span, .volume, .section-label,
     .version-tab small, .notes h3 span, .show-resolved, .notes-caption,
     .empty-notes, .empty-notes p, .comment-meta > span, .composer-top label > span,
-    .composer-mix, .composer-bottom > span, .field-help, .upload-zone span,
+    .composer-mix, .field-help, .upload-zone span,
     .local-callout p, .empty, .no-results, .modal-description, .review-hint) {
     color: var(--muted);
   }
@@ -2001,7 +2031,18 @@ html[data-mode] .player .transport .play-button {
 .player .time {
   font-family: ui-monospace, monospace;
 }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  html[data-mode] .player .transport .play-button,
+  .transport .play-button::before {
+    background: var(--surface);
+    box-shadow: none;
+  }
+}
 @media (forced-colors: active) {
+  .composer button,
+  .transport button {
+    -webkit-text-fill-color: ButtonText;
+  }
   .mix-display {
     --wave-played: Highlight;
     --wave-unplayed: CanvasText;
