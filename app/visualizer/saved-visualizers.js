@@ -18,6 +18,7 @@ export default function SavedVisualizers({ owner, track, returnTo, onReturnHandl
   const focusSearch = useRef(false);
   const list = useRef(null);
   const listId = useId();
+  const keyboardHintId = useId();
   const toggle = useRef(null);
   const heading = useRef(null);
   const returnedTile = useRef(null);
@@ -127,6 +128,7 @@ export default function SavedVisualizers({ owner, track, returnTo, onReturnHandl
             </svg>
             <input type="search" ref={search} aria-label="Find saved visualizers" placeholder="Name, preset or mix"
               maxLength={160} autoComplete="off" value={query} aria-controls={listId}
+              aria-describedby={keyboardHintId} aria-keyshortcuts="ArrowDown Enter Escape"
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => {
                 if (event.nativeEvent.isComposing) return;
@@ -143,6 +145,7 @@ export default function SavedVisualizers({ owner, track, returnTo, onReturnHandl
               search.current?.focus();
             }}>×</button>}
           </div>
+          <small className="recipe-search-hint" id={keyboardHintId}>Press ↓ for the first result.</small>
           <span className="recipe-results" role="status">{filtering &&
             (visibleLooks.length ? visibleLooks.length + " of " + looks.length + " visualizers" : "No matching visualizers")}</span>
         </div>

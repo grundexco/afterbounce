@@ -377,7 +377,12 @@ async function check(browser, origin, engine) {
   const showNine = button(gallery, "Show all 9 visualizers");
   const search = gallery.getByRole("searchbox", { name: "Find saved visualizers" });
   await activate(showNine);
-  if (engine === "chromium") await search.and(page.locator(":focus")).waitFor();
+  if (engine === "chromium") {
+    await search.and(page.locator(":focus")).waitFor();
+    await gallery.getByText("Press ↓ for the first result.", { exact: true }).waitFor();
+  }
+  assert.match(await search.evaluate(input =>
+    document.getElementById(input.getAttribute("aria-describedby")).textContent), /first result/);
   await search.fill("  ETUDE   halation earlier ");
   assert.deepEqual(await titles.allTextContents(), ["Dusk étude"]);
   await gallery.getByRole("status").getByText("1 of 9 visualizers", { exact: true }).waitFor();

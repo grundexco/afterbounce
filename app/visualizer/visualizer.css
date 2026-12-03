@@ -848,6 +848,15 @@
   cursor: pointer;
 }
 .recipe-filter-field button:focus-visible { outline: 2px solid var(--mint); outline-offset: -3px; }
+.recipe-search-hint { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .recipe-filter:has(input:focus-visible) .recipe-search-hint {
+    display: block;
+    padding: 6px 2px 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
 .recipe-results { display: block; color: var(--muted); font-size: 12px; }
 .recipe-results:not(:empty) { padding: 8px 2px 0; }
 @container saved-looks (max-width: 22rem) {
