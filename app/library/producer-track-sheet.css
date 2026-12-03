@@ -228,6 +228,23 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+.sheet-audition {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 6px 0 0;
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-audition:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .sheet-more-notes summary {
   align-content: center;
   cursor: pointer;

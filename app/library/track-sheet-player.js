@@ -134,6 +134,10 @@ function openPreview(transport, track, version, publish, start, position) {
     id: version.id,
     getTime() { return pendingSeek ?? (el.readyState >= 1 ? el.currentTime : state.time); },
     seek,
+    playFrom(seconds) {
+      seek(seconds);
+      if (!wantsPlay) play();
+    },
     toggle() {
       if (!wantsPlay) return play();
       wantsPlay = false;
@@ -176,10 +180,20 @@ function openPreview(transport, track, version, publish, start, position) {
   return session;
 }
 
-export function TrackSheetPlayer({ track, version, descriptionId, cueTime }) {
+export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playerRef }) {
   const transport = useContext(Transport);
   const [state, setState] = useState(idle);
   const id = version?.id;
+  useImperativeHandle(playerRef, () => ({
+    playFrom(seconds) {
+      if (!version || !Number.isFinite(seconds) || seconds < 0 || seconds >= version.duration) return;
+      if (transport.current?.id === id && state.phase !== "error") {
+        transport.current.playFrom(seconds);
+      } else {
+        openPreview(transport, track, version, setState, true, seconds);
+      }
+    },
+  }), [transport, track, version, id, state.phase]);
   useLayoutEffect(() => () => {
     if (transport.current?.id === id) transport.current.release();
   }, [transport, id]);

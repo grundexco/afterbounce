@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { formatCueTime, reviewQueue } from "../../lib/review-queue.mjs";
 import { TrackSheetPlayback, TrackSheetPlayer } from "./track-sheet-player";
 import "./producer-track-sheet.css";
@@ -9,29 +9,40 @@ function ordinal(track, mix) {
   return "Mix " + (track.versions.length - track.versions.indexOf(mix));
 }
 
-function SheetNote({ entry, onOpen }) {
+function SheetNote({ entry, latest, onOpen, onAudition, titleId }) {
   const { track, mix, note } = entry;
   const source = ordinal(track, mix);
   const time = formatCueTime(note.time);
+  const earlier = mix.id !== latest.id;
+  const bodyId = useId();
   return (
-    <button type="button" className="sheet-note" id={"sheet-note-" + note.id} onClick={() => onOpen(entry)}>
-      <span className="sheet-note-context">
-        <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
-        <span className="sheet-note-source">{source} · {mix.id === track.current_version_id ? "Latest" : "Earlier recording"}</span>
-      </span>
-      <span className="sheet-note-body">{note.body}</span>
-      <span className="sheet-note-arrow" aria-hidden="true">↗</span>
-    </button>
+    <div className="sheet-note-group">
+      <button type="button" className="sheet-note" id={"sheet-note-" + note.id} onClick={() => onOpen(entry)}>
+        <span className="sheet-note-context">
+          <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
+          <span className="sheet-note-source">{source} · {earlier ? "Earlier recording" : "Latest"}</span>
+        </span>
+        <span className="sheet-note-body" id={bodyId}>{note.body}</span>
+        <span className="sheet-note-arrow" aria-hidden="true">↗</span>
+      </button>
+      {earlier && Number.isFinite(note.time) && note.time >= 0 && note.time < latest.duration && (
+        <button type="button" className="sheet-audition" aria-describedby={titleId + " " + bodyId}
+          onClick={() => onAudition(note.time)}>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9L10 6z" /></svg>
+          Hear latest at {time}
+        </button>
+      )}
+    </div>
   );
 }
 
-function MoreNotes({ notes, onOpen, returnNoteId }) {
+function MoreNotes({ notes, renderNote, returnNoteId }) {
   const [open, setOpen] = useState(() => !!returnNoteId && notes.slice(1).some(({ note }) => note.id === returnNoteId));
   const remaining = notes.length - 1;
   return (
     <details className="sheet-more-notes" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{remaining} more {remaining === 1 ? "note" : "notes"}</summary>
-      {open && notes.slice(1).map((entry) => <SheetNote key={entry.note.id} entry={entry} onOpen={onOpen} />)}
+      {open && notes.slice(1).map(renderNote)}
     </details>
   );
 }
@@ -40,11 +51,16 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, retu
   const [expanded, setExpanded] = useState(false);
   const historyId = useId();
   const titleId = useId();
+  const player = useRef(null);
   const latest = track.versions.find((mix) => mix.id === track.current_version_id);
   const approved = track.versions.find((mix) => mix.id === track.approved_version_id);
   const notes = useMemo(() => reviewQueue([track]), [track]);
   if (!latest) return null;
   const latestOrdinal = ordinal(track, latest);
+  function renderNote(entry) {
+    return <SheetNote key={entry.note.id} entry={entry} latest={latest} onOpen={onOpenNote} titleId={titleId}
+      onAudition={(seconds) => player.current?.playFrom(seconds)} />;
+  }
   const facts = [project?.name, latest.bpm && latest.bpm + " BPM", latest.musical_key, track.share_token && "Shared"].filter(Boolean);
   return (
     <li className="sheet-track" aria-labelledby={titleId}>
@@ -64,15 +80,15 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, retu
           <span className="sheet-source-id">{latestOrdinal}</span>
           {latest.label !== latestOrdinal && <span className="sheet-source-name" title={latest.label}>{latest.label}</span>}
         </div>
-        <TrackSheetPlayer track={track} version={latest} />
+        <TrackSheetPlayer track={track} version={latest} playerRef={player} />
       </div>
 
       <div className="sheet-feedback">
         <span className={"sheet-label" + (notes.length ? " sheet-has-notes" : "")}>
           {notes.length ? notes.length + (notes.length === 1 ? " open note" : " open notes") : "No open notes"}
         </span>
-        {notes.length > 0 && <SheetNote entry={notes[0]} onOpen={onOpenNote} />}
-        {notes.length > 1 && <MoreNotes notes={notes} onOpen={onOpenNote} returnNoteId={returnNoteId} />}
+        {notes.length > 0 && renderNote(notes[0])}
+        {notes.length > 1 && <MoreNotes notes={notes} renderNote={renderNote} returnNoteId={returnNoteId} />}
       </div>
 
       <div className="sheet-versions">

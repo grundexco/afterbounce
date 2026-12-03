@@ -74,6 +74,8 @@ A track row brings the latest recording, producer approval, and unresolved feedb
 - The **UI Component Typography** skill informed the fixed-width digits in timestamps and mix numbers. Full track titles wrap, and expanded history gives long mix labels room. [Skill](https://github.com/jpoindexter/typography-skills/blob/main/skills/ui-component-typography/SKILL.md)
 - **axe-core** checks the expanded sheet on a dark desktop and a light phone viewport in our browser tests. Keyboard, touch, audio identity, and focus restoration have separate interaction checks. [Accessibility engine](https://github.com/dequelabs/axe-core)
 
+An earlier mix’s note has two listening paths. Opening the comment cues its source. **Hear latest at** plays the revision at the same time, if the revision reaches that point. Both library controls use the same player, so the producer hears one mix at a time. WaveformPlayer documents this shared-player pattern. Waveform Playlist’s browser-probes skill informed how we verify the shortcut by reading the audio element’s clock and checking the playing file. [Shared player](https://docs.waveformplayer.com/player/external-mode/) · [Browser-probes skill](https://github.com/naomiaro/waveform-playlist/blob/7799576d5141bcb55c57f23c75e572cdb5731c48/.claude/skills/browser-probes/SKILL.md)
+
 ## Project listening room
 
 The producer turns on a project link explicitly. The room follows the saved sequence and plays the latest recording for each track. SoundCloud’s private-playlist sharing informed the choice to keep the link independent of the producer’s public profile and individual track links. [SoundCloud’s sharing guide](https://help.soundcloud.com/hc/en-us/articles/115003450427-Sharing-a-private-track-or-playlist-within-SoundCloud)
