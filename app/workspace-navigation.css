@@ -14,6 +14,8 @@
   width: 100%;
   height: 100dvh;
   padding-bottom: calc(56px + var(--account-gap));
+  border-inline-end-color: var(--glass-rim, var(--line));
+  box-shadow: inset -1px 0 var(--glass-highlight, transparent);
 }
 .producer-shell > .identity-menu {
   grid-area: 1 / 1;
@@ -28,6 +30,40 @@
 }
 .producer-shell .topbar {
   gap: 12px;
+  background-color: var(--surface);
+  border-bottom-color: var(--glass-rim, var(--line));
+  box-shadow: inset 0 1px var(--glass-highlight, transparent);
+}
+
+/* Keep the shell separate from the opaque listening surface. The menu
+   and the rail are siblings, so the rail’s filter cannot clip its popover. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-mode][data-theme] .producer-shell > .sidebar,
+  .producer-shell .topbar {
+    background-color: var(--glass-surface, var(--surface));
+    -webkit-backdrop-filter: blur(var(--glass-blur, 0px));
+    backdrop-filter: blur(var(--glass-blur, 0px));
+  }
+}
+
+.producer-shell .nav-item {
+  border: 1px solid transparent;
+  border-radius: 11px;
+  min-height: 44px;
+}
+.producer-shell .nav-item.active {
+  border-color: color-mix(in srgb, var(--mint) 22%, transparent);
+  box-shadow: inset 0 1px var(--glass-highlight, transparent);
+}
+.producer-shell .nav-item:focus-visible {
+  outline-offset: -2px;
+}
+.producer-shell .sidebar .workspace-label,
+.producer-shell .sidebar .nav-item span {
+  color: var(--muted);
+}
+.producer-shell .nav-item span {
+  font-variant-numeric: tabular-nums;
 }
 .producer-shell .breadcrumb {
   flex: 1;
