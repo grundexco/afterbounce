@@ -16,6 +16,51 @@ function guard(req, hosted) {
 }
 const json = (data) =>
   Response.json(data, { headers: { "Cache-Control": "no-store" } });
+function streamAudio(req, directory, v, download = false) {
+  const file = path.join(directory, v.media_key);
+  const size = statSync(file).size;
+  const headers = {
+    "Content-Type": v.mime,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (download)
+    headers["Content-Disposition"] =
+      `attachment; filename*=UTF-8''${encodeURIComponent(v.filename)}`;
+  let start = 0,
+    end = size - 1,
+    status = 200;
+  const range = req.headers.get("range");
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (!match[1] && !match[2]))
+      return new Response(null, {
+        status: 416,
+        headers: { "Content-Range": `bytes */${size}` },
+      });
+    if (!match[1]) {
+      const suffix = Number(match[2]);
+      if (suffix <= 0) return new Response(null, { status: 416 });
+      start = Math.max(0, size - suffix);
+    } else {
+      start = Number(match[1]);
+      end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    }
+    if (start >= size || start > end)
+      return new Response(null, {
+        status: 416,
+        headers: { "Content-Range": `bytes */${size}` },
+      });
+    status = 206;
+    headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  }
+  headers["Content-Length"] = String(end - start + 1);
+  return new Response(
+    Readable.toWeb(createReadStream(file, { start, end })),
+    { status, headers },
+  );
+}
 async function handle(req, context) {
   try {
     const hosted = isHostedMode();
@@ -31,6 +76,10 @@ async function handle(req, context) {
       if (p.length === 1 && method === "GET") return json(store.listProjects());
       if (p.length === 1 && method === "POST")
         return json(store.saveProject((await req.json()).name));
+      if (p.length === 3 && p[2] === "share" && method === "PUT") {
+        const fields = await req.json().catch(() => { throw new AppError("Invalid request details."); });
+        return json(store.setProjectShare(p[1], fields));
+      }
       if (p.length === 3 && p[2] === "order" && method === "PUT") {
         const fields = await req.json().catch(() => { throw new AppError("Invalid request details."); });
         return json(store.setProjectOrder(p[1], fields));
@@ -102,6 +151,11 @@ async function handle(req, context) {
       store.resolveComment(p[1], (await req.json()).resolved);
       return json({ ok: true });
     }
+    if (p[0] === "shared-projects" && method === "GET") {
+      if (p.length === 2) return json(store.getSharedProject(p[1]));
+      if (p.length === 4 && p[2] === "audio")
+        return streamAudio(req, store.MEDIA_DIR, store.sharedProjectAudio(p[1], p[3]));
+    }
     if (p[0] === "shared") {
       if (p.length === 2 && method === "GET")
         return json(store.getShared(p[1]));
@@ -120,50 +174,7 @@ async function handle(req, context) {
         if (download && !t.downloads)
           throw new AppError("Downloads are disabled for this track.", 403);
       }
-      const v = store.versionById(p[1]),
-        file = path.join(store.MEDIA_DIR, v.media_key),
-        size = statSync(file).size;
-      const headers = {
-        "Content-Type": v.mime,
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      };
-      if (download)
-        headers["Content-Disposition"] =
-          `attachment; filename*=UTF-8''${encodeURIComponent(v.filename)}`;
-      let start = 0,
-        end = size - 1,
-        status = 200;
-      const range = req.headers.get("range");
-      if (range) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-        if (!match || (!match[1] && !match[2]))
-          return new Response(null, {
-            status: 416,
-            headers: { "Content-Range": `bytes */${size}` },
-          });
-        if (!match[1]) {
-          const suffix = Number(match[2]);
-          if (suffix <= 0) return new Response(null, { status: 416 });
-          start = Math.max(0, size - suffix);
-        } else {
-          start = Number(match[1]);
-          end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-        }
-        if (start >= size || start > end)
-          return new Response(null, {
-            status: 416,
-            headers: { "Content-Range": `bytes */${size}` },
-          });
-        status = 206;
-        headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
-      }
-      headers["Content-Length"] = String(end - start + 1);
-      return new Response(
-        Readable.toWeb(createReadStream(file, { start, end })),
-        { status, headers },
-      );
+      return streamAudio(req, store.MEDIA_DIR, store.versionById(p[1]), download);
     }
     throw new AppError("Not found.", 404);
   } catch (e) {

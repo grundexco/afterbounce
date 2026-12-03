@@ -352,3 +352,57 @@ test("project order allows exact retries and keeps membership, revisions and oth
   assert.deepEqual(order(), [a, b, c]);
   assert.deepEqual(order(other.id), []);
 });
+
+test("a project link streams only current filed recordings in saved order and can be revoked independently", async () => {
+  const project = store.saveProject("Listening session");
+  const mutate = (enabled, expected_revision) => {
+    const route = "projects/" + project.id + "/share";
+    return PUT(request(route, { method: "PUT", body: JSON.stringify({ enabled, expected_revision }) }), context(route));
+  };
+  const read = (token, version, headers) => {
+    const route = "shared-projects/" + token + (version ? "/audio/" + version : "");
+    return GET(request(route, { headers }), context(route));
+  };
+  const initial = store.listProjects().find(p => p.id === project.id);
+  assert.equal(initial.share_token, null);
+  assert.equal(initial.share_revision, 0);
+  assert.equal((await mutate(true, -1)).status, 400);
+  const on = await (await mutate(true, 0)).json();
+  assert.equal(on.share_revision, 1);
+  assert.deepEqual(await (await mutate(true, 0)).json(), on);
+  const token = on.share_token;
+  assert.deepEqual(await (await read(token)).json(), { name: "Listening session", tracks: [] });
+
+  const first = make("First"), second = make("Second"), outside = make("Unfiled");
+  const privateTrackLink = store.shareTrack(first.id).share_token;
+  const oldMix = first.current_version_id;
+  store.commentOnVersion(oldMix, { author: "Producer", body: "Private mix note", time: 0 });
+  for (const t of [first, second]) store.fileTrack(project.id, t.id);
+  store.setProjectOrder(project.id, { expected_track_ids: [first.id, second.id], track_ids: [second.id, first.id] });
+  const revisedBytes = wav(600);
+  const mix = store.addAudio({ trackId: first.id, bytes: revisedBytes, filename: "revised.wav" }).current_version_id;
+  const playlist = await (await read(token)).json();
+  assert.deepEqual(playlist.tracks.map(t => t.title), ["Second", "First"]);
+  assert.equal(playlist.tracks[1].version_id, mix);
+  assert.deepEqual(Object.keys(playlist.tracks[1]).sort(), ["duration", "id", "label", "peaks", "title", "version_id"]);
+  for (const other of [oldMix, outside.current_version_id])
+    assert.equal((await read(token, other)).status, 404);
+  const audio = await read(token, mix, { Range: "bytes=44-63" });
+  assert.equal(audio.status, 206);
+  assert.deepEqual(Buffer.from(await audio.arrayBuffer()), revisedBytes.subarray(44, 64));
+  store.fileTrack(project.id, second.id, true);
+  assert.equal((await read(token, second.current_version_id)).status, 404);
+  assert.equal((await mutate(false, 0)).status, 409);
+  const off = await (await mutate(false, 1)).json();
+  assert.deepEqual(off, { share_token: null, share_revision: 2 });
+  assert.deepEqual(await (await mutate(false, 1)).json(), off);
+  assert.equal((await read(token)).status, 404);
+  assert.equal((await read(token, mix)).status, 404);
+  assert.equal((await mutate(true, 0)).status, 409);
+  const fresh = await (await mutate(true, 2)).json();
+  assert.notEqual(fresh.share_token, token);
+  assert.equal((await mutate(false, 1)).status, 409);
+  assert.equal((await read(token)).status, 404);
+  assert.equal((await read(fresh.share_token)).status, 200);
+  assert.equal(store.getShared(privateTrackLink).current_version_id, mix);
+});
