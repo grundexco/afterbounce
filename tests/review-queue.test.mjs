@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatCueTime, reviewQueue } from "../lib/review-queue.mjs";
+import { feedbackMixLabel, formatCueTime, reviewQueue } from "../lib/review-queue.mjs";
 
 const cue = (id, time, body, resolved = false) => ({ id, time, body, author: "Riley", resolved });
 const original = {
@@ -35,6 +35,24 @@ const older = {
 };
 const tracks = [newest, older];
 const matches = (options) => reviewQueue(tracks, options).map(({ note }) => note.id);
+
+test("repeated feedback source names use stable numbers from the whole mix history", () => {
+  const first = { id: "a", label: "Rough bounce" };
+  const second = { id: "b", label: "Instrumental" };
+  const third = { id: "c", label: "Rough bounce" };
+  const versions = [third, second, first];
+  assert.equal(feedbackMixLabel(versions, first), "Rough bounce · Mix 1");
+  assert.equal(feedbackMixLabel(versions, second), "Instrumental");
+  assert.equal(feedbackMixLabel(versions, third), "Rough bounce · Mix 3");
+  const newHistory = [{ id: "d", label: "Rough bounce" }, ...versions];
+  assert.equal(feedbackMixLabel(newHistory, { ...third }), "Rough bounce · Mix 3");
+});
+
+test("a numbered mix name only gains its ordinal when the words differ", () => {
+  const first = { id: "one", label: "Mix 2" }, second = { id: "two", label: "Mix 2" };
+  assert.equal(feedbackMixLabel([second, first], first), "Mix 2 · Mix 1");
+  assert.equal(feedbackMixLabel([second, first], second), "Mix 2");
+});
 
 test("open cues retain their exact source and deterministic order without changing the library", () => {
   const before = structuredClone(tracks);

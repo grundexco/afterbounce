@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatCueTime } from "../../lib/review-queue.mjs";
+import { feedbackMixLabel, formatCueTime } from "../../lib/review-queue.mjs";
 import "./feedback-picker.css";
 
 function excerpt(body) {
@@ -30,7 +30,7 @@ export default function FeedbackPicker({ versions, value, onChange, disabled, lo
       >
         <option value="">No linked note</option>
         {mixes.map((mix) => (
-          <optgroup key={mix.id} label={mix.label}>
+          <optgroup key={mix.id} label={feedbackMixLabel(versions, mix)}>
             {mix.comments.map((note) => (
               <option key={note.id} value={note.id}>
                 {formatCueTime(note.time)} · {note.author} · {excerpt(note.body)}
@@ -42,7 +42,7 @@ export default function FeedbackPicker({ versions, value, onChange, disabled, lo
       </select>
       {selected && (
         <div className="feedback-preview" id={id + "-source"}>
-          <strong>{source.label} · {formatCueTime(selected.time)} · {selected.author}</strong>
+          <strong>{feedbackMixLabel(versions, source)} · {formatCueTime(selected.time)} · {selected.author}</strong>
           <p>{selected.body}</p>
         </div>
       )}

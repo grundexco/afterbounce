@@ -10,7 +10,7 @@ import {
 import "./visualizer/visualizer.css";
 import AccountMenu from "./account-menu";
 import ReviewQueueRows from "./library/review-queue-rows";
-import { formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
+import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
@@ -314,6 +314,7 @@ export default function Workspace({
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
   const guestSource = useGuestAudio(guest ? version?.id : null);
+  const activeMixLabel = version ? feedbackMixLabel(track.versions, version) : "";
   const addressedFeedback = useMemo(() => {
     if (!version?.addressed_comment_id) return null;
     for (const mix of track.versions) {
@@ -1311,7 +1312,7 @@ export default function Workspace({
                 <div className="track-intro">
                   <Cover track={track} />
                   <div className="track-title">
-                    <div className="eyebrow">{version?.label}</div>
+                    <div className="eyebrow">{activeMixLabel}</div>
                     {!shared && (
                       <button
                         className="track-folder"
@@ -1425,7 +1426,7 @@ export default function Workspace({
                       <div className="player-header">
                         <span>
                           <span className="status-dot" />
-                          {version.label}
+                          {activeMixLabel}
                         </span>
                         <span>
                           {version.id === track.current_version_id
@@ -1580,7 +1581,7 @@ export default function Workspace({
                             onClick={() => choose(track, addressedFeedback.mix.id, null,
                               addressedFeedback.comment.id, version.id)}
                           >
-                            Open original note · {addressedFeedback.mix.label} at {formatTime(addressedFeedback.comment.time)}
+                            Open original note · {feedbackMixLabel(track.versions, addressedFeedback.mix)} at {formatTime(addressedFeedback.comment.time)}
                           </button>
                         </section>
                       )}
@@ -1725,7 +1726,7 @@ export default function Workspace({
                         </label>
                       </div>
                       <p className="notes-caption">
-                        Notes on <strong>{version.label}</strong> · click a
+                        Notes on <strong>{activeMixLabel}</strong> · click a
                         timestamp to hear the moment.
                       </p>
                       {returnMix && (
@@ -1736,7 +1737,7 @@ export default function Workspace({
                             if (choose(track, returnMix.id)) focusDestination.current = { handoff: true };
                           }}
                         >
-                          Back to revision · {returnMix.label}
+                          Back to revision · {feedbackMixLabel(track.versions, returnMix)}
                         </button>
                       )}
                       {visibleNotes.length ? (

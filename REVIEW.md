@@ -8,6 +8,8 @@ Chromium and WebKit exercised the guest workflow at phone and desktop widths in 
 
 In a 390px Chromium guest session, opening a revision’s own review-queue note, following its linked original note and pressing browser Back restored focus to the row that started the review. The same check passed after reloading the original note.
 
+Two mixes named “Rough bounce” contained the same comment by Lee at 0:02. On phone and desktop, the picker distinguished Mix 1 and Mix 2. The saved handoff opened the chosen Mix 1 cue and returned to Mix 3. The upload retry regression separately checks that a producer receives their uploaded mix ID when another tab has already made a newer mix current.
+
 Storage checks covered older SQLite and IndexedDB mixes, references to unrelated tracks, unchanged resolution status, and a lost upload acknowledgment. Disposable PostgreSQL tests exercised owner isolation, atomic finalization and retention of the first saved reference on retry.
 
 On production, a signed-out listener’s 0:02 comment stayed open when the producer linked it to the second mix. After the producer resolved it and uploaded a third mix, the same listening link opened the third mix. From the second mix the listener could still play the resolved original cue and return directly to the second mix. Revocation closed the room. The temporary producer and synthetic media were removed. [Release checks](https://github.com/grundexco/afterbounce/actions/runs/47016558456)
