@@ -4,9 +4,11 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+const useDriver = process.env.AFTERBOUNCE_TEST_BROWSER === "playwright";
 const executable = [
   process.env.AFTERBOUNCE_TEST_CHROME,
   "/usr/bin/google-chrome",
@@ -97,8 +99,7 @@ async function browserCheck() {
         projectId: project.id,
       }),
     );
-    location.reload();
-    return;
+    return "reload";
   }
   const profile = JSON.parse(localStorage.getItem(guestProfileKey));
   for (const [field, width, height] of [
@@ -221,20 +222,17 @@ async function browserCheck() {
   } catch (error) {
     if (error.status !== 404) throw error;
   }
-  await fetch("/report", { method: "POST", body: "ok" });
+  return "ok";
 }
 
 test(
   "guest audio, source-specific edits, projects and profile artwork survive a browser reload",
   {
     skip:
-      !executable && "Set AFTERBOUNCE_TEST_CHROME to run the IndexedDB checks.",
+      !useDriver && !executable && "Set AFTERBOUNCE_TEST_CHROME to run the IndexedDB checks.",
     timeout: 20000,
   },
   async (t) => {
-    const profile = await mkdtemp(
-      path.join(tmpdir(), "afterbounce-guest-test-"),
-    );
     const report = Promise.withResolvers();
     const allowed = new Set([
       "/lib/guest-library.mjs",
@@ -252,13 +250,14 @@ test(
         report.resolve(Buffer.concat(chunks).toString());
       } else if (req.url === "/") {
         res.writeHead(200, { "Content-Type": "text/html" });
-        res.end('<script type="module" src="/check.js"></script>');
+        res.end(useDriver ? "<!doctype html>" : '<script type="module" src="/check.js"></script>');
       } else if (req.url === "/check.js") {
         res.writeHead(200, { "Content-Type": "text/javascript" });
         res.end(
-          "(" +
-            browserCheck +
-            ')().catch(e => fetch("/report", {method:"POST", body:e.stack || String(e)}));',
+          `const report = (body) => fetch("/report", {method: "POST", body});
+           (${browserCheck})()
+             .then(result => result === "reload" ? location.reload() : report(result))
+             .catch(error => report(error.stack || String(error)));`,
         );
       } else if (allowed.has(req.url)) {
         res.writeHead(200, { "Content-Type": "text/javascript" });
@@ -268,6 +267,33 @@ test(
       }
     });
     await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+    const origin = "http://127.0.0.1:" + server.address().port;
+    t.after(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    if (useDriver) {
+      const { chromium } = createRequire(import.meta.url)("playwright-core");
+      let phase = "launching pinned Chromium";
+      t.after(() => {
+        if (phase !== "complete") t.diagnostic("Guest fixture stopped while " + phase);
+      });
+      const browser = await chromium.launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage();
+      phase = "opening the fixture";
+      await page.goto(origin);
+      phase = "saving the guest library and profile";
+      assert.equal(await page.evaluate(browserCheck), "reload");
+      phase = "reloading the same origin";
+      await page.reload();
+      phase = "reopening and validating the saved data";
+      assert.equal(await page.evaluate(browserCheck), "ok");
+      phase = "complete";
+      return;
+    }
+
+    const profile = await mkdtemp(path.join(tmpdir(), "afterbounce-guest-test-"));
     const chrome = spawn(
       executable,
       [
@@ -276,7 +302,7 @@ test(
         "--disable-background-networking",
         "--no-first-run",
         "--user-data-dir=" + profile,
-        "http://127.0.0.1:" + server.address().port,
+        origin,
       ],
       { stdio: "ignore" },
     );
@@ -290,8 +316,6 @@ test(
     t.after(async () => {
       chrome.kill();
       await stopped;
-      server.closeAllConnections();
-      server.close();
       await rm(profile, { recursive: true, force: true, maxRetries: 3 });
     });
     assert.equal(await report.promise, "ok");

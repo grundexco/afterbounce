@@ -16,11 +16,14 @@ jobs:
           cache: npm
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
-      - run: npm test
-      - name: Install the responsive test browser
+      - name: Install the test browser
         run: |
           npm install --prefix "$RUNNER_TEMP/browser-qa" --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1
           node "$RUNNER_TEMP/browser-qa/node_modules/playwright-core/cli.js" install --with-deps --only-shell chromium
+      - name: Run tests
+        env:
+          AFTERBOUNCE_TEST_BROWSER: playwright
+        run: NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules" npm test
       - name: Build and check signed-out workflows
         env:
           AFTERBOUNCE_MODE: hosted
