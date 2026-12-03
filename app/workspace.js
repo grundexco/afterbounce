@@ -671,11 +671,7 @@ export default function Workspace({
     setInitialFiles(files);
     setModal("upload");
   }
-  function revealUpload(saved, uploadedMixId) {
-    focusDestination.current = {};
-    setReviewNoteId(null);
-    setFromMixId(null);
-    setBrowsing(false);
+  function revealUpload(saved, uploadedMixId, batch, savedCount) {
     if (modal !== "revision" && projectId)
       setProjects((folders) =>
         folders.map((p) =>
@@ -684,6 +680,17 @@ export default function Workspace({
             : p,
         ),
       );
+    if (batch) {
+      // Keep the collection and its order visible. Restore focus after the queue closes.
+      if (browsing && !savedCount) focusDestination.current = { row: saved.id };
+      return;
+    }
+    focusDestination.current = {};
+    setReviewNoteId(null);
+    setFromMixId(null);
+    setBrowsing(false);
+    setSelected(saved.id);
+    setVersionId(uploadedMixId);
     writeLocation(
       projectId,
       filter,
@@ -2168,20 +2175,22 @@ export default function Workspace({
             startWithDemo={modal === "demo"}
             initialFiles={modal === "upload" ? initialFiles : undefined}
             projectId={modal === "upload" ? projectId : undefined}
+            destination={modal === "upload" ? currentProject?.name : undefined}
             busy={busy}
             onFinished={(count) => {
               setModal(null);
+              const destination = currentProject?.name || "your library";
               setToast(
                 modal === "revision"
                   ? "New mix saved. Earlier mixes and notes are intact."
                   : count === 1
-                    ? "Track added to your library."
-                    : count + " tracks added to your library.",
+                    ? "Track added to " + destination + "."
+                    : count + " tracks added to " + destination + ".",
               );
             }}
-            onSave={async (form, index) => {
+            onSave={async (form, savedCount, { batch = false } = {}) => {
               if (
-                !index &&
+                !batch && !savedCount &&
                 note &&
                 !window.confirm(
                   "Uploading this audio will switch mixes and discard your unsent note. Continue?",
@@ -2206,9 +2215,7 @@ export default function Workspace({
                     : [saved, ...current],
                 );
                 setLoading(false);
-                revealUpload(saved, uploadedMixId);
-                setSelected(saved.id);
-                setVersionId(uploadedMixId);
+                revealUpload(saved, uploadedMixId, batch, savedCount);
               } finally {
                 setBusy(false);
               }
