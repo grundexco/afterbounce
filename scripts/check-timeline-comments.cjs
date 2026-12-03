@@ -32,7 +32,7 @@ async function main() {
     const specimens = [
       ["Start", 0, "Intro"], ["Kick", 9, "Shorten this kick."],
       ["Snare", 9, "Keep the snare."], ["Bass", 9.5, "Move the bass here."],
-      ["Mara V.", 10.4, "A separate desktop cue. Keep the release on the snare short enough for the next kick to come through clearly."], ["Outro", duration, "Last frame"],
+      ["Mara V.", 10.4, "A separate desktop cue. " + "Keep the release on the snare short enough for the next kick to come through clearly. ".repeat(3) + "Check it again on headphones."], ["Outro", duration, "Last frame"],
     ];
     for (const [author, time, body] of specimens) {
       const saved = await request.post(api("versions/" + mix + "/comments"), { data: { author, time, body } });
@@ -57,9 +57,17 @@ async function main() {
     await seek.fill("9.5");
     await caption.getByText("Move the bass here.", { exact: true }).waitFor();
     assert.ok(await listener.locator("audio").evaluate(el => el.paused));
+    const browse = timeline.getByRole("button", { name: "Browse 6 timeline notes" });
+    await seek.fill("10.4");
+    await caption.getByText("Mara V.", { exact: true }).waitFor();
+    await browse.tap();
+    const focusedRow = timeline.locator("button[data-cue]:focus");
+    await focusedRow.getByText(specimens[4][2], { exact: true }).waitFor();
+    assert.ok(await listener.locator("audio").evaluate(el => el.paused && Math.abs(el.currentTime - 10.4) < 0.01));
+    await listener.keyboard.press("Escape");
+    await browse.and(listener.locator(":focus")).waitFor();
     await seek.fill("6");
     await caption.waitFor({ state: "hidden" });
-    const browse = timeline.getByRole("button", { name: "Browse 6 timeline notes" });
     await browse.tap();
     const rows = timeline.locator(".timeline-preview-list button[data-cue]");
     assert.equal(await rows.count(), 6);

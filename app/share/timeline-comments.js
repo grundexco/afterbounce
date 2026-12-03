@@ -32,7 +32,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
   const rail = useRef(null);
   const panel = useRef(null);
   const browseButton = useRef(null);
-  const focusPreview = useRef(false);
+  const focusNote = useRef(null);
   const resizingMarker = useRef(null);
   const [width, setWidth] = useState(0);
   const [openId, setOpenId] = useState(null);
@@ -77,10 +77,11 @@ export default function TimelineComments({ comments, duration, playbackTime, act
   }, [groups]);
 
   useLayoutEffect(() => {
-    if (focusPreview.current && previewNotes?.length) {
-      focusPreview.current = false;
-      panel.current?.querySelector("button[data-cue]")?.focus();
-    }
+    if (!focusNote.current || !previewNotes?.length) return;
+    const rows = panel.current.querySelectorAll("button[data-cue]");
+    const row = Array.from(rows).find(button => button.dataset.cue === focusNote.current);
+    focusNote.current = null;
+    (row || rows[0])?.focus();
   }, [previewNotes]);
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
     const first = group.notes[0];
     if (openGroup === group) panel.current?.querySelector("button[data-cue]")?.focus();
     else {
-      focusPreview.current = true;
+      focusNote.current = first.id;
       setOpenId(first.id);
     }
   }
@@ -191,7 +192,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
           onClick={() => {
             setOpenId(null);
             setHoverOnly(false);
-            focusPreview.current = !browseAll;
+            focusNote.current = browseAll ? null : (caption?.note.id ?? activeNoteId ?? groups[0]?.notes[0]?.id);
             setBrowseAll(!browseAll);
           }}>
           <span>{browseAll ? "Hide" : "Browse"} {comments.length} timeline {comments.length === 1 ? "note" : "notes"}</span>
@@ -231,7 +232,7 @@ export default function TimelineComments({ comments, duration, playbackTime, act
                     <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 1v10l8-5z" /></svg>
                     <span className="review-sr-only">Play from </span>{formatTime(note.time)}
                   </time>
-                  <span><strong>{note.author}{note.resolved ? " · Resolved" : ""}</strong><span className="timeline-excerpt">{excerpt(note.body)}</span></span>
+                  <span><strong>{note.author}{note.resolved ? " · Resolved" : ""}</strong><span className="timeline-excerpt">{browseAll ? note.body : excerpt(note.body)}</span></span>
                 </button>
               </li>
             ))}
