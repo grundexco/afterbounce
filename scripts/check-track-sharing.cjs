@@ -45,6 +45,7 @@ async function checkTrackSharing(owner, listener, origin) {
   await openShare.click();
   const dialog = owner.getByRole("dialog", { name: "Share track" });
   const access = dialog.getByLabel("Track link access");
+  const accessStatus = dialog.locator("#share-current-access");
   const role = dialog.getByLabel("Listener role");
   const download = dialog.getByLabel("Allow file downloads");
   const open = dialog.getByRole("link", { name: "Open listening room" });
@@ -56,8 +57,11 @@ async function checkTrackSharing(owner, listener, origin) {
   };
   const revoke = async () => {
     await access.selectOption("restricted");
+    assert.equal(await accessStatus.innerText(), "Link is active");
+    await dialog.getByText(/The link stays active until/).waitFor();
     await button(dialog, "Turn off track link").click();
     await dialog.getByText("This track has no listening link.").waitFor();
+    assert.equal(await accessStatus.innerText(), "Restricted");
   };
   async function copyLink() {
     await owner.evaluate(() => Object.defineProperty(navigator, "clipboard", {
@@ -70,6 +74,8 @@ async function checkTrackSharing(owner, listener, origin) {
   }
   assert.equal((await read()).share_token, null);
   await access.selectOption("link");
+  assert.equal(await accessStatus.innerText(), "Restricted");
+  await dialog.getByText(/The track stays restricted until/).waitFor();
   await changePermission(() => role.selectOption("listen"));
   await changePermission(() => download.check());
   assert.equal((await read()).share_token, null, "Changing permissions must not publish the track");
@@ -129,6 +135,13 @@ async function checkTrackSharing(owner, listener, origin) {
     await openShare.click();
     await open.waitFor();
     assert.equal((await copyLink()).href, latest.href, "Opening Share must preserve an existing link");
+    await access.selectOption("restricted");
+    assert.equal(await accessStatus.innerText(), "Link is active");
+    await button(dialog, "Close dialog").click();
+    await listener.goto(pin.href);
+    await verifyAudio(listener, first, 5.2, firstDigest);
+    await openShare.click();
+    assert.equal(await access.inputValue(), "link", "Dismissing a pending restriction keeps the link active");
     await changePermission(() => role.selectOption("comment"));
     await changePermission(() => download.uncheck());
     await listener.goto(pin.href);

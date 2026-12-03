@@ -63,10 +63,16 @@ export default function TrackShareDialog({
   return (
     <Dialog title="Share track" onClose={() => { if (!saving.current) onClose(); }}>
       <div className="track-share">
-        <p className="track-share-title">{track.title}</p>
+        <div className="track-share-summary">
+          <p className="track-share-title">{track.title}</p>
+          <strong className="share-access-status" id="share-current-access">
+            {enabled ? "Link is active" : "Restricted"}
+          </strong>
+        </div>
         <label className="share-control">
           Track link access
           <select ref={accessControl} value={requested ? "link" : "restricted"} disabled={busy}
+            aria-describedby="share-current-access share-access-hint"
             onChange={event => {
               setSelection({ token: track.share_token, enabled: event.target.value === "link" });
               if (!failedPermissions) setError("");
@@ -76,15 +82,15 @@ export default function TrackShareDialog({
             <option value="link">Anyone with the link</option>
           </select>
         </label>
-        <p className="share-hint">
+        <p className="share-hint" id="share-access-hint">
           {enabled
             ? requested ? (hosted ? "Anyone with the track link can open the listening room." : "This listening room opens on this Mac.")
-              : "Turning off this track’s link also closes links to individual mixes and timestamps."
-            : requested ? "Create the link when your listener permissions are ready."
+              : "The link stays active until you choose Turn off track link. This also closes every mix and timestamp link for this track."
+            : requested ? "The track stays restricted until you choose Create listening link."
               : "This track has no listening link."}
         </p>
 
-        {(enabled || requested) && (
+        {requested && (
           <div className="share-permissions">
             <label className="share-control">
               Listener role
