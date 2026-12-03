@@ -50,19 +50,20 @@ function openPreview(transport, track, version, publish, start, position) {
     state = { ...state, ...changes };
     publish(state);
   }
+  // WebKit may defer metadata until Play. A media fragment selects the first
+  // frame, and setting currentTime parks the native clock while paused.
+  function setInitialCue() {
+    const url = pendingSeek > 0 ? sourceUrl + "#t=" + pendingSeek : sourceUrl;
+    if (el.getAttribute("src") !== url) el.src = url;
+    if (pendingSeek != null) el.currentTime = pendingSeek;
+  }
   function play() {
     transport.intent++;
     transport.sequence?.select(track.id, version.id);
     wantsPlay = true;
     update({ phase: "loading", message: "" });
     if (!sourceUrl) return;
-    if (!el.readyState) {
-      // A media fragment starts WebKit at the cue before metadata arrives. A
-      // user scrub during loading replaces that fragment on the same element.
-      const url = pendingSeek > 0 ? sourceUrl + "#t=" + pendingSeek : sourceUrl;
-      if (el.getAttribute("src") !== url) el.src = url;
-      if (pendingSeek != null) el.currentTime = pendingSeek;
-    }
+    if (!el.readyState) setInitialCue();
     el.play().catch(error => {
       if (error.name === "AbortError" || transport.current !== session) return;
       wantsPlay = false;
@@ -82,8 +83,9 @@ function openPreview(transport, track, version, publish, start, position) {
       const target = Math.min(seconds, el.duration);
       if (Math.abs(el.currentTime - target) > .001) el.currentTime = target;
       pendingSeek = null;
-    } else if (wantsPlay && sourceUrl) {
-      play();
+    } else if (sourceUrl) {
+      if (wantsPlay) play();
+      else el.currentTime = seconds;
     }
   }
   const events = {
@@ -128,10 +130,7 @@ function openPreview(transport, track, version, publish, start, position) {
     sourceUrl = url;
     el.preload = "metadata";
     if (wantsPlay) play();
-    else {
-      el.src = url;
-      el.load();
-    }
+    else setInitialCue();
   }
 
   const session = {
