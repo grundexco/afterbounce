@@ -161,8 +161,9 @@ export default function Credentials({
         </label>
         {usePassword && (
           <label>
-            Password
+            <span id="password-label">Password</span>
             <input
+              aria-labelledby="password-label"
               disabled={!ready || busy}
               type="password"
               name="password"
