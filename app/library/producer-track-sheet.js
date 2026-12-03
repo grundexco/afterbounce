@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatCueTime, reviewQueue } from "../../lib/review-queue.mjs";
 import { TrackSheetPlayback, TrackSheetPlayer } from "./track-sheet-player";
 import "./producer-track-sheet.css";
@@ -25,7 +25,12 @@ function ordinal(track, mix) {
   return "Mix " + (track.versions.length - track.versions.indexOf(mix));
 }
 
-function SheetNote({ entry, latest, onOpen, onAudition, titleId }) {
+function noteByline(note) {
+  const name = note.author?.trim();
+  return name ? "By " + name : "Unknown reviewer";
+}
+
+function SheetNote({ entry, latest, onOpen, onAudition, onResolve, pending, error, titleId }) {
   const { track, mix, note } = entry;
   const source = ordinal(track, mix);
   const time = formatCueTime(note.time);
@@ -43,6 +48,7 @@ function SheetNote({ entry, latest, onOpen, onAudition, titleId }) {
         <span className="sheet-note-context">
           <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
           <span className="sheet-note-source">{source} · {earlier ? "Earlier recording" : "Latest"}</span>
+          <span className="sheet-note-author" id={bodyId + "-author"}>{noteByline(note)}</span>
         </span>
         <span className="sheet-note-body" id={bodyId}>{visibleBody}</span>
         <span className="sheet-note-arrow" aria-hidden="true">↗</span>
@@ -53,29 +59,145 @@ function SheetNote({ entry, latest, onOpen, onAudition, titleId }) {
           {expanded ? "Show less" : "Read full note"}<span className="review-sr-only"> at {time}</span>
         </button>
       )}
-      {earlier && Number.isFinite(note.time) && note.time >= 0 && note.time < latest.duration && (
-        <button type="button" className="sheet-audition" aria-describedby={titleId + " " + bodyId}
-          onClick={() => onAudition(note.time)}>
-          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9L10 6z" /></svg>
-          Hear latest at {time}
-        </button>
+      <div className="sheet-note-actions">
+        {earlier && Number.isFinite(note.time) && note.time >= 0 && note.time < latest.duration && (
+          <button type="button" className="sheet-audition" aria-describedby={titleId + " " + bodyId}
+            onClick={() => onAudition(note.time)}>
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9L10 6z" /></svg>
+            Hear latest at {time}
+          </button>
+        )}
+        {onResolve && (
+          <button type="button" className="sheet-resolve" id={"sheet-resolve-" + note.id}
+            aria-disabled={!!pending} aria-label={"Resolve note at " + time + " on " + source}
+            aria-describedby={bodyId + "-author " + bodyId} onClick={event => onResolve(entry, true, event.currentTarget)}>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+              <circle cx="8" cy="8" r="6.3" /><path d="m4.8 8 2.1 2.1 4-4.2" />
+            </svg>
+            {pending === note.id ? "Resolving…" : "Resolve"}
+          </button>
+        )}
+      </div>
+      {error && <p className="sheet-write-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function ResolvedExcerpt({ body, id }) {
+  const [expanded, setExpanded] = useState(false);
+  const characters = Array.from(body);
+  const long = characters.length > 160;
+  const excerpt = long && !expanded
+    ? characters.slice(0, 100).join("").trimEnd() + "…"
+    : body;
+  return (
+    <>
+      <span className="sheet-resolution-excerpt" id={id}>{excerpt}</span>
+      {long && (
+        <button type="button" className="sheet-note-disclosure" aria-expanded={expanded} aria-controls={id}
+          onClick={() => setExpanded(!expanded)}>{expanded ? "Show less" : "Read full note"}</button>
+      )}
+    </>
+  );
+}
+
+function TrackFeedback({ id, titleId, track, latest, notes, compact, expanded, returnNoteId, onOpen, onAudition, onSetNoteResolved }) {
+  const [moreOpen, setMoreOpen] = useState(() => !!returnNoteId && notes.slice(1).some(({ note }) => note.id === returnNoteId));
+  const [recent, setRecent] = useState(null);
+  const [pending, setPending] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const returnFocus = useRef(null);
+  const undoButton = useRef(null);
+  const previousMix = recent && track.versions.find(mix => mix.id === recent.mixId);
+  const previousNote = previousMix?.comments.find(note => note.id === recent.noteId && note.resolved);
+  const visible = !compact || (expanded && (notes.length > 0 || !!previousNote));
+
+  useLayoutEffect(() => {
+    // If a different session reopened or removed this note, its next resolution belongs to that session.
+    if (recent && !pending && !previousNote) {
+      setRecent(null);
+      returnFocus.current = null;
+      return;
+    }
+    const target = returnFocus.current;
+    if (!target) return;
+    const button = target.undo ? undoButton.current : document.getElementById("sheet-resolve-" + target.noteId);
+    if (button?.getClientRects().length) {
+      button.focus();
+      returnFocus.current = null;
+    }
+  }, [recent, previousNote, notes, moreOpen, pending]);
+
+  async function setResolved(entry, resolved, trigger) {
+    if (pending) return;
+    trigger.focus({ preventScroll: true });
+    const noteId = entry.note.id;
+    const index = notes.findIndex(row => row.note.id === noteId);
+    setFailure(null);
+    setPending(noteId);
+    try {
+      await onSetNoteResolved(entry, resolved);
+      // A slow request must leave someone who tabbed away on their chosen control.
+      if (document.activeElement === trigger || (!trigger.isConnected && document.activeElement === document.body)) {
+        returnFocus.current = { undo: resolved, noteId };
+      }
+      if (!resolved && recent.index > 0) setMoreOpen(true);
+      setRecent(resolved ? { noteId, mixId: entry.mix.id, index } : null);
+    } catch (error) {
+      setFailure({ noteId, message: error.message || (resolved ? "Couldn’t resolve this note. Try again." : "Couldn’t reopen this note. Try Undo again.") });
+    } finally {
+      setPending(null);
+    }
+  }
+
+  const receiptIndex = previousNote ? Math.min(recent.index, notes.length) : -1;
+  const receipt = previousNote && (
+    <div className="sheet-resolution">
+      <div className="sheet-resolution-text">
+        <div className="sheet-resolution-heading" role="status">
+          <strong>Resolved · {ordinal(track, previousMix)} at {formatCueTime(previousNote.time)}</strong>
+          <span className="sheet-note-author" id={id + "-resolved-author"}>{noteByline(previousNote)}</span>
+        </div>
+        <ResolvedExcerpt key={previousNote.id} body={previousNote.body} id={id + "-resolved-body"} />
+      </div>
+      <button type="button" className="sheet-undo" ref={undoButton}
+        aria-label={"Undo resolution of note at " + formatCueTime(previousNote.time) + " on " + ordinal(track, previousMix)}
+        aria-describedby={id + "-resolved-author " + id + "-resolved-body"} aria-disabled={!!pending}
+        onClick={event => setResolved({ track, mix: previousMix, note: previousNote }, false, event.currentTarget)}>
+        {pending === previousNote.id ? "Undoing…" : "Undo"}
+      </button>
+      {failure?.noteId === previousNote.id && <p className="sheet-write-error" role="alert">{failure.message}</p>}
+    </div>
+  );
+  function renderNote(entry, index) {
+    return (
+      <Fragment key={entry.note.id}>
+        <SheetNote entry={entry} latest={latest} titleId={titleId} onOpen={onOpen} onAudition={onAudition}
+          onResolve={onSetNoteResolved && setResolved} pending={pending}
+          error={failure?.noteId === entry.note.id ? failure.message : ""} />
+        {receiptIndex === index + 1 && receipt}
+      </Fragment>
+    );
+  }
+  const remaining = notes.length - 1;
+  return (
+    <div className="sheet-feedback" id={id} hidden={!visible}>
+      <span className={"sheet-label" + (notes.length ? " sheet-has-notes" : "")}>
+        {notes.length ? notes.length + (notes.length === 1 ? " open note" : " open notes") : "No open notes"}
+      </span>
+      {visible && receiptIndex === 0 && receipt}
+      {visible && notes.length > 0 && renderNote(notes[0], 0)}
+      {visible && remaining > 0 && (
+        <details className="sheet-more-notes" open={moreOpen} onToggle={event => setMoreOpen(event.currentTarget.open)}>
+          <summary>{remaining} more {remaining === 1 ? "note" : "notes"}</summary>
+          {moreOpen && notes.slice(1).map((entry, i) => renderNote(entry, i + 1))}
+        </details>
       )}
     </div>
   );
 }
 
-function MoreNotes({ notes, renderNote, returnNoteId }) {
-  const [open, setOpen] = useState(() => !!returnNoteId && notes.slice(1).some(({ note }) => note.id === returnNoteId));
-  const remaining = notes.length - 1;
-  return (
-    <details className="sheet-more-notes" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{remaining} more {remaining === 1 ? "note" : "notes"}</summary>
-      {open && notes.slice(1).map(renderNote)}
-    </details>
-  );
-}
-
-function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, returnNoteId, restoredPlayer, compact }) {
+function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, onSetNoteResolved, returnNoteId, restoredPlayer, compact }) {
   const feedbackId = useId();
   const historyId = useId();
   const titleId = useId();
@@ -88,22 +210,11 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, retu
     notes.some(({ note }) => note.id === returnNoteId));
   if (!latest) return null;
   const latestOrdinal = ordinal(track, latest);
-  function renderNote(entry) {
-    return <SheetNote key={entry.note.id} entry={entry} latest={latest} onOpen={onOpenNote} titleId={titleId}
-      onAudition={(seconds) => player.current?.playFrom(seconds)} />;
-  }
   const facts = [project?.name, latest.bpm && latest.bpm + " BPM", latest.musical_key, track.share_token && "Shared"].filter(Boolean);
   const noteCount = notes.length + (notes.length === 1 ? " open note" : " open notes");
-  const showFeedback = !compact || (expanded && notes.length > 0);
-  const feedback = (
-    <div className="sheet-feedback" id={feedbackId} hidden={!showFeedback}>
-      <span className={"sheet-label" + (notes.length ? " sheet-has-notes" : "")}>
-        {notes.length ? noteCount : "No open notes"}
-      </span>
-      {showFeedback && notes.length > 0 && renderNote(notes[0])}
-      {showFeedback && notes.length > 1 && <MoreNotes notes={notes} renderNote={renderNote} returnNoteId={returnNoteId} />}
-    </div>
-  );
+  const feedback = <TrackFeedback key="feedback" id={feedbackId} titleId={titleId} track={track} latest={latest} notes={notes}
+    compact={compact} expanded={expanded} returnNoteId={returnNoteId} onOpen={onOpenNote}
+    onSetNoteResolved={onSetNoteResolved} onAudition={seconds => player.current?.playFrom(seconds)} />;
   return (
     <li className="sheet-track" aria-labelledby={titleId}>
       <div className="sheet-identity">
@@ -167,7 +278,7 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, retu
   );
 }
 
-export default function ProducerTrackSheet({ layout = "sheet", tracks, projects, guest, renderCover, onOpenMix, onOpenNote, returnNoteId, playbackRef, restoredPreview }) {
+export default function ProducerTrackSheet({ layout = "sheet", tracks, projects, guest, renderCover, onOpenMix, onOpenNote, onSetNoteResolved, returnNoteId, playbackRef, restoredPreview }) {
   const restoredPlayer = useRef(null);
   // A settings return is a single seek. Polls, filter changes and later mixes
   // must never restart a previous preview or interrupt a producer's new one.
@@ -180,7 +291,7 @@ export default function ProducerTrackSheet({ layout = "sheet", tracks, projects,
         {tracks.map((track) => (
           <TrackChannel key={track.id} compact={layout === "list"} track={track} project={projects.find((p) => p.track_ids.includes(track.id))}
             restoredPlayer={restoredPreview?.trackId === track.id && restoredPreview.mixId === track.current_version_id ? restoredPlayer : null}
-            renderCover={renderCover} onOpenMix={onOpenMix} onOpenNote={onOpenNote} returnNoteId={returnNoteId} />
+            renderCover={renderCover} onOpenMix={onOpenMix} onOpenNote={onOpenNote} onSetNoteResolved={onSetNoteResolved} returnNoteId={returnNoteId} />
         ))}
       </ul>
     </TrackSheetPlayback>

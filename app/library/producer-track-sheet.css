@@ -87,6 +87,7 @@
 .sheet-facts,
 .sheet-source-name,
 .sheet-note-source,
+.sheet-note-author,
 .sheet-history-state,
 .sheet-history-mix small {
   color: var(--muted);
@@ -213,13 +214,17 @@
   text-align: start;
 }
 
-.sheet-note-context {
-  grid-area: context;
+.sheet-note-context { grid-area: context; }
+
+.sheet-note-context,
+.sheet-resolution-heading {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 8px;
 }
+
+.sheet-note-author { min-width: 0; overflow-wrap: anywhere; }
 
 .sheet-note-arrow {
   grid-area: arrow;
@@ -237,6 +242,71 @@
 .sheet-note-source {
   white-space: nowrap;
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sheet-note-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.sheet-resolve,
+.sheet-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sheet-resolve svg { color: var(--muted); }
+.sheet-resolve[aria-disabled="true"],
+.sheet-undo[aria-disabled="true"] { cursor: wait; }
+
+.sheet-resolution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 12px;
+  margin: 5px 0 8px;
+  padding: 5px 8px 5px 10px;
+  border-inline-start: 2px solid var(--mint);
+  background: color-mix(in srgb, var(--mint) 7%, var(--surface));
+}
+
+.sheet-resolution-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.sheet-resolution-text strong { font-weight: 600; }
+.sheet-resolution-excerpt {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  color: var(--muted);
+}
+.sheet-resolution-text .sheet-note-disclosure { justify-self: start; }
+
+.sheet-undo { color: var(--mint); }
+.sheet-write-error {
+  grid-column: 1 / -1;
+  margin: 2px 0 6px;
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .sheet-resolve:hover,
+  .sheet-undo:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 
 .sheet-audition {

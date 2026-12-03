@@ -1134,11 +1134,29 @@ export default function Workspace({
   function openReviewNote({ track: sourceTrack, mix, note: cue }) {
     choose(sourceTrack, mix.id, null, cue.id);
   }
+  function writeNoteResolution(id, resolved) {
+    return api("comments/" + id, "PATCH", { resolved });
+  }
+  async function setSheetNoteResolved({ track: sourceTrack, mix, note: cue }, resolved) {
+    await writeNoteResolution(cue.id, resolved);
+    // A poll started before the write can still return the old open-note count.
+    ++loadSequence.current;
+    setTracks(current => current.map(item => {
+      if (item.id !== sourceTrack.id) return item;
+      const versions = item.versions.map(source => {
+        if (source.id !== mix.id) return source;
+        const comments = source.comments.map(comment =>
+          comment.id === cue.id ? { ...comment, resolved } : comment);
+        return { ...source, comments };
+      });
+      return { ...item, versions };
+    }));
+  }
   async function changeResolution(comment) {
     const sourceMix = version.id;
     const trigger = document.activeElement;
     await action(async () => {
-      await api("comments/" + comment.id, "PATCH", { resolved: !comment.resolved });
+      await writeNoteResolution(comment.id, !comment.resolved);
       if (noteScope.current?.versionId !== sourceMix || comment.resolved) return;
       if (noteScope.current.cueId === comment.id) rememberCue(null);
       setActiveNoteId((current) => current === comment.id ? null : current);
@@ -1566,6 +1584,7 @@ export default function Workspace({
                     projects={projectId ? [] : projects}
                     onOpenMix={choose}
                     onOpenNote={openReviewNote}
+                    onSetNoteResolved={setSheetNoteResolved}
                     returnNoteId={sheetOrigin?.noteId}
                     renderCover={(t) => <Cover track={t} small />}
                   />
