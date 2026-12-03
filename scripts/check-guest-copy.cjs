@@ -326,7 +326,23 @@ async function checkGuestCopy(page, origin, signIn) {
 
   // Studio must resolve the copied note against its new private mix, including
   // older revisions whose labels match the current one.
+  const audioPaths = [];
+  const trackAudio = req => {
+    const path = new URL(req.url()).pathname;
+    if (path.startsWith("/api/audio/")) audioPaths.push(path);
+  };
+  page.on("request", trackAudio);
   await page.goto(origin + "/?" + new URLSearchParams({ view: "review", track: copy.id, mix: middle.id }));
+  const savedLook = page.getByRole("link", { name: /Attack study/ });
+  await savedLook.scrollIntoViewIfNeeded();
+  await savedLook.locator("canvas").waitFor();
+  await page.waitForFunction(() => {
+    const audio = document.querySelector("audio");
+    return audio?.readyState >= 1 && audio.paused && audio.currentTime === 0;
+  });
+  page.off("request", trackAudio);
+  assert.ok(audioPaths.every(path => path === "/api/audio/" + middle.id),
+    "A saved preview must not request a different private recording");
   const copiedNote = middle.comments[0];
   await page.locator(".comment").filter({ hasText: copiedNote.body }).getByRole("button", { name: /^Play note at/ }).click();
   await link(page, "Make visualizer from note").click();

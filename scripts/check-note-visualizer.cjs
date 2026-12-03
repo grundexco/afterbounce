@@ -31,6 +31,27 @@ async function assertPausedAt(page, seconds) {
   }, seconds);
 }
 
+async function samplePoster(row) {
+  await row.scrollIntoViewIfNeeded();
+  const canvas = row.locator("canvas");
+  await canvas.waitFor();
+  return canvas.evaluate(async element => {
+    // Sample the composition at display scale so a few different grain pixels
+    // alone cannot make two otherwise identical looks pass.
+    const sample = document.createElement("canvas");
+    sample.width = sample.height = 12;
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
+    for (let attempt = 0; attempt < 120; attempt++) {
+      ctx.drawImage(element, 0, 0, 12, 12);
+      const rgba = ctx.getImageData(0, 0, 12, 12).data;
+      if (new Set(new Uint32Array(rgba.buffer)).size > 16)
+        return Array.from(rgba).filter((_, i) => i % 4 !== 3);
+      await new Promise(requestAnimationFrame);
+    }
+    throw new Error("Expected nonblank saved artwork");
+  });
+}
+
 async function check(browser, origin, engine) {
   const context = await browser.newContext({
     ...(engine === "webkit" ? devices["iPhone 13"] : { viewport: { width: 1280, height: 840 } }),
@@ -112,6 +133,19 @@ async function check(browser, origin, engine) {
   await page.waitForURL(url => url.searchParams.has("recipe"));
   const recipe = new URL(page.url()).searchParams.get("recipe");
   assert.ok(!new URL(page.url()).searchParams.has("note"));
+  const looks = [
+    ["Halation", "Attack exposure"],
+    ["Ink bloom", "Attack ink"],
+    ["Phase print", "Attack phase"],
+  ];
+  // Only the look changes. All three use the same hook, palette and source.
+  for (const [style, name] of looks.slice(1)) {
+    const previous = page.url();
+    await page.getByRole("button", { name: new RegExp(style) }).click();
+    await page.getByLabel("Visualizer name").fill(name);
+    await button(page, "Save as a new visualizer").click();
+    await page.waitForURL(url => url.href !== previous && url.searchParams.has("recipe"));
+  }
 
   // Feedback can be resolved in another tab while its visualizer is open.
   const library = await context.newPage();
@@ -129,6 +163,7 @@ async function check(browser, origin, engine) {
   assert.equal(new URL(page.url()).searchParams.get("project"), projectId);
   await assertPausedAt(page, 3.2);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const originalPoster = await samplePoster(page.getByRole("link", { name: /Attack exposure/ }));
   await rail.getByRole("button", { name: /note at 0:06$/ }).click();
   await fromNote.click();
   await assertRange(page, 5.5, 6);
@@ -163,10 +198,43 @@ async function check(browser, origin, engine) {
   await rail.getByRole("button", { name: /note at 0:00\.20/ }).click();
   await fromNote.click();
   await assertRange(page, 0, 0.375);
+  await page.addInitScript(() => {
+    window.galleryAudio = { reads: [], plays: 0 };
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === "audio") window.galleryAudio.reads.push(key);
+      return get.call(this, key);
+    };
+    document.addEventListener("play", () => window.galleryAudio.plays++, true);
+  });
   await page.goto(shortMixPage);
-  await page.getByRole("link", { name: /Attack exposure/ }).click();
-  assert.equal(new URL(page.url()).searchParams.get("recipe"), recipe);
-  assert.equal(new URL(page.url()).pathname, noteUrl.pathname);
+  await assertPausedAt(page, 0);
+  const gallery = page.getByRole("region", { name: "Saved visualizers" });
+  const samples = [];
+  for (const [style, name] of looks) {
+    const row = gallery.getByRole("link", { name: new RegExp(name) });
+    const target = new URL(await row.getAttribute("href"), origin);
+    assert.equal(target.pathname, noteUrl.pathname);
+    const sample = await samplePoster(row);
+    for (const previous of samples) {
+      const meanDifference = sample.reduce((sum, value, i) => sum + Math.abs(value - previous[i]), 0) / sample.length;
+      assert.ok(meanDifference > 5, style + " should have a visibly distinct composition");
+    }
+    samples.push(sample);
+  }
+  assert.deepEqual(samples[0], originalPoster, "A later revision must leave the original recipe artwork unchanged");
+  const galleryAudio = await page.evaluate(() => window.galleryAudio);
+  assert.deepEqual([...new Set(galleryAudio.reads)], [third], "Browsing artwork must read only the selected mix audio");
+  assert.equal(galleryAudio.plays, 0);
+  await assertPausedAt(page, 0);
+  const originalLook = gallery.getByRole("link", { name: /Attack exposure/ });
+  await originalLook.scrollIntoViewIfNeeded();
+  const poster = await originalLook.locator("canvas").boundingBox();
+  const row = await originalLook.boundingBox();
+  const position = { x: poster.x + poster.width / 2 - row.x, y: poster.y + poster.height / 2 - row.y };
+  if (engine === "webkit") await originalLook.tap({ position });
+  else await originalLook.click({ position });
+  await page.waitForURL(url => url.pathname === noteUrl.pathname && url.searchParams.get("recipe") === recipe);
   await assertRange(page, 3.2, 6);
   await link(page, "Back to library").waitFor();
   assert.equal(await backToNote.count(), 0, "A standalone saved recipe has its own library return");
@@ -201,7 +269,7 @@ async function main() {
     : await webkit.launch();
   try {
     await check(browser, origin, engine);
-    console.log(engine + " passed note hooks, paused project and resolved-note return, unsaved edits, missing cues, standalone recipes and guest isolation.");
+    console.log(engine + " passed note hooks, paused note return, distinct silent poster previews, original-source recipe reopen and guest isolation.");
   } finally {
     await browser.close();
   }
