@@ -1,0 +1,38 @@
+.mix-approval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.approval-readout {
+  display: grid;
+  gap: 1px;
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.approval-readout > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.approval-readout strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.approval-actions button { min-height: 44px; }
+.approval-actions [aria-disabled="true"] { cursor: wait; opacity: .7; }
+.approval-message {
+  flex-basis: 100%;
+  color: var(--text);
+  font-size: 13px;
+}

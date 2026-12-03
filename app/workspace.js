@@ -13,6 +13,7 @@ import "./workspace-navigation.css";
 import ReviewQueueRows from "./library/review-queue-rows";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
+import MixApproval from "./mix-approval";
 import ListeningLinkActions from "./share/listening-link-actions";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
@@ -565,7 +566,7 @@ export default function Workspace({
   useEffect(() => {
     if (loading || modal || !focusDestination.current) return;
     const frame = requestAnimationFrame(() => {
-      const { row, queueRow, cue, handoff } = focusDestination.current || {};
+      const { row, queueRow, cue, handoff, approval } = focusDestination.current || {};
       const cueButton = cue && document.getElementById("note-cue-" + cue);
       // Resolved feedback becomes visible on the render that opens its history.
       if (cue && cue === reviewCue?.id && !cueButton) return;
@@ -574,7 +575,8 @@ export default function Workspace({
             document.querySelector(".review-row"))) ||
           (row && document.getElementById("library-row-" + row)) ||
           collectionHeading.current
-        : (handoff && document.getElementById("open-source-feedback")) ||
+        : (approval && document.getElementById("approved-mix-status")) ||
+          (handoff && document.getElementById("open-source-feedback")) ||
           cueButton || mixHeading.current;
       if (destination) {
         destination.focus();
@@ -1646,6 +1648,17 @@ export default function Workspace({
                         </button>
                       </div>
                     )}
+                    <MixApproval
+                      key={version.id}
+                      track={track}
+                      version={version}
+                      shared={shared}
+                      api={api}
+                      refresh={refresh}
+                      onOpen={(mixId) => {
+                        if (choose(track, mixId)) focusDestination.current = { approval: true };
+                      }}
+                    />
                     <div className="version-strip">
                       <span className="section-label">MIX HISTORY</span>
                       <div>
@@ -1658,11 +1671,12 @@ export default function Workspace({
                             key={v.id}
                             onClick={() => choose(track, v.id)}
                           >
-                            {v.label}
+                            {feedbackMixLabel(track.versions, v)}
                             {v.id === track.current_version_id && (
                               <span className="current-dot" />
                             )}
                             <small>
+                              {v.id === track.approved_version_id && "Approved · "}
                               {shared
                                 ? v.comments.length + (v.comments.length === 1 ? " note" : " notes")
                                 : v.comments.filter((c) => !c.resolved).length + " open"}
