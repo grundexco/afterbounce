@@ -863,10 +863,11 @@ h1 {
 .comment {
   display: flex;
   gap: 11px;
-  padding: 14px 0;
+  padding: 7px 0 12px;
   border-bottom: 1px solid #29342c;
 }
 .comment-avatar {
+  margin-top: 7px;
   width: 30px;
   height: 30px;
   font-size: 10px;
@@ -883,6 +884,7 @@ h1 {
   flex-wrap: wrap;
 }
 .comment-meta strong {
+  overflow-wrap: anywhere;
   font-weight: 550;
   color: #c8d8cc;
 }
@@ -890,6 +892,11 @@ h1 {
   margin-left: auto;
   color: #708677;
   font-size: 10px;
+}
+.comment .timestamp {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
 }
 .timestamp {
   font-size: 11px;
@@ -922,8 +929,8 @@ h1 {
   margin-top: 6px;
 }
 .resolve {
-  width: 25px;
-  height: 25px;
+  width: 44px;
+  height: 44px;
 }
 .is-resolved {
   color: var(--mint);
