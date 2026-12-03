@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { groupTimelineComments } from "../../lib/timeline-comments.mjs";
+import { groupTimelineComments, markerSize } from "../../lib/timeline-comments.mjs";
 import "./timeline-comments.css";
 
 function initials(name) {
@@ -11,6 +11,20 @@ function initials(name) {
 function excerpt(body) {
   const text = Array.from(body);
   return text.length > 200 ? text.slice(0, 199).join("").trimEnd() + "…" : body;
+}
+
+// The button needs room for a finger. Its leader still touches the waveform at
+// each original timestamp, even when labels move inward or merge on a phone.
+function cueLeader(group, width, duration) {
+  const center = Math.min(width, markerSize) / 2;
+  const start = group.x - center;
+  const ticks = Array.from(new Set(group.notes.map(note =>
+    Math.max(0.5, Math.min(width - 0.5, width * note.time / duration)) - start
+  )));
+  const left = Math.min(center, ticks[0]);
+  const right = Math.max(center, ticks.at(-1));
+  return ticks.map(x => `M${x} 0V5.5`).join(" ") +
+    ` M${left} 5.5H${right} M${center} 5.5V12`;
 }
 
 export default function TimelineComments({ comments, duration, activeNoteId, onSelect, formatTime }) {
@@ -127,6 +141,9 @@ export default function TimelineComments({ comments, duration, activeNoteId, onS
                 if (count > 1) openList(group);
                 else { setOpenId(first.id); onSelect(first); }
               }}>
+              <svg className="timeline-cue-leader" aria-hidden="true" focusable="false">
+                <path d={cueLeader(group, width, duration)} />
+              </svg>
               <span aria-hidden="true">{count > 1 ? count : initials(first.author)}</span>
             </button>
           );

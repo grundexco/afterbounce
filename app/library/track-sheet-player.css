@@ -116,6 +116,20 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.sheet-player > .timeline-notes {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  color: var(--text);
+}
+.sheet-player .timeline-note-rail {
+  grid-column: 2;
+  margin-inline-start: 7px;
+}
+.sheet-player .timeline-preview {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .sheet-player::before { box-shadow: none; }
   .sheet-player-wave { background-image: none; color: var(--display-ink, var(--text)); }

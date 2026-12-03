@@ -35,6 +35,8 @@ async function checkLibraryViews(page, origin) {
   await button(page.getByRole("navigation", { name: "Breadcrumb" }), project).click();
 
   const fullHeight = (await row.boundingBox()).height;
+  const timeline = row.getByRole("region", { name: "Timeline comments" });
+  assert.equal(await timeline.count(), 0, "An earlier note must not appear on the latest recording");
   await button(row, "Play latest mix of " + title).click();
   await page.waitForFunction(() => document.querySelector("audio").currentTime > 0.25);
   const before = await audio.evaluate(el => {
@@ -84,6 +86,38 @@ async function checkLibraryViews(page, origin) {
     await page.waitForFunction(() => document.querySelector('input[value="sheet"]')?.checked);
   } finally {
     await otherTab.close();
+  }
+  await button(row, "Open track " + title).click();
+  await page.getByLabel("Playback position", { exact: true }).fill("1.5");
+  await button(page, "Note at 0:01").click();
+  const latestNote = "Let this cymbal ring out.";
+  await page.getByRole("textbox", { name: "Comment", exact: true }).fill(latestNote);
+  await button(page, "Post note").click();
+  await page.locator(".comment").filter({ hasText: latestNote }).waitFor();
+  await button(page.getByRole("navigation", { name: "Breadcrumb" }), project).click();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    const marker = timeline.getByRole("button", { name: /note at 0:01.50/ });
+    await marker.focus();
+    await timeline.getByText(latestNote, { exact: true }).waitFor();
+    assert.equal(await timeline.getByText(text, { exact: true }).count(), 0);
+    const railBox = await timeline.locator(".timeline-note-rail").boundingBox();
+    const seekBox = await seek.boundingBox();
+    assert.ok(Math.abs(railBox.x - seekBox.x) < 1 && Math.abs(railBox.width - seekBox.width) < 1);
+    const tipX = await marker.locator(".timeline-cue-leader path").evaluate(path => {
+      const first = path.getPointAtLength(0);
+      return new DOMPoint(first.x, first.y).matrixTransform(path.getScreenCTM()).x;
+    });
+    const duration = Number(await seek.getAttribute("max"));
+    assert.ok(Math.abs(tipX - (seekBox.x + 1.5 / duration * seekBox.width)) < 1,
+      "The leader points to the audio time when the touch target moves inward");
+    await marker.press("Enter");
+    await page.waitForFunction(() => {
+      const el = document.querySelector("audio");
+      return el && !el.paused && el.currentTime >= 1.48 && el.currentTime < 2.25;
+    });
+    await button(row, "Pause latest mix of " + title).click();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   }
 }
 

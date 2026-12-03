@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import WaveformSeek from "./waveform-seek";
+import TimelineComments from "../share/timeline-comments";
 import { guestAudio } from "../../lib/guest-library.mjs";
+import { preciseTime } from "../../lib/hook-range";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
 import { feedbackMixLabel, formatCueTime } from "../../lib/review-queue.mjs";
 import "./track-sheet-player.css";
@@ -188,23 +190,27 @@ function openPreview(transport, track, version, publish, start, position) {
   return session;
 }
 
-export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playerRef }) {
+export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playerRef, showTimeline = false }) {
   const transport = useContext(Transport);
   const [state, setState] = useState(idle);
   const id = version?.id;
+  function playFrom(seconds) {
+    if (!version || !Number.isFinite(seconds) || seconds < 0 || seconds > version.duration) return;
+    // A final-frame note is a valid cue. Park at the end without replaying the intro.
+    if (seconds === version.duration) {
+      openPreview(transport, track, version, setState, false, seconds);
+    } else if (transport.current?.id === id && state.phase !== "error") {
+      transport.current.playFrom(seconds);
+    } else {
+      openPreview(transport, track, version, setState, true, seconds);
+    }
+  }
   useImperativeHandle(playerRef, () => ({
     restorePaused(seconds) {
       if (!version || !Number.isFinite(seconds) || transport.current) return;
       openPreview(transport, track, version, setState, false, Math.max(0, Math.min(seconds, version.duration)));
     },
-    playFrom(seconds) {
-      if (!version || !Number.isFinite(seconds) || seconds < 0 || seconds >= version.duration) return;
-      if (transport.current?.id === id && state.phase !== "error") {
-        transport.current.playFrom(seconds);
-      } else {
-        openPreview(transport, track, version, setState, true, seconds);
-      }
-    },
+    playFrom,
   }), [transport, track, version, id, state.phase]);
   useLayoutEffect(() => () => {
     if (transport.current?.id === id) transport.current.release();
@@ -250,6 +256,10 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playe
       <span className="sheet-player-clock" aria-hidden="true">
         {formatCueTime((state.phase === "idle" && !primed) || state.phase === "ended" ? duration : shownTime)}
       </span>
+      {showTimeline && version.comments?.length > 0 && (
+        <TimelineComments key={id} comments={version.comments} duration={duration}
+          formatTime={preciseTime} onSelect={note => playFrom(note.time)} />
+      )}
       {state.message && <span className="sheet-player-message" role="status">{state.message}</span>}
       {loading && <span className="review-sr-only" role="status">Loading latest mix</span>}
     </div>
