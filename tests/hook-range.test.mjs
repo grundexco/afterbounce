@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barPresets, hookFromNote, resizeHook, presetHook } from "../lib/hook-range.js";
+import { barPresets, hookFromNote, hookOnRevision, resizeHook, presetHook } from "../lib/hook-range.js";
 test("hook movement preserves length and clamps at both ends", () => {
   assert.deepEqual(resizeHook({ start: 10, end: 25 }, "move", 99, 40), {
     start: 25,
@@ -39,6 +39,36 @@ test("hooks from notes keep the cue, shorten the phrase, and use the final half-
   }
   assert.deepEqual(hookFromNote(0.123, 0.300123), { start: 0, end: 0.300123 });
 });
+test("a look carried onto a revision preserves its cue and clips only the unavailable audio", () => {
+  const source = Object.freeze({ start: 3.20125, end: 9.0875 });
+  assert.deepEqual(hookOnRevision(source, 12), source);
+  assert.deepEqual(hookOnRevision(source, 6.003125), { start: source.start, end: 6.003125 });
+  const duration = 3.47;
+  assert.deepEqual(hookOnRevision(source, duration), { start: duration - 0.5, end: duration });
+  assert.deepEqual(hookOnRevision(source, 2), { start: 1.5, end: 2 });
+});
+
+test("a transferred range fits short sources, short destinations and fractional endpoints", () => {
+  const short = { start: 0, end: 0.301234 };
+  assert.deepEqual(hookOnRevision(short, 2), { start: 0, end: 0.5 });
+  assert.deepEqual(hookOnRevision(short, 0.45), { start: 0, end: 0.45 });
+  assert.deepEqual(hookOnRevision({ start: 1, end: 2 }, short.end), short);
+  // A saved half-second whose subtraction lands just below 0.5 still fits.
+  const fractional = { start: 0.4, end: 0.8999999999999999 };
+  assert.deepEqual(hookOnRevision(fractional, fractional.end), fractional);
+});
+
+test("a damaged source range or invalid destination cannot initialize a transferred draft", () => {
+  const source = { start: 0, end: 2 };
+  for (const duration of [0, -1, NaN, Infinity, "5"]) {
+    assert.throws(() => hookOnRevision(source, duration), RangeError);
+  }
+  for (const range of [null, {}, { start: -1, end: 2 }, { start: 2, end: 2 }, { start: 2, end: 1 },
+    { start: "1", end: 2 }, { start: NaN, end: 2 }, { start: 1, end: Infinity }, { start: 0, end: 601 }]) {
+    assert.throws(() => hookOnRevision(range, 10), RangeError);
+  }
+});
+
 test("fractional source endpoints and very short mixes remain exact", () => {
   for (const duration of [76.956735, 2.000625, 0.300123]) {
     assert.deepEqual(presetHook(0, 999, duration), { start: 0, end: duration });

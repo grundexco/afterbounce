@@ -5,10 +5,12 @@ import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api"
 import ExportPanel from "./export-panel";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import StyleSample from "./style-sample";
+import { feedbackMixLabel } from "../../lib/review-queue.mjs";
 import { frameSizes } from "../../lib/export-hook";
 import {
   barPresets,
   hookFromNote,
+  hookOnRevision,
   presetHook,
   resizeHook,
   preciseTime,
@@ -278,6 +280,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [saved, setSaved] = useState(null),
     [baseline, setBaseline] = useState("");
   const [noteOrigin, setNoteOrigin] = useState("");
+  const [transfer, setTransfer] = useState(null);
+  const destinationHeading = useRef(null);
+  const transferLink = useRef(null);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(true),
@@ -335,12 +340,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     async function load() {
       const params = new URLSearchParams(location.search);
       const recipeId = params.get("recipe");
+      const fromRecipe = !recipeId && params.get("fromRecipe");
       const scope = new URLSearchParams();
       for (const name of ["project", "view"]) {
         if (params.get(name)) scope.set(name, params.get(name));
       }
-      const noteId = recipeId ? params.get("returnNote") : params.get("note");
-      const tileId = recipeId && params.get("returnRecipe");
+      const noteId = recipeId || fromRecipe ? params.get("returnNote") : params.get("note");
+      const tileId = (recipeId || fromRecipe) && params.get("returnRecipe");
       if (noteId) scope.set("returnNote", noteId);
       else if (tileId) scope.set("returnRecipe", tileId);
       setContextQuery(scope.toString());
@@ -353,7 +359,12 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           throw new Error(
             "This source mix could not be found. Return to your library to choose another mix.",
           );
-        let initial, origin = "", record = null;
+        // Return cues from a carried look still belong to their original mix.
+        const returnMix = params.get("returnMix");
+        if ((noteId || tileId) && owner.versions.some(v => v.id === returnMix)) {
+          scope.set("returnMix", returnMix);
+        }
+        let initial, origin = "", record = null, handoff = null;
         if (recipeId) {
           // A deleted gallery item can still return to its source track.
           if (active && scope.has("returnRecipe")) setTrack(owner);
@@ -363,6 +374,27 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               "This visualizer belongs to a different mix. Reopen it from the library.",
             );
           initial = recipeDraft(record);
+        } else if (fromRecipe) {
+          // Read the recipe from this producer's track snapshot. The URL pins
+          // both versions even if another revision arrives before they save.
+          const source = owner.versions.find(v => v.visualizers?.some(r => r.id === fromRecipe));
+          if (active) setTrack(owner);
+          if (!source || owner.versions.indexOf(source) <= owner.versions.indexOf(mix)) {
+            throw new Error("Open a saved look from an earlier mix of this track to reuse it here.");
+          }
+          const recipe = source.visualizers.find(r => r.id === fromRecipe);
+          const proposed = hookOnRevision(recipe, mix.duration);
+          const originalQuery = new URLSearchParams(scope);
+          originalQuery.set("recipe", recipe.id);
+          handoff = {
+            sourceLabel: feedbackMixLabel(owner.versions, source),
+            name: recipe.name,
+            previous: { start: recipe.start, end: recipe.end },
+            proposed,
+            originalHref: (guest ? "/try" : "") + "/visualizer/" + source.id + "?" + originalQuery + "#reuse-look",
+          };
+          if ((noteId || tileId) && !scope.has("returnMix")) scope.set("returnMix", source.id);
+          initial = { ...recipeDraft(recipe), ...proposed };
         } else {
           let range;
           if (noteId !== null) {
@@ -397,6 +429,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         }
         if (active) {
           setTrack(owner);
+          setContextQuery(scope.toString());
+          setTransfer(handoff);
           setError("");
           setDraft(initial);
           setSaved(record);
@@ -418,7 +452,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     return () => {
       active = false;
     };
-  }, [request, versionId]);
+  }, [request, versionId, guest]);
+  useEffect(() => {
+    if (loading) return;
+    if (document.activeElement !== document.body) return;
+    if (destinationHeading.current) destinationHeading.current.focus();
+    else if (location.hash === "#reuse-look") transferLink.current?.focus();
+  }, [loading]);
   useEffect(() => {
     if (!track) return;
     let active = true;
@@ -644,10 +684,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       );
       const next = recipeDraft(result);
       setSaved(result);
+      setTransfer(null);
       setNoteOrigin("");
       setDraft(next);
       setBaseline(JSON.stringify(next));
-      setNotice("Saved to " + version.label + ".");
+      setNotice("Saved to " + feedbackMixLabel(track.versions, version) + ".");
       const savedQuery = new URLSearchParams(contextQuery);
       savedQuery.set("recipe", result.id);
       window.history.replaceState(
@@ -663,6 +704,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     }
   }
   function back(e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
     if (
       dirty &&
       !window.confirm("Leave without saving your visualizer changes?")
@@ -673,7 +715,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     leaving.current = true;
   }
   const backQuery = new URLSearchParams(contextQuery);
-  if (track) { backQuery.set("track", track.id); backQuery.set("mix", versionId); }
+  const returnMix = backQuery.get("returnMix");
+  backQuery.delete("returnMix");
+  if (track) { backQuery.set("track", track.id); backQuery.set("mix", returnMix || versionId); }
   else backQuery.delete("returnRecipe");
   if (!draft) backQuery.delete("returnNote");
   const returnAction = backQuery.has("returnNote") ? "Back to note" :
@@ -699,6 +743,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       </main>
     );
   const old = track.current_version_id !== version.id;
+  const current = track.versions.find(mix => mix.id === track.current_version_id);
+  const mixLabel = feedbackMixLabel(track.versions, version);
+  const transferQuery = new URLSearchParams(contextQuery);
+  if (saved) transferQuery.set("fromRecipe", saved.id);
+  const adjusted = transfer && (transfer.previous.start !== transfer.proposed.start || transfer.previous.end !== transfer.proposed.end);
   const barLengths = barPresets(version.bpm, version.duration);
   const previewLabel = auditionMix ? "full mix" : "hook";
   return (
@@ -731,12 +780,12 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       />
       <header className="studio-header">
         <a
-          href={libraryHref}
+          href={transfer?.originalHref || libraryHref}
           onClick={back}
           className="studio-back"
-          aria-label={returnAction || "Back to library"}
+          aria-label={transfer ? "Back to original look" : returnAction || "Back to library"}
         >
-          <span aria-hidden="true">←</span> {returnAction || "Library"}
+          <span aria-hidden="true">←</span> {transfer ? "Back to original look" : returnAction || "Library"}
         </a>
         <div className="studio-heading">
           <span>AFTERBOUNCE / VISUALIZER</span>
@@ -763,10 +812,10 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           </button>
         </div>
       </header>
-      <div className="studio-source">
+      {!transfer && <div className="studio-source">
         <div>
           <span className={"source-indicator " + (old ? "old" : "")} />
-          <strong>{version.label}</strong>
+          <strong>{mixLabel}</strong>
           <span>
             {old ? "Earlier mix" : "Current mix"} ·{" "}
             {preciseTime(version.duration)}
@@ -777,7 +826,33 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             ? "This visualizer still uses the original source audio."
             : "Your hook and settings stay with this exact mix.")}
         </p>
-      </div>
+      </div>}
+      {saved && old && current && (
+        <div className="studio-reuse">
+          <div><span>Current mix</span><strong>{feedbackMixLabel(track.versions, current)}</strong></div>
+          <a className="reuse-link" id="reuse-look" ref={transferLink}
+            href={(guest ? "/try" : "") + "/visualizer/" + current.id + "?" + transferQuery}
+            onClick={event => {
+              if (saving) event.preventDefault();
+              else back(event);
+            }}>Use look on current mix <span aria-hidden="true">→</span></a>
+        </div>
+      )}
+      {transfer && (
+        <section className="studio-handoff" aria-labelledby="revision-draft-title">
+          <header>
+            <h2 id="revision-draft-title" tabIndex={-1} ref={destinationHeading} aria-describedby="revision-draft-range">
+              Draft on {mixLabel}
+            </h2>
+            <span>{old ? "Earlier mix" : "Current mix"} · {preciseTime(version.duration)}</span>
+          </header>
+          <p>Using “{transfer.name}” from {transfer.sourceLabel}.</p>
+          <p id="revision-draft-range">{adjusted ? "Hook adjusted from " + preciseTime(transfer.previous.start) + "–" +
+            preciseTime(transfer.previous.end) + " to fit this mix. " : ""}
+            Starting range <strong>{preciseTime(transfer.proposed.start)}–{preciseTime(transfer.proposed.end)}</strong>.
+          </p>
+        </section>
+      )}
       {error && (
         <div className="studio-message error" role="alert">
           {error}
@@ -1143,7 +1218,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 />
               </label>
               <p>
-                Saved with <strong>{version.label}</strong>. Uploading a new mix
+                {saved ? "Saved with " : "Saves to "}<strong>{mixLabel}</strong>. Uploading a new mix
                 won’t change this visualizer.
               </p>
               {saved && (

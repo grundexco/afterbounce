@@ -53,6 +53,9 @@ test("authentication returns to a recognized workspace destination", () => {
     assert.equal(studio, "/visualizer/" + mix + "?recipe=saved&" + key + "=origin");
     assert.equal(new URL(onboardingPath(studio), "http://localhost").searchParams.get("next"), studio);
   }
+  const handoff = workspacePath("/visualizer/" + mix, { fromRecipe: "source", returnRecipe: "tile", returnMix: "earlier" });
+  assert.equal(handoff, "/visualizer/" + mix + "?fromRecipe=source&returnRecipe=tile&returnMix=earlier");
+  assert.equal(workspaceDestination(handoff), handoff);
   assert.equal(workspaceDestination("/account"), "/account");
   for (const value of [
     undefined,
