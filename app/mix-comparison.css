@@ -1,0 +1,99 @@
+.audition-entry button { min-height: 44px; }
+.audition {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.audition-track {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin-top: -8px;
+}
+.audition-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.audition-sides button {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  min-height: 56px;
+  text-align: left;
+  border-bottom: 3px solid transparent;
+}
+.audition-sides button + button { border-left: 1px solid var(--line); }
+.audition-sides button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mint) 8%, var(--surface));
+  border-bottom-color: var(--mint);
+}
+.audition-sides button:hover, .audition-sides button:focus-visible { background: var(--surface); }
+.audition-letter {
+  flex: none;
+  color: var(--muted);
+  font: 600 17px/1 ui-monospace, monospace;
+}
+.audition-sides [aria-pressed="true"] .audition-letter { color: var(--mint); }
+.audition-source {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.audition-source > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.audition-source strong { font-size: 14px; font-weight: 600; }
+.audition-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.audition-choice select {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  padding-inline: 8px;
+  font: inherit;
+}
+.audition-choice select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.audition-player { padding-block: 6px; }
+.audition-clock {
+  color: var(--text);
+  font: 500 12px/1 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.audition-match {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.audition-match input { margin: 0; width: 17px; height: 17px; accent-color: var(--mint); }
+.audition-level, .audition-error { font-size: 13px; overflow-wrap: anywhere; }
+.audition-level { margin-top: -17px; padding-left: 27px; color: var(--muted); }
+.audition-error { color: var(--text); }
+@media (max-width: 26rem) {
+  .audition-sides { grid-template-columns: minmax(0, 1fr); }
+  .audition-sides button { min-height: 48px; border-bottom: 0; border-left: 3px solid transparent; }
+  .audition-sides button + button { border-left: 3px solid transparent; border-top: 1px solid var(--line); }
+  .audition-sides button[aria-pressed="true"] { border-left-color: var(--mint); }
+}

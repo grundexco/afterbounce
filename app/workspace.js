@@ -18,6 +18,7 @@ import ProducerTrackSheet from "./library/producer-track-sheet";
 import { feedbackMixLabel, formatCueTime as formatTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
+import MixComparison from "./mix-comparison";
 import ListeningLinkActions from "./share/listening-link-actions";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
 import {
@@ -292,7 +293,8 @@ export default function Workspace({
     loadSequence = useRef(0),
     leavingNotes = useRef(false),
     noteScope = useRef(null),
-    compareResume = useRef(null);
+    compareResume = useRef(null),
+    auditionStart = useRef(0);
   const activeLocation = useRef("");
   const [sheetOrigin, setSheetOrigin] = useState(null);
   const focusDestination = useRef(null);
@@ -339,16 +341,17 @@ export default function Workspace({
     }
   }, []);
   const trackTitle = track?.title;
+  const comparing = modal === "compare";
   const attachAudio = useCallback((element) => {
     audio.current = element;
-    const unbind = bindDevicePlayback(element, {
+    const unbind = !comparing && bindDevicePlayback(element, {
       title: trackTitle, mix: activeMixLabel, play: startPlayback,
     });
     return () => {
-      unbind?.();
+      if (unbind) unbind();
       audio.current = null;
     };
-  }, [trackTitle, activeMixLabel, startPlayback]);
+  }, [trackTitle, activeMixLabel, startPlayback, comparing]);
   const addressedFeedback = useMemo(() => {
     if (!version?.addressed_comment_id) return null;
     for (const mix of track.versions) {
@@ -712,6 +715,23 @@ export default function Workspace({
     otherMixes.find((v) => v.id === comparisonId) ||
     otherMixes.find((v) => v.id === track.current_version_id) ||
     otherMixes[0];
+  function openComparison(event) {
+    const element = audio.current;
+    if (!element) return;
+    const entryTime = element.currentTime;
+    element.pause();
+    // Pin the review clock as its output buffer drains after pausing.
+    if (element.readyState >= 1) element.currentTime = entryTime;
+    auditionStart.current = entryTime;
+    event.currentTarget.focus();
+    setModal("compare");
+  }
+  function closeComparison() {
+    const element = audio.current;
+    if (element && Math.abs(element.currentTime - auditionStart.current) > .01)
+      element.currentTime = auditionStart.current;
+    setModal(null);
+  }
   function compareMix() {
     if (!compareTarget || !audio.current) return;
     // A second swap can happen before the incoming audio has loaded.
@@ -1487,7 +1507,10 @@ export default function Workspace({
                         onTimeUpdate={(e) =>
                           setTime(e.currentTarget.currentTime)
                         }
-                        onPlay={() => setPlaying(true)}
+                        onPlay={event => {
+                          if (comparing) event.currentTarget.pause();
+                          else setPlaying(true);
+                        }}
                         onPause={() => setPlaying(false)}
                         onEnded={() => setPlaying(false)}
                         onError={() =>
@@ -1629,7 +1652,15 @@ export default function Workspace({
                         </section>
                       )}
                     </div>
-                    {compareTarget && (
+                    {!shared && compareTarget && (
+                      <div className="mix-compare audition-entry">
+                        <span>Compare at {preciseTime(time)}</span>
+                        <button type="button" className="button secondary" onClick={openComparison}>
+                          Compare mixes
+                        </button>
+                      </div>
+                    )}
+                    {shared && compareTarget && (
                       <div className="mix-compare">
                         <span>Compare at {formatTime(time)}</span>
                         {otherMixes.length > 1 && (
@@ -1958,6 +1989,11 @@ export default function Workspace({
           <Icon name="check" size={17} />
           {toast}
         </div>
+      )}
+      {comparing && !shared && compareTarget && (
+        <MixComparison key={version.id} Dialog={Modal} track={track} version={version}
+          firstB={compareTarget} sourceA={audioUrl(version)} initialTime={auditionStart.current}
+          volume={volume} guest={guest} onClose={closeComparison} />
       )}
       {modal === "project-link" && !guest && !shared && currentProject && (
         <ProjectLinkDialog key={projectId} Dialog={Modal} project={currentProject} hosted={hosted}

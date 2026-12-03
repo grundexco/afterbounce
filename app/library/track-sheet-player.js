@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { preciseTime } from "../../lib/hook-range";
+import WaveformSeek from "./waveform-seek";
 import { guestAudio } from "../../lib/guest-library.mjs";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
 import { feedbackMixLabel, formatCueTime } from "../../lib/review-queue.mjs";
@@ -190,12 +190,6 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime }) {
     return () => { transport.actions.delete(id); };
   }, [transport, id, track, version]);
 
-  const peaks = version?.peaks;
-  const waveform = useMemo(() => peaks?.map((peak, index) => {
-    const height = Math.max(0.75, Math.min(1, peak) * 16);
-    return "M" + (index + 0.5) + " " + (17 - height) + "v" + (height * 2);
-  }).join(" "), [peaks]);
-
   if (!version) return null;
   const loading = state.phase === "loading";
   const engaged = loading || state.phase === "playing";
@@ -225,16 +219,8 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime }) {
           {engaged ? <path d="M5.5 4h3.3v12H5.5zm5.7 0h3.3v12h-3.3z" /> : <path d="M5.5 3.6 16.6 10 5.5 16.4z" />}
         </svg>
       </button>
-      <label className="sheet-player-wave">
-        <svg viewBox={"0 0 " + (peaks?.length || 1) + " 34"} preserveAspectRatio="none" aria-hidden="true">
-          <path d={waveform} />
-          <path d={waveform} className="sheet-player-wave-played" />
-        </svg>
-        <input type="range" min="0" max={duration} step={step} value={shownTime}
-          aria-describedby={descriptionId} aria-label={"Seek latest mix of " + track.title}
-          aria-valuetext={preciseTime(shownTime) + " of " + preciseTime(duration)}
-          onChange={handleSeek} />
-      </label>
+      <WaveformSeek peaks={version.peaks} duration={duration} step={step} time={shownTime}
+        descriptionId={descriptionId} label={"Seek latest mix of " + track.title} onChange={handleSeek} />
       <span className="sheet-player-clock" aria-hidden="true">
         {formatCueTime((state.phase === "idle" && !primed) || state.phase === "ended" ? duration : shownTime)}
       </span>
