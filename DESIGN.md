@@ -57,6 +57,8 @@ On December 1 we opened a musician’s public [untitled] project, peeled its cov
 
 The guest import surface uses original sleeve artwork, a full-width audio drop target and short hover feedback. Desktop and phone checks led to a vertical ledger on narrow screens and explicit keyboard focus when drilling into a mix and returning. [Taste Skill](https://www.tasteskill.dev/)
 
+Uppy reports successful and failed files separately and supports retrying individual files. Afterbounce uses that pattern in its existing audio scan queue. The producer can save playable files, inspect the first failed row, and see how many tracks reached the chosen collection. Completed rows stay in the receipt throughout recovery. [Uppy’s upload results and retries](https://uppy.io/docs/uppy/#upload)
+
 ## Choosing a visualizer look
 
 Cascade’s reel shows a producer moving from a beat drop area to a grid of visual looks. Its Portraits page describes previewing beat-reactive vertical videos before export. Seeing the choices together makes it easier to decide what suits a track. [Original reel](https://www.instagram.com/reel/DgY8F-XBaYv/) · [Cascade](https://getcascade.net/)
