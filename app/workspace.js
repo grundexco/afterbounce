@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -194,7 +195,7 @@ async function networkApi(url, method = "GET", data) {
 function Modal({ title, onClose, children }) {
   const ref = useRef();
   const titleId = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current,
       previous = document.activeElement;
     el.showModal();
@@ -563,10 +564,18 @@ export default function Workspace({
     const first = tracks.findLast((t) => p.track_ids.includes(t.id));
     return first ? <Cover track={first} small /> : <FolderIcon size={25} />;
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (loading || modal || !focusDestination.current) return;
+    const request = focusDestination.current;
+    const initialFocus = document.activeElement;
     const frame = requestAnimationFrame(() => {
-      const { row, queueRow, cue, handoff, approval } = focusDestination.current || {};
+      if (focusDestination.current !== request) return;
+      // A listener can already be typing or tabbing in the newly opened view.
+      if (document.activeElement !== initialFocus && document.activeElement !== document.body) {
+        focusDestination.current = null;
+        return;
+      }
+      const { row, queueRow, cue, handoff, approval } = request;
       const cueButton = cue && document.getElementById("note-cue-" + cue);
       // Resolved feedback becomes visible on the render that opens its history.
       if (cue && cue === reviewCue?.id && !cueButton) return;

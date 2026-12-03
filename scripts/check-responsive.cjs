@@ -52,10 +52,23 @@ async function guestChecks(page) {
   await sweep(page, "upload with a selected file", add);
   await add.click();
   await page.getByRole("heading", { name: trackTitle, exact: true }).waitFor();
+  // Choose search as soon as the library opens, before deferred navigation focus.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const search = document.querySelector('input[aria-label="Search library"]');
+      if (!search) return;
+      observer.disconnect();
+      search.focus();
+    });
+    observer.observe(document.querySelector("main"), { childList: true, subtree: true });
+  });
   await button(page, "Guest library").click();
 
   const search = page.getByLabel("Search library", { exact: true });
-  await search.fill("Rel");
+  await search.waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.ok(await search.evaluate(el => el === document.activeElement), "Returning to the library took focus away from search");
+  await page.keyboard.type("Rel");
   const row = page.getByRole("button", { name: /Relay/ });
   for (const size of sizes) {
     await resize(page, size, "populated library");
