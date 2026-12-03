@@ -18,6 +18,9 @@ export function TrackSheetPlayback({ guest, children, audioBase = "/api/audio/",
     audio, guest, audioBase, sequence, current: null, actions: sequence ? new Map() : null, intent: 0,
   }), [guest, audioBase, sequence]);
   useImperativeHandle(playbackRef, () => ({
+    getSnapshot() {
+      return transport.current?.getSnapshot() ?? null;
+    },
     getTime(mixId) {
       return transport.current?.id === mixId ? transport.current.getTime() : null;
     },
@@ -133,6 +136,11 @@ function openPreview(transport, track, version, publish, start, position) {
   const session = {
     id: version.id,
     getTime() { return pendingSeek ?? (el.readyState >= 1 ? el.currentTime : state.time); },
+    getSnapshot() {
+      if (state.phase === "error") return null;
+      const time = state.phase === "ended" ? state.time : session.getTime();
+      return { trackId: track.id, mixId: version.id, time };
+    },
     seek,
     playFrom(seconds) {
       seek(seconds);
@@ -185,6 +193,10 @@ export function TrackSheetPlayer({ track, version, descriptionId, cueTime, playe
   const [state, setState] = useState(idle);
   const id = version?.id;
   useImperativeHandle(playerRef, () => ({
+    restorePaused(seconds) {
+      if (!version || !Number.isFinite(seconds) || transport.current) return;
+      openPreview(transport, track, version, setState, false, Math.max(0, Math.min(seconds, version.duration)));
+    },
     playFrom(seconds) {
       if (!version || !Number.isFinite(seconds) || seconds < 0 || seconds >= version.duration) return;
       if (transport.current?.id === id && state.phase !== "error") {

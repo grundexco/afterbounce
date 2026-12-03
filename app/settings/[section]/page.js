@@ -89,7 +89,7 @@ export default async function SettingsPage({ params, searchParams }) {
       );
   }
   return (
-    <SettingsShell viewer={viewer} current={path}>
+    <SettingsShell viewer={viewer} current={path} returnId={recovery ? null : query.workspace}>
       {content}
     </SettingsShell>
   );

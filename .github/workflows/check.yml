@@ -45,6 +45,7 @@ jobs:
           node scripts/check-mix-compare.cjs http://127.0.0.1:3259 chromium
           node scripts/check-import-recovery.cjs http://127.0.0.1:3259 chromium
           node scripts/check-project-order.cjs http://127.0.0.1:3259 chromium
+          node scripts/check-settings-return.cjs http://127.0.0.1:3259 chromium
       - name: Check project link sharing in a disposable producer workspace
         run: |
           export AFTERBOUNCE_DATA_DIR="$(mktemp -d "$RUNNER_TEMP/afterbounce-library.XXXXXX")"

@@ -1,3 +1,5 @@
+import SettingsBack from "./settings-back";
+import { settingsReturnId } from "../../lib/settings-return.mjs";
 import PrivateSession from "../private-session";
 import "./settings.css";
 
@@ -8,8 +10,13 @@ const destinations = [
   ["/settings/subscription", "Subscription"],
 ];
 
-export default function SettingsShell({ viewer, current, children }) {
+export default function SettingsShell({ viewer, current, returnId, children }) {
   const guest = viewer.mode === "guest";
+  const params = new URLSearchParams();
+  if (guest) params.set("guest", "1");
+  const token = settingsReturnId(returnId);
+  if (token) params.set("workspace", token);
+  const query = params.size ? "?" + params : "";
   const content = (
     <div className="preferences">
       <header className="preferences-bar">
@@ -26,16 +33,14 @@ export default function SettingsShell({ viewer, current, children }) {
           </span>
           afterbounce<span className="brand-dot">.</span>
         </a>
-        <a className="preferences-back" href={guest ? "/try" : "/"}>
-          ← Back to library
-        </a>
+        <SettingsBack owner={viewer.account?.id || viewer.mode} token={token} />
       </header>
       <div className="preferences-body">
         <nav className="preferences-nav" aria-label="Workspace preferences">
           {destinations.map(([path, name]) => (
             <a
               key={path}
-              href={path + (guest ? "?guest=1" : "")}
+              href={path + query}
               aria-current={current === path ? "page" : undefined}
             >
               {name}

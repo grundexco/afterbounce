@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatCueTime, reviewQueue } from "../../lib/review-queue.mjs";
 import { TrackSheetPlayback, TrackSheetPlayer } from "./track-sheet-player";
 import "./producer-track-sheet.css";
@@ -59,11 +59,12 @@ function MoreNotes({ notes, renderNote, returnNoteId }) {
   );
 }
 
-function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, returnNoteId }) {
+function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, returnNoteId, restoredPlayer }) {
   const [expanded, setExpanded] = useState(false);
   const historyId = useId();
   const titleId = useId();
-  const player = useRef(null);
+  const ownPlayer = useRef(null);
+  const player = restoredPlayer || ownPlayer;
   const latest = track.versions.find((mix) => mix.id === track.current_version_id);
   const approved = track.versions.find((mix) => mix.id === track.approved_version_id);
   const notes = useMemo(() => reviewQueue([track]), [track]);
@@ -138,12 +139,19 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, retu
   );
 }
 
-export default function ProducerTrackSheet({ tracks, projects, guest, renderCover, onOpenMix, onOpenNote, returnNoteId }) {
+export default function ProducerTrackSheet({ tracks, projects, guest, renderCover, onOpenMix, onOpenNote, returnNoteId, playbackRef, restoredPreview }) {
+  const restoredPlayer = useRef(null);
+  // A settings return is a single seek. Polls, filter changes and later mixes
+  // must never restart a previous preview or interrupt a producer's new one.
+  useLayoutEffect(() => {
+    if (restoredPreview) restoredPlayer.current?.restorePaused(restoredPreview.time);
+  }, [restoredPreview]);
   return (
-    <TrackSheetPlayback guest={guest}>
+    <TrackSheetPlayback guest={guest} playbackRef={playbackRef}>
       <ul role="list" className="producer-track-sheet" aria-label="Producer track sheet">
         {tracks.map((track) => (
           <TrackChannel key={track.id} track={track} project={projects.find((p) => p.track_ids.includes(track.id))}
+            restoredPlayer={restoredPreview?.trackId === track.id && restoredPreview.mixId === track.current_version_id ? restoredPlayer : null}
             renderCover={renderCover} onOpenMix={onOpenMix} onOpenNote={onOpenNote} returnNoteId={returnNoteId} />
         ))}
       </ul>

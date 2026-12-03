@@ -40,6 +40,7 @@ import {
   rememberLibraryView,
   clearLibraryViews,
 } from "../lib/library-view.mjs";
+import { readSettingsReturn, saveSettingsReturn, workspaceReturnHref } from "../lib/settings-return.mjs";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
@@ -296,6 +297,9 @@ export default function Workspace({
     compareResume = useRef(null),
     auditionStart = useRef(0);
   const activeLocation = useRef("");
+  const returnedPosition = useRef(null);
+  const sheetPlayback = useRef(null);
+  const [restoredPreview, setRestoredPreview] = useState(null);
   const [sheetOrigin, setSheetOrigin] = useState(null);
   const focusDestination = useRef(null);
   const collectionHeading = useRef(null);
@@ -420,6 +424,20 @@ export default function Workspace({
           }, "", activeLocation.current);
           return;
         }
+        const resume = new URLSearchParams(window.location.search).get("resume");
+        const place = readSettingsReturn(owner, resume);
+        if (resume !== null) {
+          window.history.replaceState({
+            ...window.history.state,
+            afterbounceSheetOrigin: place?.sheetOrigin || null,
+            afterbounceReviewRow: place?.reviewRow || null,
+          }, "", workspaceReturnHref(owner, place));
+          returnedPosition.current = place;
+          setRestoredPreview(place?.sheetPreview || null);
+        } else if (event) {
+          returnedPosition.current = null;
+          setRestoredPreview(null);
+        }
         const previousOrigin = noteScope.current?.trackId && noteScope.current.sheetOrigin;
         const state = window.history.state;
         activeLocation.current = window.location.href;
@@ -434,10 +452,10 @@ export default function Workspace({
         const returning = !search.get("track") && previousOrigin?.folder === folder &&
           previousOrigin.view === view ? previousOrigin : null;
         setSheetOrigin(search.get("track") ? state?.afterbounceSheetOrigin || null : returning);
-        if (event || cue) {
+        if (event || cue || place) {
           focusDestination.current = {
-            row: returning?.trackId || noteScope.current?.trackId,
-            queueRow: lastReviewRow.current,
+            row: returning?.trackId || place?.sheetPreview?.trackId || noteScope.current?.trackId,
+            queueRow: originRow || lastReviewRow.current,
             cue,
           };
         }
@@ -515,7 +533,7 @@ export default function Workspace({
     if (!reviewCue) return;
     setActiveNoteId(reviewCue.id);
     const el = audio.current;
-    if (el?.readyState >= 1) {
+    if (el?.readyState >= 1 && returnedPosition.current?.mix !== version.id) {
       el.currentTime = Math.min(reviewCue.time, el.duration);
       setTime(el.currentTime);
     }
@@ -551,15 +569,33 @@ export default function Workspace({
       e.altKey ||
       e.button > 0
     )
-      return;
+      return false;
     if (note && !window.confirm("Leave without saving your note?")) {
       e.preventDefault();
-      return;
+      return false;
     }
     leavingNotes.current = true;
+    return true;
+  }
+  function leaveForPreferences(event) {
+    if (!guardLeave(event)) return;
+    const token = saveSettingsReturn(owner, {
+      project: projectId, view: filter, track: track?.id, mix: version?.id,
+      note: reviewNoteId, fromMix: fromMixId,
+      time: audio.current?.readyState >= 1 ? audio.current.currentTime : null,
+      sheetOrigin, reviewRow: lastReviewRow.current,
+      sheetPreview: sheetPlayback.current?.getSnapshot(),
+    });
+    if (token) {
+      const destination = new URL(event.currentTarget.href);
+      destination.searchParams.set("workspace", token);
+      event.currentTarget.href = destination.href;
+    }
   }
   function writeLocation(folder, view, item, mix, replace = false, cue = null, fromMix = null) {
     if (shared) return;
+    returnedPosition.current = null;
+    setRestoredPreview(null);
     const url = new URL(window.location.href);
     for (const [key, value] of Object.entries({
       project: folder,
@@ -753,9 +789,11 @@ export default function Workspace({
   function restoreComparison(event) {
     const resume = compareResume.current;
     if (!resume || resume.id !== version.id) {
-      if (reviewCue) {
+      const place = returnedPosition.current;
+      const position = place?.mix === version.id && place.time !== null ? place.time : reviewCue?.time;
+      if (position != null) {
         const el = event.currentTarget;
-        el.currentTime = Math.min(reviewCue.time, version.duration);
+        el.currentTime = Math.min(position, version.duration, Number.isFinite(el.duration) ? el.duration : version.duration);
         setTime(el.currentTime);
       }
       return;
@@ -988,6 +1026,7 @@ export default function Workspace({
     account: hosted ? account : null,
     onShared: () => openCollection("", "shared"),
     onNavigate: guardLeave,
+    onPreferences: leaveForPreferences,
     allowSignOut: () =>
       !note || window.confirm("Sign out and discard your unsent note?"),
     onSignedOut: () => {
@@ -1343,6 +1382,8 @@ export default function Workspace({
                   <ReviewQueueRows entries={reviewEntries} onOpen={openReviewNote} />
                 ) : (
                   <ProducerTrackSheet
+                    playbackRef={sheetPlayback}
+                    restoredPreview={restoredPreview}
                     tracks={filtered}
                     guest={guest}
                     projects={projectId ? [] : projects}

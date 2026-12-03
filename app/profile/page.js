@@ -10,9 +10,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Profile — Afterbounce" };
 
 export default async function ProfilePage({ searchParams }) {
+  const query = await searchParams;
   const viewer = await settingsViewer(
     "/profile",
-    (await searchParams).guest === "1",
+    query.guest === "1",
   );
   let profile = blankProfile(
     viewer.account?.displayName ||
@@ -53,7 +54,7 @@ export default async function ProfilePage({ searchParams }) {
       };
   }
   return (
-    <SettingsShell viewer={viewer} current="/profile">
+    <SettingsShell viewer={viewer} current="/profile" returnId={query.workspace}>
       <ProfileEditor
         mode={viewer.mode}
         canSignIn={hasPublicConfig()}

@@ -67,6 +67,7 @@ export default function AccountMenu({
   onClearGuest,
   onShared,
   onNavigate,
+  onPreferences,
   allowSignOut,
   onSignedOut,
 }) {
@@ -229,7 +230,7 @@ export default function AccountMenu({
               <a
                 {...item}
                 href={guest ? "/profile?guest=1" : "/profile"}
-                onClick={onNavigate}
+                onClick={onPreferences}
               >
                 <MenuIcon name="profile" />
                 <span>Producer profile</span>
@@ -239,7 +240,7 @@ export default function AccountMenu({
                 href={
                   guest ? "/settings/appearance?guest=1" : "/settings/account"
                 }
-                onClick={onNavigate}
+                onClick={onPreferences}
               >
                 <MenuIcon name="settings" />
                 <span>Settings</span>
