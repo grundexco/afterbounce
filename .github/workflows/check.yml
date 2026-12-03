@@ -6,6 +6,33 @@ permissions:
   contents: read
 
 jobs:
+  database:
+    name: Database migrations and permissions
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: afterbounce_ci
+          POSTGRES_PASSWORD: local-ci-only
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d afterbounce_ci"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations and run database assertions
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          export LC_ALL=C
+          for file in tests/fixtures/supabase-catalog.sql supabase/migrations/*.sql tests/*.sql; do
+            echo "Checking $file"
+            docker exec -i "$POSTGRES_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d afterbounce_ci < "$file"
+          done
+
   verify:
     runs-on: ubuntu-latest
     steps:

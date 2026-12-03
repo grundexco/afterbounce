@@ -317,6 +317,7 @@ test(
       "/lib/profile-image-client.mjs",
       "/lib/hosted-validation.mjs",
       "/lib/recipe-validation.mjs",
+      "/lib/visualizer-styles.mjs",
     ]);
     const server = createServer(async (req, res) => {
       if (req.url === "/report") {
