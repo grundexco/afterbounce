@@ -313,6 +313,8 @@ export default function Workspace({
   const activeLocation = useRef("");
   const returnedPosition = useRef(null);
   const sheetPlayback = useRef(null);
+  // History entries carry the visit ID. The recording and clock stay in this document.
+  const sheetVisit = useRef(null);
   const [restoredPreview, setRestoredPreview] = useState(null);
   const [sheetOrigin, setSheetOrigin] = useState(null);
   const focusDestination = useRef(null);
@@ -438,8 +440,22 @@ export default function Workspace({
       if (sequence === loadSequence.current) setLoading(false);
     }
   }, [api, shareToken, shared]);
+  const restoreNoteAudition = useCallback(async visit => {
+    if (!visit.preview) return;
+    const { trackId, mixId } = visit.preview;
+    // Another tab can publish a revision between library polls. Check the owner’s
+    // current mix before allowing the library player to request any recording.
+    try {
+      const current = await api("tracks/" + trackId);
+      if (sheetVisit.current === visit && current.current_version_id === mixId)
+        setRestoredPreview(visit.preview);
+    } catch {
+      // The track may be gone or offline. The library stays available to play manually.
+    }
+  }, [api]);
   useEffect(() => {
     if (!shared) {
+      sheetVisit.current = null;
       const params = new URLSearchParams(window.location.search);
       const readLocation = (event, fromHistory = false) => {
         if (event && window.history.state?.afterbounceResumeGallery) return;
@@ -495,7 +511,19 @@ export default function Workspace({
         const originRow = view === "review" && state?.afterbounceReviewRow;
         const returning = !search.get("track") && previousOrigin?.folder === folder &&
           previousOrigin.view === view ? previousOrigin : null;
-        setSheetOrigin(search.get("track") ? state?.afterbounceSheetOrigin || null : returning);
+        const detailOrigin = state?.afterbounceSheetOrigin;
+        const visit = sheetVisit.current;
+        if (visit && event) {
+          if (returning?.visitId === visit.id && state?.afterbounceSheetVisit === visit.id) {
+            restoreNoteAudition(visit);
+          } else if (search.get("track") && detailOrigin?.visitId === visit.id && sheetPlayback.current) {
+            // Forward into the same note captures any new audition made since Back.
+            sheetVisit.current = { id: visit.id, preview: sheetPlayback.current.getSnapshot() };
+          } else {
+            sheetVisit.current = null;
+          }
+        }
+        setSheetOrigin(search.get("track") ? detailOrigin || null : returning);
         if (tile) {
           focusDestination.current = null;
         } else if (event || cue || studioNote || place) {
@@ -554,7 +582,7 @@ export default function Workspace({
         window.removeEventListener("storage", storageChanged);
       };
     }
-  }, [shared, owner, guest, hosted]);
+  }, [shared, owner, guest, hosted, restoreNoteAudition]);
   useEffect(() => {
     let active = true;
     let timer;
@@ -647,6 +675,7 @@ export default function Workspace({
       return false;
     }
     leavingNotes.current = true;
+    sheetVisit.current = null;
     if (galleryOrigin || window.history.state?.afterbounceGalleryOrigin) {
       const state = { ...window.history.state };
       if (galleryOrigin) state.afterbounceGalleryOrigin = galleryOrigin;
@@ -690,16 +719,23 @@ export default function Workspace({
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
+    if (!item) sheetVisit.current = null;
     if (url.href !== window.location.href) {
       // Carry the originating control on this detail entry through mix changes and reloads.
       const previous = window.history.state?.afterbounceSheetOrigin;
       let state = null;
       if (item && view === "review") {
+        sheetVisit.current = null;
         state = { afterbounceReviewRow: lastReviewRow.current };
       } else if (item && browsing && cue) {
-        state = { afterbounceSheetOrigin: { folder, view, trackId: item, noteId: cue } };
+        const visitId = crypto.randomUUID();
+        sheetVisit.current = { id: visitId, preview: sheetPlayback.current?.getSnapshot() ?? null };
+        window.history.replaceState({ ...window.history.state, afterbounceSheetVisit: visitId }, "");
+        state = { afterbounceSheetOrigin: { folder, view, trackId: item, noteId: cue, visitId } };
       } else if (item && previous?.trackId === item && previous.folder === folder && previous.view === view) {
         state = { afterbounceSheetOrigin: previous };
+      } else {
+        sheetVisit.current = null;
       }
       window.history[replace ? "replaceState" : "pushState"](state, "", url);
     }
@@ -791,6 +827,13 @@ export default function Workspace({
     setPlaying(false);
     writeLocation(folder, view, null, null);
     return true;
+  }
+  function returnToSheetNote() {
+    const visit = sheetVisit.current;
+    if (!openCollection(projectId, filter) || !visit || sheetOrigin?.visitId !== visit.id) return;
+    sheetVisit.current = visit;
+    window.history.replaceState({ ...window.history.state, afterbounceSheetVisit: visit.id }, "");
+    restoreNoteAudition(visit);
   }
   function followFiledTrack(folder) {
     if (folder !== projectId) setOptions(readLibraryView(owner, folder, filter));
@@ -1113,7 +1156,7 @@ export default function Workspace({
     (c) => showResolved || !c.resolved,
   );
   const backToSheet = !shared && !browsing && sheetOrigin && (
-    <button type="button" className="feedback-link" onClick={() => openCollection(projectId, filter)}>
+    <button type="button" className="feedback-link" onClick={returnToSheetNote}>
       Back to track {trackLayout}
     </button>
   );
