@@ -293,6 +293,7 @@ export default function Workspace({
     noteScope = useRef(null),
     compareResume = useRef(null);
   const activeLocation = useRef("");
+  const [sheetOrigin, setSheetOrigin] = useState(null);
   const focusDestination = useRef(null);
   const collectionHeading = useRef(null);
   const librarySearch = useRef(null);
@@ -371,6 +372,7 @@ export default function Workspace({
     trackId: track?.id,
     body: note,
     reviewNoteId,
+    sheetOrigin,
   };
   const refresh = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -408,11 +410,14 @@ export default function Workspace({
           noteScope.current?.body &&
           !window.confirm("Discard the unsent note and leave this mix?")
         ) {
-          window.history.pushState(
-            { afterbounceReviewRow: lastReviewRow.current }, "", activeLocation.current,
-          );
+          window.history.pushState({
+            afterbounceReviewRow: lastReviewRow.current,
+            afterbounceSheetOrigin: noteScope.current.sheetOrigin,
+          }, "", activeLocation.current);
           return;
         }
+        const previousOrigin = noteScope.current?.trackId && noteScope.current.sheetOrigin;
+        const state = window.history.state;
         activeLocation.current = window.location.href;
         if (event) setModal(null);
         const search = new URLSearchParams(window.location.search);
@@ -421,15 +426,18 @@ export default function Workspace({
           ? search.get("view")
           : "all";
         const cue = search.get("mix") && search.get("track") && search.get("note");
-        const originRow = view === "review" && window.history.state?.afterbounceReviewRow;
+        const originRow = view === "review" && state?.afterbounceReviewRow;
+        const returning = !search.get("track") && previousOrigin?.folder === folder &&
+          previousOrigin.view === view ? previousOrigin : null;
+        setSheetOrigin(search.get("track") ? state?.afterbounceSheetOrigin || null : returning);
         if (event || cue) {
           focusDestination.current = {
-            row: noteScope.current?.trackId,
+            row: returning?.trackId || noteScope.current?.trackId,
             queueRow: lastReviewRow.current,
             cue,
           };
         }
-        if (originRow || cue) lastReviewRow.current = originRow || cue;
+        if (view === "review" && (originRow || cue)) lastReviewRow.current = originRow || cue;
         setReviewNoteId(cue);
         setFromMixId(search.get("fromMix"));
         setProjectId(folder);
@@ -561,10 +569,19 @@ export default function Workspace({
       else url.searchParams.delete(key);
     }
     if (url.href !== window.location.href) {
-      // Preserve the queue entry across a detour to another mix and a reload.
-      const state = item && view === "review" ? { afterbounceReviewRow: lastReviewRow.current } : null;
+      // Carry the originating control on this detail entry through mix changes and reloads.
+      const previous = window.history.state?.afterbounceSheetOrigin;
+      let state = null;
+      if (item && view === "review") {
+        state = { afterbounceReviewRow: lastReviewRow.current };
+      } else if (item && browsing && cue) {
+        state = { afterbounceSheetOrigin: { folder, view, trackId: item, noteId: cue } };
+      } else if (item && previous?.trackId === item && previous.folder === folder && previous.view === view) {
+        state = { afterbounceSheetOrigin: previous };
+      }
       window.history[replace ? "replaceState" : "pushState"](state, "", url);
     }
+    if (item) setSheetOrigin(window.history.state?.afterbounceSheetOrigin || null);
     activeLocation.current = url.href;
   }
   function projectSleeve(p) {
@@ -580,6 +597,7 @@ export default function Workspace({
       // A listener can already be typing or tabbing in the newly opened view.
       if (document.activeElement !== initialFocus && document.activeElement !== document.body) {
         focusDestination.current = null;
+        if (browsing) setSheetOrigin(null);
         return;
       }
       const { row, queueRow, cue, handoff, approval } = request;
@@ -587,7 +605,8 @@ export default function Workspace({
       // Resolved feedback becomes visible on the render that opens its history.
       if (cue && cue === reviewCue?.id && !cueButton) return;
       const destination = browsing && !shared
-        ? (filter === "review" && queueRow && (document.getElementById("review-row-" + queueRow) ||
+        ? (sheetOrigin && document.getElementById("sheet-note-" + sheetOrigin.noteId)) ||
+          (filter === "review" && queueRow && (document.getElementById("review-row-" + queueRow) ||
             document.querySelector(".review-row"))) ||
           (row && document.getElementById("library-row-" + row)) ||
           collectionHeading.current
@@ -597,10 +616,11 @@ export default function Workspace({
       if (destination) {
         destination.focus();
         focusDestination.current = null;
+        if (browsing) setSheetOrigin(null);
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [browsing, shared, projectId, selected, version?.id, reviewCue?.id, reviewNoteId, showResolved, loading, modal, filter]);
+  }, [browsing, shared, projectId, selected, version?.id, reviewCue?.id, reviewNoteId, showResolved, loading, modal, filter, sheetOrigin]);
   function adjustView(changes) {
     const next = { ...options, ...changes };
     setOptions(next);
@@ -609,10 +629,11 @@ export default function Workspace({
   function openCollection(folder = "", view = "all", nextOptions) {
     if (note && !window.confirm("Discard the unsent note and leave this mix?"))
       return false;
+    const sameParent = !browsing && folder === projectId && view === filter;
+    if (!sameParent || nextOptions) setSheetOrigin(null);
     focusDestination.current = {
-      queueRow: !browsing && view === "review" ? lastReviewRow.current : null,
-      row:
-        !browsing && folder === projectId && view === filter ? selected : null,
+      queueRow: sameParent && view === "review" ? lastReviewRow.current : null,
+      row: sameParent ? selected : null,
     };
     setBrowsing(true);
     setProjectId(folder);
@@ -621,7 +642,6 @@ export default function Workspace({
     setVersionId(null);
     setReviewNoteId(null);
     setFromMixId(null);
-    const sameParent = !browsing && folder === projectId && view === filter;
     const restored = nextOptions || (sameParent ? options : folder ? readLibraryView(owner, folder, view) : defaultView);
     setOptions(restored);
     rememberLibraryView(owner, folder, view, restored);
@@ -674,7 +694,7 @@ export default function Workspace({
     if (note && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
     if (browsing || cue) focusDestination.current = { cue };
-    if (browsing && !shared && cue) lastReviewRow.current = cue;
+    if (browsing && !shared) lastReviewRow.current = filter === "review" ? cue : null;
     setReviewNoteId(cue);
     setFromMixId(fromMix);
     compareResume.current = atPosition;
@@ -865,6 +885,11 @@ export default function Workspace({
   const mixCount = projectTracks.reduce((n, t) => n + t.versions.length, 0);
   const visibleNotes = (version?.comments || []).filter(
     (c) => showResolved || !c.resolved,
+  );
+  const backToSheet = !shared && !browsing && sheetOrigin && (
+    <button type="button" className="feedback-link" onClick={() => openCollection(projectId, filter)}>
+      Back to track sheet
+    </button>
   );
   const reviewing = filter === "review";
   const reviewEntries = useMemo(
@@ -1289,6 +1314,7 @@ export default function Workspace({
                     projects={projectId ? [] : projects}
                     onOpenMix={choose}
                     onOpenNote={openReviewNote}
+                    returnNoteId={sheetOrigin?.noteId}
                     renderCover={(t) => <Cover track={t} small />}
                   />
                 )}
@@ -1750,6 +1776,7 @@ export default function Workspace({
                         Notes on <strong>{activeMixLabel}</strong> · click a
                         timestamp to hear the moment.
                       </p>
+                      {!reviewCue && backToSheet}
                       {returnMix && (
                         <button
                           type="button"
@@ -1787,6 +1814,7 @@ export default function Workspace({
                                   <span>{date(c.created_at)}</span>
                                 </div>
                                 <p id={"note-text-" + c.id}>{c.body}</p>
+                                {c.id === reviewCue?.id && backToSheet}
                                 {!!c.resolved && (
                                   <small className="resolved-label">
                                     Resolved

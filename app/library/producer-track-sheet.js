@@ -14,7 +14,7 @@ function SheetNote({ entry, onOpen }) {
   const source = ordinal(track, mix);
   const time = formatCueTime(note.time);
   return (
-    <button type="button" className="sheet-note" onClick={() => onOpen(entry)}>
+    <button type="button" className="sheet-note" id={"sheet-note-" + note.id} onClick={() => onOpen(entry)}>
       <span className="sheet-note-context">
         <span className="sheet-note-cue"><span className="review-sr-only">Open note at </span>{time}</span>
         <span className="sheet-note-source">{source} · {mix.id === track.current_version_id ? "Latest" : "Earlier recording"}</span>
@@ -25,18 +25,18 @@ function SheetNote({ entry, onOpen }) {
   );
 }
 
-function MoreNotes({ notes, onOpen }) {
-  const [open, setOpen] = useState(false);
+function MoreNotes({ notes, onOpen, returnNoteId }) {
+  const [open, setOpen] = useState(() => !!returnNoteId && notes.slice(1).some(({ note }) => note.id === returnNoteId));
   const remaining = notes.length - 1;
   return (
-    <details className="sheet-more-notes" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="sheet-more-notes" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{remaining} more {remaining === 1 ? "note" : "notes"}</summary>
       {open && notes.slice(1).map((entry) => <SheetNote key={entry.note.id} entry={entry} onOpen={onOpen} />)}
     </details>
   );
 }
 
-function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote }) {
+function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote, returnNoteId }) {
   const [expanded, setExpanded] = useState(false);
   const historyId = useId();
   const titleId = useId();
@@ -72,7 +72,7 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote }) {
           {notes.length ? notes.length + (notes.length === 1 ? " open note" : " open notes") : "No open notes"}
         </span>
         {notes.length > 0 && <SheetNote entry={notes[0]} onOpen={onOpenNote} />}
-        {notes.length > 1 && <MoreNotes notes={notes} onOpen={onOpenNote} />}
+        {notes.length > 1 && <MoreNotes notes={notes} onOpen={onOpenNote} returnNoteId={returnNoteId} />}
       </div>
 
       <div className="sheet-versions">
@@ -110,13 +110,13 @@ function TrackChannel({ track, project, renderCover, onOpenMix, onOpenNote }) {
   );
 }
 
-export default function ProducerTrackSheet({ tracks, projects, guest, renderCover, onOpenMix, onOpenNote }) {
+export default function ProducerTrackSheet({ tracks, projects, guest, renderCover, onOpenMix, onOpenNote, returnNoteId }) {
   return (
     <TrackSheetPlayback guest={guest}>
       <ul role="list" className="producer-track-sheet" aria-label="Producer track sheet">
         {tracks.map((track) => (
           <TrackChannel key={track.id} track={track} project={projects.find((p) => p.track_ids.includes(track.id))}
-            renderCover={renderCover} onOpenMix={onOpenMix} onOpenNote={onOpenNote} />
+            renderCover={renderCover} onOpenMix={onOpenMix} onOpenNote={onOpenNote} returnNoteId={returnNoteId} />
         ))}
       </ul>
     </TrackSheetPlayback>
