@@ -51,3 +51,24 @@
   .shared-shell .transport:not(:has(.note-at-time)) .volume { display: flex; }
   .shared-shell .volume input { min-height: 28px; }
 }
+.brief-earlier { display:grid; gap:8px; padding:12px; border-inline-start:3px solid var(--mint); background:var(--panel); overflow-wrap:anywhere; }
+.brief-earlier small, .brief-decision p { color:var(--muted); font-size:13px; }
+.brief-earlier p { font-size:15px; line-height:1.45; }
+.brief-earlier time { color:var(--mint); font-variant-numeric:tabular-nums; font-weight:600; }
+.brief-earlier button { justify-self:start; white-space:normal; }
+.brief-cues .brief-list-compare { display:block; min-height:36px; border:0; padding:4px; color:var(--mint); font-weight:600; font-size:13px; }
+.brief-check, .brief-decision { display:grid; gap:10px; min-width:0; }
+.brief-check h3 { font-size:18px; }
+.brief-check .audition-track { display:none; }
+.brief-check .audition-note p { display:block; overflow:visible; }
+.brief-decision { border-top:1px solid var(--line); padding-top:12px; }
+.brief-decision > div { display:flex; flex-wrap:wrap; gap:8px; }
+.brief-decision .button,.brief-earlier .button { min-height:44px; }
+.brief-check h3:focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+@media (max-width: 480px) {
+  .brief-check .audition { gap:10px; }
+  .brief-check .audition-sides { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .brief-check .audition-sides button { min-height:54px; gap:5px; padding:7px; }
+  .brief-check .audition-sides button + button { border-inline-start:1px solid var(--line); }
+  .brief-check .audition-source { overflow-wrap:anywhere; }
+}

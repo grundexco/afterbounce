@@ -29,7 +29,7 @@ export default function MixComparison({ Dialog, track, version, entry, sourceA, 
   );
 }
 
-function ComparisonPlayer({ track, version, choice, otherMixes, onChoose, note, initialTime, sourceA, volume, guest }) {
+export function ComparisonPlayer({ track, version, choice, otherMixes, onChoose, note, initialTime, sourceA, volume, guest, showTimeline = true, afterTransport = null }) {
   const [loadedId, setLoadedId] = useState(null);
   const [sourceError, setSourceError] = useState("");
   const [state, setState] = useState({ side: "a", time: initialTime, playing: false, matchState: "off" });
@@ -167,7 +167,7 @@ function ComparisonPlayer({ track, version, choice, otherMixes, onChoose, note, 
               player.current.seek(Number(event.currentTarget.value));
             }} />
           <span className="audition-clock" aria-hidden="true">{preciseTime(position)}</span>
-          {ready && active.comments.length > 0 && (
+          {showTimeline && ready && active.comments.length > 0 && (
             <TimelineComments key={active.id} comments={active.comments} duration={active.duration}
               playbackTime={position} formatTime={formatNoteTime} browsable
               sourceLabel={state.side.toUpperCase() + " · " + numberOf(track.versions, active)}
@@ -177,6 +177,7 @@ function ComparisonPlayer({ track, version, choice, otherMixes, onChoose, note, 
               }} />
           )}
         </div>
+        {afterTransport}
         <label className="audition-match">
           <input type="checkbox" checked={state.matchState === "measuring" || state.matchState === "ready"}
             disabled={!ready} onChange={event => player.current.setMatching(event.target.checked)} />

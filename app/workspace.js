@@ -20,6 +20,7 @@ import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
 import MixSequence from "./review/mix-sequence";
 import RevisionBrief from "./review/revision-brief";
+import { linkedComparisonTarget } from "../lib/revision-brief.mjs";
 import "./review/review-room.css";
 import MixComparison from "./mix-comparison";
 import TrackShareDialog from "./share/track-share-dialog";
@@ -919,7 +920,7 @@ export default function Workspace({
     otherMixes[0];
   function openComparison(event, note = null) {
     const element = audio.current;
-    const target = note ? latestOtherMix : compareTarget;
+    const target = note ? linkedComparisonTarget(note, returnMix, latestOtherMix) : compareTarget;
     if (!element || !target) return;
     const entryTime = readPlayhead();
     element.pause();
@@ -1058,9 +1059,10 @@ export default function Workspace({
     if (el.paused) startPlayback(el);
   }
   const activeNote = version?.comments.find((c) => c.id === activeNoteId);
-  const compareNoteAction = !shared && activeNote && latestOtherMix && (
+  const noteTarget = linkedComparisonTarget(activeNote, returnMix, latestOtherMix);
+  const compareNoteAction = !shared && activeNote && noteTarget && (
     <button type="button" className="cue-compare" onClick={event => openComparison(event, activeNote)}>
-      Compare this note with latest
+      {noteTarget.id === track.current_version_id ? "Compare this note with latest" : "Compare this note with " + feedbackMixLabel(track.versions, noteTarget)}
     </button>
   );
 
@@ -2508,7 +2510,9 @@ export default function Workspace({
       )}
       {modal === "brief" && !shared && track && version && (
         <Modal title="Revision brief" onClose={() => setModal(null)}>
-          <RevisionBrief track={track} version={version} onOpen={(mix, cue) => {
+          <RevisionBrief track={track} version={version} guest={guest} volume={volume}
+            onCheck={() => audio.current?.pause()}
+            onResolve={(mix, cue) => setSheetNoteResolved({track, mix, note: cue}, true)} onOpen={(mix, cue) => {
             if (choose(track, mix.id, null, cue.id)) setModal(null);
           }} />
         </Modal>
