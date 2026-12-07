@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exportHook, recordingFormat } from "../../lib/export-hook.js";
 
-export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl }) {
+export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl, onRecording }) {
   const [format, setFormat] = useState(null);
   const [job, setJob] = useState(null);
   const [message, setMessage] = useState("");
@@ -30,6 +30,7 @@ export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl }) 
     if (!format || !sourceUrl || dirty || active.current) return;
     const controller = new AbortController();
     active.current = controller;
+    onRecording?.(true);
     pausePreview();
     setMessage("");
     const label = recipe.name + " · save " + recipe.revision;
@@ -64,6 +65,7 @@ export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl }) 
       );
     } finally {
       active.current = null;
+      onRecording?.(false);
       setJob(null);
     }
   }

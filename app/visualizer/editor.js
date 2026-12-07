@@ -7,6 +7,8 @@ import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api"
 import ExportPanel from "./export-panel";
 import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
+import LookAudition from "./look-audition";
+import {auditionLooks, auditionPassage, auditionSettings} from "../../lib/look-audition.mjs";
 import StyleSample from "./style-sample";
 import useHookAuditionLayout from "./use-hook-audition-layout";
 import { feedbackMixLabel } from "../../lib/review-queue.mjs";
@@ -295,6 +297,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [animate, setAnimate] = useState(false),
     [rangeEditing, setRangeEditing] = useState({}),
     [rangeEpoch, setRangeEpoch] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [lookSession, setLookSession] = useState(null), [lookChoice, setLookChoice] = useState("current");
+  const lookCanvas = useRef(null), lookTrigger = useRef(null);
   const playbackRequest = useRef(null);
   const audio = useRef(null),
     canvas = useRef(null),
@@ -313,9 +318,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     !!draft &&
     (JSON.stringify(draft) !== baseline ||
       Object.values(rangeEditing).some(Boolean));
-  const previewStart = auditionMix ? 0 : draft?.start;
-  const previewEnd = auditionMix ? version?.duration : draft?.end;
-  latest.current = { draft, loop: !auditionMix && loop, playing, animate };
+  const previewStart = lookSession?.start ?? (auditionMix ? 0 : draft?.start);
+  const previewEnd = lookSession?.end ?? (auditionMix ? version?.duration : draft?.end);
+  latest.current = { draft, loop: !!lookSession || (!auditionMix && loop), playing, animate };
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const root = document.documentElement;
@@ -442,6 +447,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           setBaseline(JSON.stringify(initial));
           setTime(initial.start);
           setAuditionMix(false);
+          setLookSession(null);
           setLoading(false);
         }
       } catch (e) {
@@ -519,6 +525,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }, []);
   useEffect(() => {
     if (!canvas.current || !draft || !version) return;
+    const settings = lookSession ? auditionSettings(draft.settings, lookChoice) : draft.settings;
+    const [w, h] = frameSizes[settings.aspect];
+    // The compact monitor shares the media element, analyser and single render loop.
+    const scale = lookSession ? Math.min(1, 576 / Math.max(w, h)) : 1;
+    const width = Math.round(w * scale), height = Math.round(h * scale);
     let frame, lastDraw = -Infinity;
     const draw = () => {
       const el = audio.current,
@@ -545,8 +556,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       if (lastDraw !== -Infinity && (!latest.current.animate || now - lastDraw < 1000 / 30 - 1)) return;
       lastDraw = now;
       const live = latest.current.animate && el && !el.paused;
-      const [width, height] = frameSizes[d.settings.aspect];
-      const c = canvas.current;
+      const c = lookSession ? lookCanvas.current : canvas.current;
       if (!c) return;
       if (c.width !== width || c.height !== height) {
         c.width = width;
@@ -558,14 +568,14 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         time: latest.current.animate
           ? (el?.currentTime ?? previewStart)
           : previewStart,
-        ...(live && readFrame.current ? readFrame.current(el.currentTime, d.settings.response === "dynamic") : {}),
-        settings: d.settings,
+        ...(live && readFrame.current ? readFrame.current(el.currentTime, settings.response === "dynamic") : {}),
+        settings,
         progress: !latest.current.animate ? 0 : Math.max(
           0,
           Math.min(
             1,
-            ((el?.currentTime ?? previewStart) - previewStart) /
-              (previewEnd - previewStart),
+            ((el?.currentTime ?? previewStart) - (lookSession ? d.start : previewStart)) /
+              (lookSession ? d.end - d.start : previewEnd - previewStart),
           ),
         ),
       });
@@ -576,6 +586,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     draft,
     playing,
     playing ? null : time,
+    lookSession, lookChoice,
     animate,
     previewStart,
     previewEnd,
@@ -589,6 +600,25 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   function appearance(fields) {
     setDraft((d) => ({ ...d, settings: { ...d.settings, ...fields } }));
     setNotice("");
+  }
+  function openLookAudition() {
+    if (focusInvalidHookTime()) return;
+    const origin = audio.current?.currentTime ?? time;
+    const range = auditionPassage(draft, version.duration, version.peaks, origin);
+    pausePreview();
+    setLookChoice("current");
+    setLookSession({...range, origin});
+    seek(range.start);
+  }
+  function finishLookAudition(keep) {
+    pausePreview();
+    seek(lookSession.origin);
+    if (keep && auditionLooks[lookChoice]) {
+      appearance(auditionLooks[lookChoice].settings);
+      setNotice("Look applied. Your hook and frame are unchanged.");
+    }
+    setLookSession(null);
+    requestAnimationFrame(() => lookTrigger.current?.focus({preventScroll:true}));
   }
   function seek(position) {
     if (audio.current) audio.current.currentTime = position;
@@ -790,6 +820,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   const adjusted = transfer && (transfer.previous.start !== transfer.proposed.start || transfer.previous.end !== transfer.proposed.end);
   const barLengths = barPresets(version.bpm, version.duration);
   const previewLabel = auditionMix ? "full mix" : "hook";
+  const lookSettings = lookSession ? auditionSettings(draft.settings, lookChoice) : null;
   return (
     <main className="visualizer-studio">
       {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
@@ -817,8 +848,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           const request = playbackRequest.current;
           // WebKit can dispatch an old ended event after a manual pause or seek.
           if (!request || !el.ended) return;
-          if (loop && !auditionMix && !document.hidden) {
-            el.currentTime = draft.start;
+          if (latest.current.loop && !document.hidden) {
+            el.currentTime = previewStart;
             el.play().catch(() => {
               if (playbackRequest.current === request) {
                 playbackRequest.current = null;
@@ -973,7 +1004,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 <span>Full mix</span>
               </label>
             </div>
-            <span>{draft.settings.aspect} / AUDIO REACTIVE</span>
+            <button className="button secondary look-launch" ref={lookTrigger} disabled={saving || exporting || !revisedUrl} onClick={openLookAudition} aria-haspopup="dialog">Audition looks</button>
           </div>
           <div
             className={
@@ -1345,6 +1376,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               dirty={dirty}
               recipe={saved}
               pausePreview={pausePreview}
+              onRecording={setExporting}
             />
           )}
           {!saved && (
@@ -1354,6 +1386,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           )}
         </aside>
       </div>
+      {lookSession && <LookAudition session={lookSession} canvas={lookCanvas} choice={lookChoice}
+        lookName={visualizerStyles[lookSettings.style]?.name || "Current look"}
+        settings={lookSettings} changed={Boolean(auditionLooks[lookChoice] &&
+          Object.entries(auditionLooks[lookChoice].settings).some(([key,value]) => draft.settings[key] !== value))}
+        onChoose={setLookChoice} onFinish={finishLookAudition} playing={playing} play={play}
+        replay={() => { seek(lookSession.start); if (!playbackRequest.current) play(); }}
+        time={time} volume={volume} setVolume={setVolume} animate={animate} error={error} />}
       <footer className="studio-footer">
         <span>Made for MIS325.</span>
         <span>{hosted ? "Private library" : guest ? "Guest library" : "Local library"}</span>
