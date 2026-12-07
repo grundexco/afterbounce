@@ -42,3 +42,12 @@
   .producer-shell .detail .track-tools-trigger { margin-inline-start: auto; }
   .sequence-rows button { flex-basis: 106px; }
 }
+.shared-shell .player > .transport:first-child { margin: 0 0 12px; }
+.shared-shell .transport .volume { margin-inline-start: auto; }
+@media (max-width: 600px) {
+  .sequence-rows[data-short] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .sequence-rows[data-short] button { width: 100%; max-width: none; gap: 6px; padding: 7px 6px; }
+  .sequence-rows[data-short] button:only-child { grid-column: 1/-1; }
+  .shared-shell .transport:not(:has(.note-at-time)) .volume { display: flex; }
+  .shared-shell .volume input { min-height: 28px; }
+}

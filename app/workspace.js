@@ -1240,6 +1240,40 @@ export default function Workspace({
     destination?.focus();
   }, [version]);
 
+  const transportControls = version && (
+    <div className="transport">
+      <button
+        className="play-button"
+        aria-label={playing ? "Pause" : "Play"}
+        onClick={togglePlay}
+      >
+        <Icon name={playing ? "pause" : "play"} size={20} />
+      </button>
+      <span className="time">
+        {formatTime(time)}{" "}
+        <span>/ {formatTime(version.duration)}</span>
+      </span>
+      {canComment && <button
+        className="button note-at-time"
+        onClick={beginTimedNote}
+      >
+        <Icon name="chat" size={16} />
+        Note at {formatTime(time)}
+      </button>}
+      <label className="volume">
+        <Icon name="volume" size={16} />
+        <input
+          aria-label="Volume"
+          type="range"
+          min="0"
+          max="1"
+          step=".05"
+          value={volume}
+          onChange={(e) => setVolume(Number(e.target.value))}
+        />
+      </label>
+    </div>
+  );
   const identity = {
     photo,
     name: displayName,
@@ -1790,6 +1824,7 @@ export default function Workspace({
                     {linkMessage && <p className="version-banner" role="status">{linkMessage}</p>}
                     <MixSequence track={track} version={version} shared={shared} onChoose={id => choose(track, id)} />
                     <div className="player">
+                      {shared && transportControls}
                       <div className="mix-display">
                         <div className="player-header">
                           <span>
@@ -1887,38 +1922,7 @@ export default function Workspace({
                           )}
                         </section>
                       )}
-                      <div className="transport">
-                        <button
-                          className="play-button"
-                          aria-label={playing ? "Pause" : "Play"}
-                          onClick={togglePlay}
-                        >
-                          <Icon name={playing ? "pause" : "play"} size={20} />
-                        </button>
-                        <span className="time">
-                          {formatTime(time)}{" "}
-                          <span>/ {formatTime(version.duration)}</span>
-                        </span>
-                        {canComment && <button
-                          className="button note-at-time"
-                          onClick={beginTimedNote}
-                        >
-                          <Icon name="chat" size={16} />
-                          Note at {formatTime(time)}
-                        </button>}
-                        <label className="volume">
-                          <Icon name="volume" size={16} />
-                          <input
-                            aria-label="Volume"
-                            type="range"
-                            min="0"
-                            max="1"
-                            step=".05"
-                            value={volume}
-                            onChange={(e) => setVolume(Number(e.target.value))}
-                          />
-                        </label>
-                      </div>
+                      {!shared && transportControls}
                       {version.change_note && (
                         <section className="mix-handoff" aria-label="What changed">
                           <MixSectionHeading>What changed</MixSectionHeading>

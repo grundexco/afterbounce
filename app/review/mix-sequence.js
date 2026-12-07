@@ -15,7 +15,7 @@ export default function MixSequence({ track, version, shared, onChoose }) {
   const mixes = [...track.versions].reverse();
   return <div className="mix-sequence" role="group" aria-label="Mix history">
     <div className="sequence-caption"><strong>Mix history</strong><span>{mixes.length} {mixes.length === 1 ? "recording" : "recordings"}</span></div>
-    <div className="sequence-rows" ref={strip}>{mixes.map((v, i) => {
+    <div className="sequence-rows" data-short={mixes.length <= 4 || undefined} ref={strip}>{mixes.map((v, i) => {
       const count = shared ? v.comments.length : v.comments.filter(n => !n.resolved).length;
       return <button type="button" key={v.id} aria-pressed={v.id === version.id}
         onClick={() => onChoose(v.id)}>

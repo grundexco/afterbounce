@@ -690,7 +690,7 @@
 }
 .library-demo {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 18px;
-  padding: 16px 20px; margin-bottom: 18px; border: 1px solid var(--control-line); border-radius: 7px;
+  padding: 16px 20px; margin: 0 clamp(18px, 3vw, 48px) 18px; border: 1px solid var(--control-line); border-radius: 7px;
   background: #20352e; color: #f0eee4; text-decoration: none;
 }
 .library-demo:hover { background: #253e35; }
