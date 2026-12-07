@@ -1,0 +1,44 @@
+/* Source selection stays with the waveform, including on a shared link. */
+.mix-sequence { margin: 0 0 16px; padding-block: 12px 4px; border-top: 1px solid var(--line); }
+.sequence-caption, .brief-rule { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; }
+.sequence-caption strong, .brief-rule strong { color: var(--text); }
+.sequence-rows { display: flex; gap: 2px; overflow-x: auto; padding: 6px 2px 3px; }
+.sequence-rows button { flex: 1 0 112px; max-width: 240px; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 9px; padding: 6px 10px; text-align: left; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid var(--line); }
+.sequence-rows button:hover { background: var(--panel); }
+.sequence-rows button[aria-pressed="true"] { background: var(--darkmint); border-color: var(--mint); color: var(--text); }
+.take-no { font: 500 11px/1 ui-monospace, monospace; color: var(--mint); }
+.take-lines { display: grid; gap: 3px; min-width: 0; }
+.take-lines strong { font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
+.take-lines small { color: var(--muted); font-size: 11px; }
+.track-tools-trigger { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; min-height: 44px; color: var(--muted); font-size: 12px; }
+.track-tools-trigger span { letter-spacing: 1px; }
+.track-tools-trigger:hover, .track-tools :is(button,a):hover, .brief-cues button:hover { background: var(--panel); color: var(--text); }
+.track-tools, .revision-brief { display: grid; min-width: 0; gap: 14px; }
+.track-tools { gap: 0; }
+.track-tools p, .brief-intro, .brief-help, .brief-empty { font-size: 14px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.track-tools p { padding-bottom: 12px; }
+.track-tools :is(a,button) { display: grid; gap: 3px; text-align: left; color: var(--text); border-top: 1px solid var(--line); text-decoration: none; padding: 12px 4px; font-size: 15px; font-weight: 600; }
+.track-tools :is(button,a) span { color: var(--muted); font-size: 12px; font-weight: 400; }
+.brief-source { display: grid; gap: 6px; color: var(--text); font-weight: 600; font-size: 13px; }
+.brief-source select { min-height: 44px; width: 100%; max-width: 100%; font: inherit; font-size: 16px; background: var(--surface); color: var(--text); border: 1px solid var(--control-line); border-radius: 5px; padding-inline: 8px; }
+.brief-cues { margin: -6px 0 0; padding: 0; list-style: none; max-height: 32vh; overflow-y: auto; }
+.brief-cues button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 14px; width: 100%; min-height: 44px; padding: 12px 4px; text-align: left; border-top: 1px solid var(--line); color: var(--text); }
+.brief-cues button > span { overflow-wrap: anywhere; white-space: pre-line; }
+.brief-cues time { color: var(--mint); font: 600 13px/1.5 ui-monospace, monospace; }
+.brief-cues small { display: block; color: var(--muted); margin-bottom: 3px; }
+.brief-exports { display: flex; gap: 8px; flex-wrap: wrap; }
+.brief-exports button, .detail .track-actions .button { min-height: 44px; }
+.brief-help { font-size: 12px; }
+.track-tools-trigger:focus-visible, .sequence-rows button:focus-visible, .track-tools :is(button,a):focus-visible, .brief-cues button:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+.shared-shell:has(.detail) .workspace-grid { margin-top: clamp(14px,3vw,36px); }
+.shared-shell .detail .track-title h1 { font-size: clamp(28px,4.2vw,52px); line-height: 1.04; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.shared-shell .detail .track-intro { margin-bottom: 8px; }
+.shared-shell .detail .track-actions { margin: 0 0 15px; }
+.detail .track-title .eyebrow { font-size: 10px; letter-spacing: .12em; }
+@media (max-width: 600px) {
+  .detail .track-tools-trigger { align-self: start; }
+  .producer-shell .detail .track-intro { flex-wrap: wrap; gap: 8px 14px; }
+  .producer-shell .detail .track-title { flex-basis: 55%; }
+  .producer-shell .detail .track-tools-trigger { margin-inline-start: auto; }
+  .sequence-rows button { flex-basis: 106px; }
+}

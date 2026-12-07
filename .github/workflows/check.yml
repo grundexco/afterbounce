@@ -140,6 +140,7 @@ jobs:
           curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
             --output /dev/null http://127.0.0.1:3260/
           export NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules"
+          node scripts/check-revision-brief.cjs http://127.0.0.1:3260
           node scripts/check-project-link.cjs http://127.0.0.1:3260 chromium
           node scripts/check-listener-cue.cjs http://127.0.0.1:3260 chromium
           node scripts/check-track-sharing.cjs http://127.0.0.1:3260 chromium

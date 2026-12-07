@@ -456,7 +456,8 @@ async function check(browser, origin, engine, hookControlsOnly) {
   await page.getByLabel("Loading library").waitFor({ state: "hidden" });
   const original = await upload(page, originalAudio, false);
   const title = "Night Orchard (East room private playback cut) — Synths, spring reverb, alt bass and strings — Terrace rough session print.";
-  await button(page, "Edit track details").click();
+  await button(page, "Track tools").click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Edit track details/ }).click();
   const details = page.getByRole("dialog");
   await details.getByLabel("Track title").fill(title);
   await button(details, "Save details").click();

@@ -18,6 +18,9 @@ import ProducerTrackSheet, { TrackLayoutPicker } from "./library/producer-track-
 import { feedbackMixLabel, formatCueTime as formatTime, formatNoteTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
+import MixSequence from "./review/mix-sequence";
+import RevisionBrief from "./review/revision-brief";
+import "./review/review-room.css";
 import MixComparison from "./mix-comparison";
 import TrackShareDialog from "./share/track-share-dialog";
 import TimelineComments from "./share/timeline-comments";
@@ -355,7 +358,7 @@ export default function Workspace({
     ? workspacePath("/guest-copy/" + track.id, { mix: version.id })
     : null;
   const canComment = !shared || track?.allow_comments !== false;
-  const MixSectionHeading = shared ? "h3" : "h2";
+  const MixSectionHeading = "h2";
   let linkMessage = linkTarget?.message;
   if (linkTarget?.mix && version) {
     if (version.id !== linkTarget.mix)
@@ -1420,7 +1423,7 @@ export default function Workspace({
             )}
           </div>
         </header>
-        {(!track || shared) && (
+        {!track && (
           <div className={shared ? "page-heading" : "page-heading collection-page-heading"}>
             <div className="collection-heading">
               {currentProject && (
@@ -1486,12 +1489,13 @@ export default function Workspace({
         )}
         {showDemo && guest && browsing && !projectId && filter === "all" && (
           <a className="library-demo" href="/demo/studio">
-            <span className="library-demo-icon"><Icon name="play" size={19} /></span>
-            <span>
+            <span className="library-demo-sleeve" aria-hidden="true"><i>AB</i></span>
+            <span className="library-demo-copy">
+              <small>Listening edition <span aria-hidden="true">/</span> 01</small>
               <strong>Melody to master</strong>
-              <small>Demo project · 4 mixes</small>
+              <span>Hear one track grow from a melody to the final master.</span>
             </span>
-            <span className="library-demo-action">Open demo <span aria-hidden="true">↗</span></span>
+            <span className="library-demo-action">Open demo <span aria-hidden="true">↗</span><small>4 mixes · Listen only</small></span>
           </a>
         )}
         {!loading && !shared && browsing && !projectId && filter === "all" && projects.length > 0 && (
@@ -1680,7 +1684,7 @@ export default function Workspace({
                 <div className="track-intro">
                   <Cover track={track} />
                   <div className="track-title">
-                    <div className="eyebrow">{activeMixLabel}</div>
+                    <div className="eyebrow">{shared ? "Listening room" : "Producer workspace"} <span aria-hidden="true">/</span> Mix {track.versions.length - track.versions.indexOf(version)}</div>
                     {!shared && (
                       <button
                         className="track-folder"
@@ -1691,7 +1695,7 @@ export default function Workspace({
                       </button>
                     )}
                     {shared ? (
-                      <h2>{track.title}</h2>
+                      <h1>{track.title}</h1>
                     ) : (
                       <h1 ref={mixHeading} tabIndex={-1}>
                         {track.title}
@@ -1732,14 +1736,8 @@ export default function Workspace({
                     </div>
                   </div>
                   {!shared && (
-                    <button
-                      className="icon-button edit-button"
-                      title="Edit track details"
-                      aria-label="Edit track details"
-                      onClick={() => setModal("edit")}
-                    >
-                      <Icon name="edit" size={18} />
-                    </button>
+                    <button type="button" className="track-tools-trigger" aria-haspopup="dialog"
+                      onClick={() => setModal("track-tools")}><span aria-hidden="true">•••</span> Track tools</button>
                   )}
                 </div>
                 <div className="track-actions">
@@ -1760,8 +1758,9 @@ export default function Workspace({
                         <Icon name="upload" size={17} />
                         Upload revision
                       </button>
+                      <button className="button secondary" aria-haspopup="dialog" onClick={() => setModal("brief")}>Revision brief</button>
                       <a
-                        className="button secondary"
+                        className="button quiet"
                         href={studioLink(version.id, {
                           start: time.toFixed(2),
                         })}
@@ -1775,7 +1774,7 @@ export default function Workspace({
                       {!canComment ? "Listen-only link" : hosted ? "Listen and leave a timestamped note" : "Local link · opens on this Mac"}
                     </span>
                   )}
-                  {(!shared || track.downloads) && (
+                  {shared && track.downloads && (
                     <a
                       className="button quiet download-button"
                       href={audioUrl(version, true)}
@@ -1789,6 +1788,7 @@ export default function Workspace({
                 {version && (
                   <>
                     {linkMessage && <p className="version-banner" role="status">{linkMessage}</p>}
+                    <MixSequence track={track} version={version} shared={shared} onChoose={id => choose(track, id)} />
                     <div className="player">
                       <div className="mix-display">
                         <div className="player-header">
@@ -2009,31 +2009,6 @@ export default function Workspace({
                         if (choose(track, mixId)) focusDestination.current = { approval: true };
                       }}
                     />
-                    <div className="version-strip" role="group" aria-label="Mix history">
-                      <span className="section-label">MIX HISTORY</span>
-                      <div>
-                        {track.versions.map((v) => (
-                          <button
-                            className={
-                              "version-tab " +
-                              (version.id === v.id ? "active" : "")
-                            }
-                            key={v.id}
-                            aria-pressed={version.id === v.id}
-                            onClick={() => choose(track, v.id)}
-                          >
-                            {feedbackMixLabel(track.versions, v)}
-                            <small>
-                              {v.id === track.current_version_id && "Latest · "}
-                              {v.id === track.approved_version_id && "Approved · "}
-                              {shared
-                                ? v.comments.length + (v.comments.length === 1 ? " note" : " notes")
-                                : v.comments.filter((c) => !c.resolved).length + " open"}
-                            </small>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                     {!shared && (
                       <SavedVisualizers
                         key={track.id}
@@ -2510,6 +2485,24 @@ export default function Workspace({
               Accounts are available on the hosted site.
             </p>
           )}
+        </Modal>
+      )}
+      {modal === "track-tools" && !shared && track && version && (
+        <Modal title="Track tools" onClose={() => setModal(null)}>
+          <div className="track-tools">
+            <p>{track.title} · {activeMixLabel}</p>
+            <button onClick={() => setModal("edit")}>Edit track details <span>Title, tags and mix information</span></button>
+            <button onClick={() => setModal("file-track")}>Move to project <span>{filedUnder?.name || "Unfiled track"}</span></button>
+            <a href={audioUrl(version, true)} download={guest ? version.filename : undefined}>Download {version.label}<span>Original audio file</span></a>
+            <a href={"/settings/appearance" + (guest ? "?guest=1" : "")} onClick={leaveForPreferences}>Workspace appearance <span>Color, motion and visualizer defaults</span></a>
+          </div>
+        </Modal>
+      )}
+      {modal === "brief" && !shared && track && version && (
+        <Modal title="Revision brief" onClose={() => setModal(null)}>
+          <RevisionBrief track={track} version={version} onOpen={(mix, cue) => {
+            if (choose(track, mix.id, null, cue.id)) setModal(null);
+          }} />
         </Modal>
       )}
       {modal === "share" && !shared && !guest && track && version && (
