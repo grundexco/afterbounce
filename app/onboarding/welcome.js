@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLocalProducerName } from "../local-profile";
 import { workspaceDestination } from "../../lib/supabase/destination.js";
+import { replayBackLabel, replayReturnHref } from "../../lib/welcome-return.mjs";
 import { completeOnboarding, leaveOnboarding } from "./complete";
 import "./welcome.css";
 
@@ -19,7 +20,7 @@ function returnLabel(destination) {
     : "Continue to your library";
 }
 
-export default function Welcome({ account, next, replay = false }) {
+export default function Welcome({ account, next, workspace, replay = false }) {
   const localProfile = useLocalProducerName(!account);
   const [step, setStep] = useState(1);
   const [ready, setReady] = useState(false);
@@ -37,6 +38,7 @@ export default function Welcome({ account, next, replay = false }) {
   const nameInput = useRef(null);
   const navigated = useRef(false);
   const destination = workspaceDestination(next);
+  const returnTo = replay ? replayReturnHref(destination, workspace) : destination;
   const reviewingGuestTrack = destination.startsWith("/guest-copy/");
 
   useEffect(() => setReady(true), []);
@@ -110,8 +112,8 @@ export default function Welcome({ account, next, replay = false }) {
   return (
     <div className="welcome-flow">
       {replay && !saving && (
-        <a className="welcome-exit" href="/">
-          ← Back to library
+        <a className="welcome-exit" href={returnTo}>
+          ← Back to {replayBackLabel(destination)}
         </a>
       )}
       {account?.onboardingPending && !replay && (
@@ -288,7 +290,7 @@ export default function Welcome({ account, next, replay = false }) {
             <button
               type="button"
               disabled={saving}
-              onClick={() => finish(destination)}
+              onClick={() => finish(returnTo)}
             >
               {returnLabel(destination)} <span aria-hidden="true">→</span>
             </button>

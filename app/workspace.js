@@ -48,8 +48,8 @@ import {
   rememberLibraryView,
   clearLibraryViews,
 } from "../lib/library-view.mjs";
-import { readSettingsReturn, saveSettingsReturn, workspaceReturnHref } from "../lib/settings-return.mjs";
-import { workspacePath } from "../lib/supabase/destination.js";
+import { saveSettingsReturn, workspaceResumePlace, workspaceReturnHref } from "../lib/settings-return.mjs";
+import { onboardingPath, workspacePath } from "../lib/supabase/destination.js";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
@@ -474,9 +474,9 @@ export default function Workspace({
           }, "", activeLocation.current);
           return;
         }
-        const resume = new URLSearchParams(window.location.search).get("resume");
-        const place = readSettingsReturn(owner, resume);
-        if (resume !== null) {
+        const query = new URLSearchParams(window.location.search);
+        const place = query.has("resume") ? workspaceResumePlace(owner, query) : null;
+        if (query.has("resume")) {
           window.history.replaceState({
             ...window.history.state,
             afterbounceSheetOrigin: place?.sheetOrigin || null,
@@ -1301,6 +1301,10 @@ export default function Workspace({
     onShared: () => openCollection("", "shared"),
     onNavigate: guardLeave,
     onPreferences: leaveForPreferences,
+    guideHref: onboardingPath(workspaceReturnHref(owner, {
+      project: projectId, view: filter, track: track?.id, mix: version?.id,
+      note: reviewNoteId, fromMix: fromMixId,
+    }), true),
     allowSignOut: () =>
       !note || window.confirm("Sign out and discard your unsent note?"),
     onSignedOut: () => {

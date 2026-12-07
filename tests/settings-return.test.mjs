@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { clearLibraryViews } from "../lib/library-view.mjs";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import {
-  readSettingsReturn, saveSettingsReturn, settingsReturnId, workspaceReturnHref,
+  readSettingsReturn, saveSettingsReturn, settingsReturnId, workspaceReturnHref, workspaceResumePlace,
 } from "../lib/settings-return.mjs";
 
 class Storage {
@@ -72,4 +72,16 @@ test("incomplete routes and inaccessible storage fall back to the relevant libra
   assert.equal(settingsReturnId(["invalid"]), null);
   assert.equal(workspaceReturnHref("guest", { mix: "one", note: "eq", view: "other" }), "/try");
   assert.equal(workspaceReturnHref("producer", { project: "/external", start: "upload" }), "/");
+});
+
+test("a replay restores the clock only for a matching visit, source and owner", (t) => {
+  useStorage(t, "sessionStorage");
+  const token = saveSettingsReturn("local", { project: "p", track: "t", mix: "old", time: 3.25 });
+  const query = new URLSearchParams({ resume: token, project: "p", track: "t", mix: "old" });
+  assert.equal(workspaceResumePlace("local", query).time, 3.25);
+  assert.equal(workspaceResumePlace("other", query).time, null);
+  query.set("mix", "new");
+  assert.equal(workspaceResumePlace("local", query).mix, "new");
+  assert.equal(workspaceResumePlace("local", query).time, null);
+  assert.equal(workspaceResumePlace("local", new URLSearchParams({ resume: token })).time, 3.25);
 });

@@ -28,6 +28,7 @@ export default async function OnboardingPage({ searchParams }) {
       <Welcome
         account={account}
         next={next}
+        workspace={query.workspace}
         replay={replay && !account?.onboardingPending}
       />
     </AuthShell>
