@@ -1484,3 +1484,6 @@ html[data-mode="light"] {
   .hook-controls .range-dash { display: none; }
   .hook-controls :is(.hook-local-actions, .hook-presets) { grid-column: 1 / -1; }
 }
+
+.response-control { display: grid; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 600; }
+.response-control select { min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--control-line); border-radius: 6px; padding: 6px; font: inherit; font-size: 16px; color: var(--text); background: var(--surface); }

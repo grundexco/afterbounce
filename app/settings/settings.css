@@ -510,3 +510,9 @@ html[data-mode="light"] .palette-amber .palette-sample {
     outline-offset: -3px;
   }
 }
+
+.starting-intensity { display: grid; gap: 8px; min-width: 0; border: 0; margin: 24px 0 0; padding: 0; }
+.starting-intensity legend { margin-bottom: 8px; font-weight: 650; }
+.starting-intensity label { display: flex; gap: 12px; justify-content: space-between; font-size: 14px; }
+.starting-intensity input { min-height: 32px; width: 100%; accent-color: var(--mint); }
+.starting-intensity p { font-size: 13px; color: var(--muted); }

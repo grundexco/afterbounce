@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { audioFrames } from "../../lib/audio-response.mjs";
+import { newHookIntensity } from "../../lib/appearance.mjs";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
 import ExportPanel from "./export-panel";
@@ -298,9 +300,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     canvas = useRef(null),
     transport = useRef(null),
     context = useRef(null),
-    analyser = useRef(null),
-    buffer = useRef(null),
-    wave = useRef(null),
+    readFrame = useRef(null),
     latest = useRef(null),
     leaving = useRef(false),
     lastClock = useRef(0);
@@ -423,7 +423,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               edgeToEdge: true,
               palette: "sage",
               aspect: "9:16",
-              intensity: 0.55,
+              intensity: newHookIntensity(),
+              response: "dynamic",
               title: owner.title.slice(0, 80),
               subtitle: "",
               showTitle: true,
@@ -518,7 +519,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   }, []);
   useEffect(() => {
     if (!canvas.current || !draft || !version) return;
-    let frame;
+    let frame, lastDraw = -Infinity;
     const draw = () => {
       const el = audio.current,
         d = latest.current.draft;
@@ -539,10 +540,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           lastClock.current = performance.now();
         }
       }
-      if (analyser.current && el && !el.paused && latest.current.animate) {
-        analyser.current.getByteFrequencyData(buffer.current);
-        analyser.current.getByteTimeDomainData(wave.current);
-      }
+      if (latest.current.playing) frame = requestAnimationFrame(draw);
+      const now = performance.now();
+      if (lastDraw !== -Infinity && (!latest.current.animate || now - lastDraw < 1000 / 30 - 1)) return;
+      lastDraw = now;
+      const live = latest.current.animate && el && !el.paused;
       const [width, height] = frameSizes[d.settings.aspect];
       const c = canvas.current;
       if (!c) return;
@@ -556,14 +558,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         time: latest.current.animate
           ? (el?.currentTime ?? previewStart)
           : previewStart,
-        frequencyData:
-          latest.current.animate && el && !el.paused
-            ? buffer.current
-            : undefined,
-        timeData:
-          latest.current.animate && el && !el.paused ? wave.current : undefined,
+        ...(live && readFrame.current ? readFrame.current(el.currentTime, d.settings.response === "dynamic") : {}),
         settings: d.settings,
-        progress: Math.max(
+        progress: !latest.current.animate ? 0 : Math.max(
           0,
           Math.min(
             1,
@@ -572,7 +569,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           ),
         ),
       });
-      if (latest.current.playing) frame = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(frame);
@@ -674,20 +670,24 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     const request = Symbol();
     playbackRequest.current = request;
     try {
-      if (!context.current) {
-        const ac = new window.AudioContext();
-        context.current = ac;
-        const source = ac.createMediaElementSource(el),
-          an = ac.createAnalyser();
-        an.fftSize = 2048;
-        an.smoothingTimeConstant = 0.78;
-        source.connect(an);
-        an.connect(ac.destination);
-        analyser.current = an;
-        buffer.current = new Uint8Array(an.frequencyBinCount);
-        wave.current = new Uint8Array(an.fftSize);
-      }
-      await context.current.resume();
+      if (!context.current && window.AudioContext) {
+        // Resume before routing native audio. If analysis is unavailable, playback remains usable.
+        let ac;
+        try {
+          ac = new window.AudioContext();
+          await ac.resume();
+          if (playbackRequest.current !== request || audio.current !== el) { await ac.close(); return; }
+          const an = ac.createAnalyser();
+          const read = audioFrames(an);
+          an.connect(ac.destination);
+          ac.createMediaElementSource(el).connect(an);
+          context.current = ac;
+          readFrame.current = read;
+        } catch {
+          if (ac && ac.state !== "closed") await ac.close().catch(() => {});
+          setNotice("Audio analysis is unavailable. You can still play the mix.");
+        }
+      } else if (context.current) await context.current.resume();
       if (playbackRequest.current !== request || audio.current !== el) return;
       if (el.currentTime < previewStart || el.currentTime >= previewEnd - 0.05)
         seek(previewStart);
@@ -1194,6 +1194,42 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           <fieldset disabled={saving}>
             <legend className="appearance-legend">Appearance</legend>
             <div className="inspector-section">
+              <label className="response-control">Audio response
+                <select value={draft.settings.response || "classic"} onChange={e => appearance({ response: e.target.value })}>
+                  <option value="dynamic">Dynamic · emphasize hits</option>
+                  <option value="classic">Classic · smooth spectrum</option>
+                </select>
+              </label>
+              <label className="intensity-label" htmlFor="motion-intensity">
+                Motion intensity
+                <span>{Math.round(draft.settings.intensity * 100)}%</span>
+              </label>
+              <input
+                id="motion-intensity"
+                aria-label="Motion intensity"
+                type="range"
+                min="0"
+                max="1"
+                step=".05"
+                value={draft.settings.intensity}
+                onChange={(e) =>
+                  appearance({ intensity: Number(e.target.value) })
+                }
+              />
+              <div className="intensity-captions">
+                <span>Subtle</span>
+                <span>Expressive</span>
+              </div>
+            </div>
+            <label className="animate-setting">
+              <input
+                type="checkbox"
+                checked={animate}
+                onChange={(e) => setAnimate(e.target.checked)}
+              />
+              Animate preview
+            </label>
+            <div className="inspector-section">
               <h3>Motion style</h3>
               <div className="style-options">
                 {Object.entries(visualizerStyles).map(([id, s]) => (
@@ -1254,36 +1290,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 Edge-to-edge artwork
               </label>
             </div>
-            <div className="inspector-section">
-              <label className="intensity-label" htmlFor="motion-intensity">
-                Motion intensity
-                <span>{Math.round(draft.settings.intensity * 100)}%</span>
-              </label>
-              <input
-                id="motion-intensity"
-                aria-label="Motion intensity"
-                type="range"
-                min="0"
-                max="1"
-                step=".05"
-                value={draft.settings.intensity}
-                onChange={(e) =>
-                  appearance({ intensity: Number(e.target.value) })
-                }
-              />
-              <div className="intensity-captions">
-                <span>Subtle</span>
-                <span>Expressive</span>
-              </div>
-            </div>
-            <label className="animate-setting">
-              <input
-                type="checkbox"
-                checked={animate}
-                onChange={(e) => setAnimate(e.target.checked)}
-              />
-              Animate preview
-            </label>
             <details className="type-details">
               <summary>Titles & credits</summary>
               <label className="title-toggle">

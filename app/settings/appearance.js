@@ -113,6 +113,13 @@ export default function Appearance() {
           </small>
         </span>
       </label>
+      <fieldset className="starting-intensity" disabled={!ready}>
+        <legend>New visualizers</legend>
+        <label htmlFor="new-hook-intensity">Starting intensity <strong>{Math.round(value.intensity * 100)}%</strong></label>
+        <input id="new-hook-intensity" aria-label="Starting intensity" type="range" min="0" max="1" step=".05"
+          value={value.intensity} onChange={e => save({ ...value, intensity: Number(e.target.value) })} />
+        <p>Applies to new hooks on this browser. Saved visualizers keep their own settings.</p>
+      </fieldset>
       <p className="pref-result" role="status">
         {notice}
       </p>
