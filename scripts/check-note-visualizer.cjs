@@ -1,3 +1,4 @@
+const {tool,look}=require("./studio-tools.cjs");
 // Exercises the guest workspace using two browser contexts and generated PCM audio.
 const assert = require("node:assert/strict");
 const { createHash, randomUUID } = require("node:crypto");
@@ -17,6 +18,7 @@ async function addNote(page, time, body) {
 }
 
 async function assertRange(page, start, end) {
+  await tool(page,"Clip");
   const field = page.getByLabel("Hook start seconds");
   await field.waitFor();
   assert.equal(Number(await field.inputValue()), start);
@@ -130,8 +132,8 @@ async function check(browser, origin, engine) {
   assert.equal(noteReturn.searchParams.get("project"), projectId);
   assert.equal(noteReturn.searchParams.get("mix"), source);
   assert.equal(noteReturn.searchParams.get("returnNote"), noteUrl.searchParams.get("note"));
-  await page.getByRole("button", { name: /Halation/ }).click();
-  await page.getByLabel("Visualizer name").fill("Attack exposure");
+  await look(page,"Halation");
+  await tool(page,"Export");await page.getByLabel("Visualizer name").fill("Attack exposure");
   let warning;
   page.once("dialog", async dialog => {
     warning = dialog.message();
@@ -152,8 +154,8 @@ async function check(browser, origin, engine) {
   // Only the look changes. All three use the same hook, palette and source.
   for (const [style, name] of looks.slice(1)) {
     const previous = page.url();
-    await page.getByRole("button", { name: new RegExp(style) }).click();
-    await page.getByLabel("Visualizer name").fill(name);
+    await look(page,style);
+    await tool(page,"Export");await page.getByLabel("Visualizer name").fill(name);
     await button(page, "Save as a new visualizer").click();
     await page.waitForURL(url => url.href !== previous && url.searchParams.has("recipe"));
   }
@@ -182,7 +184,7 @@ async function check(browser, origin, engine) {
   await rail.getByRole("button", { name: /note at 0:06$/ }).click();
   await fromNote.click();
   await assertRange(page, 5.5, 6);
-  await page.getByLabel("Visualizer name").fill("Final sample");
+  await tool(page,"Export");await page.getByLabel("Visualizer name").fill("Final sample");
   await button(page, "Save visualizer").click();
   await page.waitForURL(url => url.searchParams.has("recipe"));
   await activate(backToNote);
@@ -222,7 +224,7 @@ async function check(browser, origin, engine) {
   await rail.getByRole("button", { name: /note at 0:00\.20/ }).click();
   await fromNote.click();
   await assertRange(page, 0, 0.375);
-  await page.getByLabel("Visualizer name").fill("Short transition");
+  await tool(page,"Export");await page.getByLabel("Visualizer name").fill("Short transition");
   await button(page, "Save visualizer").click();
   await page.waitForURL(url => url.searchParams.has("recipe"));
   await page.addInitScript(() => {
@@ -282,7 +284,7 @@ async function check(browser, origin, engine) {
   assert.equal(galleryReturn.searchParams.get("returnRecipe"), recipe);
   assert.equal(galleryReturn.searchParams.get("mix"), source);
   assert.equal(galleryReturn.searchParams.get("project"), projectId);
-  await page.getByRole("button", { name: /Halation/, pressed: true }).waitFor();
+  await tool(page,"Look");assert.equal(await page.getByLabel("Visual style").inputValue(),"halation");
   await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
   const digest = await page.locator("audio").evaluate(async el => {
     if (!el.currentSrc.startsWith("blob:")) throw new Error("Expected a local guest recording");
@@ -306,7 +308,7 @@ async function check(browser, origin, engine) {
   await backToGallery.waitFor();
 
   const name = page.getByLabel("Visualizer name");
-  await name.fill("Alternate exposure");
+  await tool(page,"Export");await name.fill("Alternate exposure");
   page.once("dialog", dialog => dialog.dismiss());
   await activate(backToGallery);
   assert.equal(await name.inputValue(), "Alternate exposure");
@@ -369,7 +371,7 @@ async function check(browser, origin, engine) {
   // preset and original mix from a more recent revision.
   for (const title of ["Dusk étude", "Afterimage", "Crossfade"]) {
     const previous = page.url();
-    await name.fill(title);
+    await tool(page,"Export");await name.fill(title);
     await button(page, "Save as a new visualizer").click();
     await page.waitForURL(url => url.href !== previous && url.searchParams.has("recipe"));
   }

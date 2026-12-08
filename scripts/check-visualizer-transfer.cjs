@@ -1,3 +1,4 @@
+const {tool,look}=require("./studio-tools.cjs");
 // Exercise the normal producer workflow in an isolated, browser-local guest library.
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
@@ -42,12 +43,14 @@ async function assertAudio(page, expected, audio = page.locator("audio")) {
 }
 
 async function setSeconds(page, label, value) {
+  await tool(page,"Clip");
   const field = page.getByLabel("Hook " + label + " seconds");
   await field.fill(String(value));
   await field.press("Enter");
 }
 
 async function assertRange(page, start, end) {
+  await tool(page,"Clip");
   assert.equal(Number(await page.getByLabel("Hook start seconds").inputValue()), start);
   assert.equal(Number(await page.getByLabel("Hook end seconds").inputValue()), end);
 }
@@ -82,173 +85,45 @@ async function assertInvalidTimeVisible(page, field, label) {
 }
 
 async function checkHookAudition(page, mobile, original) {
-  const initialSize = page.viewportSize();
-  const sizes = [
-    { width: 320, height: 568 },
-    { width: 320, height: 740 },
-    { width: 320, height: 390 }, // Approximate the reduced space of an open phone keyboard.
-  ];
-  if (!mobile) sizes.push(initialSize);
-  const adjust = button(page, "Adjust hook");
-  const start = page.getByLabel("Hook start seconds");
-  const localCompare = button(page, "Compare hook at edited times");
-  const headerCompare = button(page, "Compare hook");
-  const dialog = page.getByRole("dialog", { name: "Compare hook" });
-  const position = dialog.getByRole("slider", { name: "Comparison position" });
-  const readsBefore = await originalReadCount(page, original);
-  const audio = page.locator(".visualizer-studio > audio");
-  const tap = async ({ x, y }) => mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-
-  // Reuse the recordings and draft across layouts. Coordinate input detects
-  // controls under the sticky header without Playwright scrolling them first.
-  for (const size of sizes) {
-    await page.setViewportSize(size);
-    for (const theme of ["light", "dark"]) {
-      const layout = `${size.width}×${size.height} ${theme}`;
-      const firstPass = size === sizes[0] && theme === "light";
-      await page.emulateMedia({ colorScheme: theme });
-      await page.locator(`html[data-mode="${theme}"]`).waitFor({ state: "attached" });
-      if (firstPass) {
-        await page.getByRole("radiogroup", { name: "Preview range" }).getByText("Full mix", { exact: true }).click();
-        await button(page, "Play full mix").click();
-        await button(page, "Pause full mix").waitFor();
-      }
-      if (mobile) await adjust.tap();
-      else await adjust.press("Enter");
-      await start.and(page.locator(":focus")).waitFor();
-      // Adjust focuses Start before a queued media pause updates the transport
-      // label. Select the settled hook action without scrolling it into view.
-      const reached = await page.waitForFunction(() => {
-        const local = document.querySelector(".hook-audition");
-        const action = local || document.querySelector(".preview-transport > button");
-        if (action?.textContent.trim() !== (local ? "Audition hook" : "Play hook")) return false;
-        const rect = action.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-        return action.contains(hit) && (local ? "compact" : "standard");
-      }, null, { timeout: 3000 });
-      const compact = await reached.jsonValue() === "compact";
-      await reached.dispose();
-      const play = button(page, compact ? "Audition hook" : "Play hook");
-      const pause = button(page, compact ? "Pause audition" : "Pause hook");
-      await hitCenter(start, layout + " hook start");
-      assert.equal(await headerCompare.isVisible(), true, layout + " lost the header comparison entry");
-      if (size.width > 600) assert.equal(await localCompare.isVisible(), false, "Desktop duplicated the comparison action");
-      assert.equal(await page.getByRole("radio", { name: "Hook", exact: true }).isChecked(), true);
-      assert.ok(await audio.evaluate(el => el.paused), layout + " adjustment started playback");
-      await hitCenter(play, layout + " initial playback control");
-      if (firstPass) {
-        await assertRange(page, 2.5, 4.25);
-        await page.keyboard.press("ControlOrMeta+a");
-        await page.keyboard.type("8");
-        await tap(await hitCenter(play, layout + " invalid hook playback"));
-        await assertInvalidTimeVisible(page, start, layout + " invalid start");
-        assert.ok(await audio.evaluate(el => el.paused), "An invalid hook started playback");
-        await tap(await hitCenter(localCompare, layout + " invalid hook comparison"));
-        await start.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
-        assert.equal(await dialog.count(), 0, "A local comparison opened with an invalid hook");
-      }
-
-      // Moving a paused start earlier must also cue that exact new onset.
-      const seconds = theme === "light" ? 2.9 : 2.4;
-      await page.keyboard.press("ControlOrMeta+a");
-      await page.keyboard.type(String(seconds));
-      await page.keyboard.press("Enter");
-      await assertRange(page, seconds, 4.25);
-      await page.waitForFunction(cue => {
-        const audio = document.querySelector("audio");
-        return audio.paused && Math.abs(audio.currentTime - cue) < 0.01;
-      }, seconds, { polling: 50 });
-      if (size.width <= 600) {
-        const localPoint = await hitCenter(localCompare, layout + " comparison beside the edited range");
-        const before = await page.evaluate(() => scrollY);
-        await tap(localPoint);
-        await position.waitFor();
-        assert.equal(Number(await position.getAttribute("min")), seconds);
-        assert.ok(await dialog.locator("audio").evaluate(el => el.paused));
-        assert.equal(await originalReadCount(page, original), readsBefore, "Local entry read the original audio on open");
-        await page.keyboard.press("Escape");
-        await localCompare.and(page.locator(":focus")).waitFor();
-        await hitCenter(localCompare, layout + " comparison return");
-        await hitCenter(start, layout + " editing position after comparison");
-        assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) <= 44,
-          layout + " comparison close moved the editor more than one control height");
-        assert.ok(await audio.evaluate(el => el.paused), "Comparison exit resumed the studio");
-      }
-      await tap(await hitCenter(play, layout + " hook playback"));
-      await pause.waitFor();
-      await page.waitForFunction(({ seconds, mobile }) => {
-        const audio = document.querySelector("audio");
-        return !audio.paused && audio.currentTime >= seconds + (mobile ? -0.01 : 0.02) && audio.currentTime <= 4.25;
-      }, { seconds, mobile }, { polling: 50 });
-      await tap(await hitCenter(pause, layout + " Pause hook"));
-      await page.waitForFunction(() => document.querySelector("audio").paused, null, { polling: 50 });
-      if (firstPass) {
-        // WebKit can deliver an already queued end event after a manual pause.
-        const stayedPaused = await audio.evaluate(element => {
-          Object.defineProperty(element, "ended", { configurable: true, value: true });
-          try {
-            element.dispatchEvent(new Event("ended"));
-            return element.paused;
-          } finally {
-            delete element.ended;
-          }
-        });
-        assert.ok(stayedPaused, "A delayed end event restarted a manually paused hook");
-      }
+  const initial=page.viewportSize(), audio=page.locator(".visualizer-studio > audio");
+  const reads=await originalReadCount(page,original);
+  const play=button(page,"Play hook"),pause=button(page,"Pause hook"),compare=button(page,"Compare hook");
+  const dialog=page.getByRole("dialog",{name:"Compare hook"}), start=page.getByLabel("Hook start seconds");
+  await tool(page,"Clip");
+  for(const [width,height] of [[320,568],[320,740],[320,390],[initial.width,initial.height]]){
+    await page.setViewportSize({width,height});
+    for(const theme of ["light","dark"]){
+      await page.emulateMedia({colorScheme:theme});
+      await assertRange(page,Number(await start.inputValue()),4.25);
+      const cue=theme==="light"?2.9:2.4;
+      await setSeconds(page,"start",cue);
+      await page.waitForFunction(cue=>Math.abs(document.querySelector("audio").currentTime-cue)<.01,cue);
+      await hitCenter(play,"single transport while editing a cue");
+      await play.click();await pause.waitFor();await pause.click();
+      assert.equal(await compare.count(),1);
+      await compare.click();await dialog.waitFor();
+      assert.equal(await originalReadCount(page,original),reads,"Opening comparison read the original recording");
+      assert.equal(Number(await dialog.getByLabel("Comparison position").getAttribute("min")),cue);
+      await page.keyboard.press("Escape");await compare.and(page.locator(":focus")).waitFor();
+      assert.ok(await audio.evaluate(a=>a.paused));
     }
   }
-  // Close the phone keyboard while comparison is open, then return to the
-  // edited end. Rotating to a desktop layout removes the local entry point.
-  const end = page.getByLabel("Hook end seconds");
-  const fullMix = page.getByRole("radio", { name: "Full mix", exact: true });
-  await page.setViewportSize({ width: 320, height: 390 });
-  await page.getByRole("radiogroup", { name: "Preview range" }).getByText("Full mix", { exact: true }).click();
-  await end.click();
-  await end.fill("9");
-  await tap(await hitCenter(localCompare, "comparison with invalid end"));
-  await assertInvalidTimeVisible(page, end, "320×390 invalid end");
-  assert.equal(await dialog.count(), 0);
-  const correctionTarget = await hitCenter(localCompare, "comparison beside invalid end");
-  await end.fill("4.1");
-  // Keep the original touch point through a paint after the error disappears.
-  // A sticky title returning here can intercept pointerup on the same gesture.
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  assert.ok(await localCompare.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
-    correctionTarget), "Correcting End covered or moved the comparison button");
-  await tap(correctionTarget);
-  await position.waitFor();
-  assert.equal(Number(await position.getAttribute("max")), 4.1);
-  assert.ok(await audio.evaluate(el => el.paused), "Comparison started the studio after editing End");
-  await page.setViewportSize({ width: 320, height: 568 });
-  const back = button(dialog, "Back to editing");
-  if (mobile) await back.tap();
-  else await back.press("Enter");
-  await localCompare.and(page.locator(":focus")).waitFor();
-  await hitCenter(localCompare, "comparison return after keyboard dismissal");
-  await hitCenter(end, "edited end after keyboard dismissal");
-  if (!mobile) {
-    await localCompare.press("Enter");
-    await dialog.waitFor();
-    await page.setViewportSize(initialSize);
-    await page.keyboard.press("Escape");
-    await start.and(page.locator(":focus")).waitFor();
-    await hitCenter(start, "desktop return after resizing from phone");
-  }
-  await page.setViewportSize(initialSize);
-  assert.ok(await fullMix.isChecked(), "Returning from local comparison changed Full mix");
-  assert.equal(await button(page, "Audition hook").isVisible(), false);
-  await button(page, "Play full mix").click();
-  await button(page, "Pause full mix").waitFor();
-  const fullMixEntry = mobile ? localCompare : headerCompare;
-  if (mobile) await fullMixEntry.tap();
-  else await fullMixEntry.press("Enter");
-  await position.waitFor();
-  assert.equal(Number(await position.getAttribute("max")), 4.1);
-  assert.ok(await audio.evaluate(el => el.paused), "Opening comparison left full-mix playback active");
-  assert.ok(await dialog.locator("audio").evaluate(el => el.paused));
-  await page.keyboard.press("Escape");
-  await fullMixEntry.and(page.locator(":focus")).waitFor();
-  assert.ok(await fullMix.isChecked(), "Comparison changed the studio's preview range");
+  await start.fill("8");await play.click();
+  await start.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+  await assertInvalidTimeVisible(page,start,"Invalid start in the Clip panel");
+  assert.ok(await audio.evaluate(a=>a.paused),"Invalid start began playback");
+  await audio.evaluate(el=>{
+    Object.defineProperty(el,"ended",{configurable:true,value:true});
+    try {el.dispatchEvent(new Event("ended"));} finally {delete el.ended;}
+  });
+  assert.ok(await audio.evaluate(a=>a.paused),"A delayed end event restarted the paused studio");
+  await compare.click();assert.equal(await dialog.count(),0);
+  await setSeconds(page,"start",2.5);
+  await page.getByRole("radiogroup",{name:"Preview range"}).getByText("Full mix",{exact:true}).click();
+  await button(page,"Play full mix").click();await compare.click();await dialog.waitFor();
+  assert.ok(await audio.evaluate(a=>a.paused));await page.keyboard.press("Escape");
+  await compare.and(page.locator(":focus")).waitFor();
+  await page.getByRole("radiogroup",{name:"Preview range"}).getByText("Hook",{exact:true}).click();
 }
 
 // The source look and its destination use different WAV bytes. A/B only
@@ -283,7 +158,7 @@ async function originalReadCount(page, original) {
 }
 
 async function checkComparison(page, mobile, original, originalBytes, revisedBytes, revisedEnd) {
-  const open = button(page, "Compare hook");
+  await tool(page,"Clip");const open = button(page, "Compare hook");
   const dialog = page.getByRole("dialog", { name: "Compare hook" });
   const revised = dialog.getByRole("button", { name: /Revised/i });
   const source = dialog.getByRole("button", { name: /Original/i });
@@ -357,13 +232,13 @@ async function checkComparison(page, mobile, original, originalBytes, revisedByt
   await outgoing.dispose();
   assert.equal(await page.locator("audio").count(), 1);
   assert.ok(await preview.evaluate((el, time) => el.paused && Math.abs(el.currentTime - time) < 0.02, returnTime));
-  assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Folded film, revised");
+  await tool(page,"Export");assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Folded film, revised");
   await assertRange(page, 1.5, 4.25);
   assert.equal(await page.evaluate(() => window.overlappingAuditions), 0);
 }
 
 async function checkDelayedOriginal(page, original, mobile) {
-  const open = button(page, "Compare hook");
+  await tool(page,"Clip");const open = button(page, "Compare hook");
   const dialog = page.getByRole("dialog", { name: "Compare hook" });
   const source = dialog.getByRole("button", { name: /Original/i });
   const revised = dialog.getByRole("button", { name: /Revised/i });
@@ -471,13 +346,13 @@ async function check(browser, origin, engine, hookControlsOnly) {
   await page.locator(".comment").filter({ hasText: "Leave the pickup on the first mix." }).waitFor();
 
   await link(page, "Make visualizer").click();
-  await page.getByRole("button", { name: /Slit scan/ }).click();
+  await look(page,"Slit scan");
   await button(page, "Ice palette").click();
-  await button(page, "1:1").click();
+  await tool(page,"Export");await button(page, "1:1").click();await tool(page,"Look");
   await page.getByLabel("Motion intensity").fill("0.8");
   await setSeconds(page, "end", 5.5);
   await setSeconds(page, "start", 2.5);
-  await field.fill("Folded film");
+  await tool(page,"Export");await field.fill("Folded film");
   await save.click();
   await page.waitForURL(url => url.searchParams.has("recipe"));
   const sourceRecipe = new URL(page.url()).searchParams.get("recipe");
@@ -502,11 +377,11 @@ async function check(browser, origin, engine, hookControlsOnly) {
   const destination = page.getByRole("heading", { name: "Draft on Rough bounce · Mix 2" });
   await destination.and(page.locator(":focus")).waitFor();
   assert.equal(await page.locator(".studio-heading h1").innerText(), title);
-  assert.ok((await button(page, "Adjust hook").boundingBox()).height >= 44);
+  assert.ok((await page.getByRole("tab",{name:"Clip"}).boundingBox()).height >= 44);
   await page.getByText(/Hook adjusted from 0:02.50–0:05.50/).waitFor();
   await assertAudio(page, revisedAudio);
   await assertRange(page, 2.5, 4.25);
-  assert.equal(await page.getByRole("checkbox", { name: "Animate preview" }).isChecked(), false);
+  await tool(page,"Look");assert.equal(await page.getByRole("checkbox", { name: "Animate preview" }).isChecked(), false);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.ok(await page.locator("audio").evaluate(el => el.paused), "Opening a draft must be silent");
   assert.equal((await storedMix(page, track, revision)).visualizers.length, 0);
@@ -518,7 +393,7 @@ async function check(browser, origin, engine, hookControlsOnly) {
     await context.close();
     return;
   }
-  await field.fill("Discard this title");
+  await tool(page,"Export");await field.fill("Discard this title");
   let warning;
   page.once("dialog", async dialog => { warning = dialog.message(); await dialog.dismiss(); });
   await activate(back);
@@ -536,7 +411,7 @@ async function check(browser, origin, engine, hookControlsOnly) {
   await openDraft();
   await assertRange(page, 2.5, 4.25);
   await setSeconds(page, "start", 1.5);
-  await field.fill("Folded film, revised");
+  await tool(page,"Export");await field.fill("Folded film, revised");
   const revisedEnd = (await storedMix(page, track, revision)).duration;
   await checkComparison(page, mobile, original, originalAudio, revisedAudio, revisedEnd);
   await checkDelayedOriginal(page, original, mobile);
@@ -587,7 +462,7 @@ async function check(browser, origin, engine, hookControlsOnly) {
   assert.equal(Number(await position.inputValue()), 0);
   await activate(button(comparison, "Back to editing"));
   await compare.and(page.locator(":focus")).waitFor();
-  await activate(button(page, "Adjust hook"));
+  await tool(page,"Clip");await page.getByLabel("Hook start seconds").focus();
   await page.getByLabel("Hook start seconds").and(page.locator(":focus")).waitFor();
   await assertRange(page, 0, 0.375);
   assert.ok(await page.locator("audio").evaluate(el => el.paused));

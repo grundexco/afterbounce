@@ -1,3 +1,4 @@
+const {tool,look}=require("./studio-tools.cjs");
 // Signed-out guest QA only. All saves stay in the disposable browser context.
 const assert=require("node:assert/strict");
 const fs=require("node:fs/promises");
@@ -17,21 +18,21 @@ async function run(){
       await page.getByRole("link",{name:/Try the visualizer/}).click();
       await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
       const face=page.getByLabel("Title font"), canvas=page.locator("#studio-artwork");
-      assert.equal(await face.inputValue(),"bricolage");
+
       const animate=page.getByLabel("Animate preview");
       assert.equal(await animate.isChecked(),!mobile);
+      await tool(page,"Text");assert.equal(await face.inputValue(),"bricolage");
       await page.getByLabel("Credit or subtitle").fill("Michael Grund");
-      const tempo=page.getByLabel("Tempo (BPM)",{exact:true}), key=page.getByLabel("Musical key",{exact:true});
+      const tempo=page.getByLabel("Tempo (BPM)",{exact:true}), key=page.getByRole("button",{name:/^Musical key /});
       assert.equal(await tempo.inputValue(),"61");
       assert.equal(await page.getByLabel("Show key",{exact:true}).isChecked(),false);
       await page.getByLabel("Show key",{exact:true}).check();
-      await key.fill("D minor"); // A disposable producer override, not a claim about the recording.
+      await key.click();await page.getByRole("radio",{name:"Minor",exact:true}).check();await page.getByRole("button",{name:"D minor",exact:true}).click(); // A disposable producer override, not a claim about the recording.
       await tempo.fill("120");
       const image=()=>canvas.evaluate(el=>el.toDataURL("image/png").split(",")[1]);
       if(mobile){
         await face.focus(); await face.press("m"); await page.waitForFunction(()=>document.querySelector(".title-face select").value==="manrope");
-        await page.getByRole("link",{name:/View artwork/}).click();
-        assert.equal(await page.evaluate(()=>document.activeElement?.id),"studio-artwork");
+        assert.ok(await canvas.evaluate(el=>el.getBoundingClientRect().top>=0),"Artwork should stay in view");
         await page.getByRole("button",{name:"Play hook",exact:true}).click();
         await page.waitForFunction(()=>document.querySelector("audio").currentTime>.3);
         const still=await image();
@@ -41,8 +42,7 @@ async function run(){
       }
       for (const [index,name] of (mobile?["Dye front","Orbit","Resonance plate"]:looks).entries()) {
         const id=["bricolage","newsreader","manrope","barlow"][index%4];
-        await face.selectOption(id);
-        await page.getByRole("button",{name:new RegExp("^"+name+" ")}).click();
+        await look(page,name);await tool(page,"Text");await face.selectOption(id);
         await page.waitForFunction(name=>document.querySelector("#studio-artwork")?.getAttribute("aria-label").startsWith(name),name);
         await page.evaluate(()=>document.fonts.ready);
         const family={bricolage:"AB Bricolage",manrope:"AB Manrope",newsreader:"AB Newsreader",barlow:"AB Barlow"}[id];
@@ -57,34 +57,34 @@ async function run(){
       }
       if(!mobile)await page.getByRole("button",{name:"Pause hook",exact:true}).click();
       if (!mobile) {
-        await page.getByRole("button",{name:/^Dye front /}).click();
+        await look(page,"Dye front");await tool(page,"Text");
         for(const [id,name] of [["syne","Syne ExtraBold"],["bodoni","Bodoni Moda Italic"],["bungee","Bungee"]]){
-          await page.getByRole("button",{name:"Use "+name,exact:true}).click();
+          await face.selectOption({label:name});
           assert.equal(await face.inputValue(),id);
           await page.evaluate(()=>document.fonts.ready);
           if(out) await fs.writeFile(path.join(out,"Type - "+name+".png"),Buffer.from(await image(),"base64"));
         }
       }
-      await page.getByRole("button",{name:"Use Bodoni Moda Italic",exact:true}).click();
+      await face.selectOption("bodoni");
 
-      await page.getByRole("button",{name:/^Phosphor echo /}).click();
+      await look(page,"Phosphor echo");await tool(page,"Clip");
       const end=page.getByLabel("Hook end seconds");await end.fill("2.5");await end.press("Enter");
       await page.getByRole("button",{name:"Save visualizer",exact:true}).click();
       await page.waitForURL(/recipe=/); await page.reload();
       await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
-      assert.equal(await face.inputValue(),"bodoni");
-      assert.equal(await tempo.inputValue(),"120"); assert.equal(await key.inputValue(),"D minor");
+      await tool(page,"Text");assert.equal(await face.inputValue(),"bodoni");
+      assert.equal(await tempo.inputValue(),"120"); assert.match(await key.innerText(),/D minor/);
       assert.equal(await page.getByLabel("Credit or subtitle").inputValue(),"Michael Grund");
-      assert.equal(await page.getByRole("button",{name:/^Phosphor echo /}).getAttribute("aria-pressed"),"true");
+      await tool(page,"Look");assert.equal(await page.getByLabel("Visual style").inputValue(),"phosphor");
       if(!mobile){
-        await page.getByRole("button",{name:"Export hook video"}).click();
+        await tool(page,"Export");await page.getByRole("button",{name:"Export hook video"}).click();
         const link=page.getByRole("link",{name:/^Download (MP4|WEBM)/i});await link.waitFor({timeout:25000});
         if(out) {
           const dl=page.waitForEvent("download");await link.click();const file=await dl;
           await file.saveAs(path.join(out,"Verified hook."+file.suggestedFilename().split(".").pop()));
         }
       }else if(out){
-        await face.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,"Mobile title controls.png")});
+        await tool(page,"Text");await face.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,"Mobile title controls.png")});
       }
       assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"15 live looks, 7 faces, BPM and key, persistence and video export passed");
       await ctx.close();

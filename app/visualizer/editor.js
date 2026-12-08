@@ -10,11 +10,11 @@ import ExportPanel from "./export-panel";
 import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import { mixMusic } from "../../lib/visualizer-music.mjs";
-import { displayFaces, titleFaces, compositions, readyTitleFont } from "../../lib/visualizer-titles.mjs";
-import LookAudition from "./look-audition";
-import {auditionLooks, auditionPassage, auditionSettings} from "../../lib/look-audition.mjs";
+import { titleFaces, readyTitleFont } from "../../lib/visualizer-titles.mjs";
+import {KeyPicker, TempoStepper} from "./music-controls";
+import {auditionLooks, auditionPassage} from "../../lib/look-audition.mjs";
 import StyleSample from "./style-sample";
-import useHookAuditionLayout from "./use-hook-audition-layout";
+
 import { feedbackMixLabel } from "../../lib/review-queue.mjs";
 import { frameSizes } from "../../lib/export-hook";
 import {
@@ -302,9 +302,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     [animate, setAnimate] = useState(false),
     [rangeEditing, setRangeEditing] = useState({}),
     [rangeEpoch, setRangeEpoch] = useState(0);
+  const [monitorSize,setMonitorSize]=useState(0);
   const [exporting, setExporting] = useState(false);
-  const [lookSession, setLookSession] = useState(null), [lookChoice, setLookChoice] = useState("current");
-  const lookCanvas = useRef(null), lookTrigger = useRef(null);
+  const [panel,setPanel]=useState("Look");
+  const [highlight,setHighlight]=useState(null), [previousLook,setPreviousLook]=useState(null);
+  const panelScroll=useRef(null);
   const playbackRequest = useRef(null);
   const audio = useRef(null),
     canvas = useRef(null),
@@ -315,7 +317,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     latest = useRef(null),
     leaving = useRef(false),
     lastClock = useRef(0);
-  const hookLayout = useHookAuditionLayout(Boolean(transfer) && !loading, hookStartField, transport);
   const version = track?.versions.find((v) => v.id === versionId);
   const originalMix = transfer && track?.versions.find(mix => mix.id === transfer.sourceId);
   const guestSource = useGuestAudio(guest && draft ? version?.id : null);
@@ -324,9 +325,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     !!draft &&
     (JSON.stringify(draft) !== baseline ||
       Object.values(rangeEditing).some(Boolean));
-  const previewStart = lookSession?.start ?? (auditionMix ? 0 : draft?.start);
-  const previewEnd = lookSession?.end ?? (auditionMix ? version?.duration : draft?.end);
-  latest.current = { draft, loop: !!lookSession || (!auditionMix && loop), playing, animate };
+  const previewStart = highlight?.start ?? (auditionMix ? 0 : draft?.start);
+  const previewEnd = highlight?.end ?? (auditionMix ? version?.duration : draft?.end);
+  latest.current = { draft, loop: !auditionMix && loop, playing, animate };
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const root = document.documentElement;
@@ -459,7 +460,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           setBaseline(JSON.stringify(initial));
           setTime(initial.start);
           setAuditionMix(false);
-          setLookSession(null);
+          setPanel(handoff || origin ? "Clip" : "Look");
+          setHighlight(null);setPreviousLook(null);
           setLoading(false);
         }
       } catch (e) {
@@ -535,15 +537,21 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     document.addEventListener("visibilitychange", hidden);
     return () => document.removeEventListener("visibilitychange", hidden);
   }, []);
+  // Redraw at the monitor's new pixel density when the editor rotates or resizes.
+  useEffect(()=>{
+    const stage=canvas.current?.parentElement;
+    if(!stage)return;
+    const observer=new ResizeObserver(()=>setMonitorSize(size=>size+1));
+    observer.observe(stage);return ()=>observer.disconnect();
+  },[loading,version?.id]);
   useEffect(() => {
     if (!canvas.current || !draft || !version) return;
-    const settings = lookSession ? auditionSettings(draft.settings, lookChoice) : draft.settings;
+    const settings = draft.settings;
     const [w, h] = frameSizes[settings.aspect];
     // The compact monitor shares the media element, analyser and single render loop.
     const stage = canvas.current.parentElement;
     const density = Math.min(window.devicePixelRatio || 1, 2);
-    const scale = lookSession ? Math.min(1, 576 / Math.max(w, h)) :
-      Math.min(1, Math.max(.25, Math.min(stage.clientWidth/w,stage.clientHeight/h)*density));
+    const scale = Math.min(1, Math.max(.25, Math.min(stage.clientWidth/w,stage.clientHeight/h)*density));
     const width = Math.round(w * scale), height = Math.round(h * scale);
     let frame, cancelled = false, lastDraw = -Infinity;
     const draw = () => {
@@ -571,7 +579,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       if (lastDraw !== -Infinity && (!latest.current.animate || now - lastDraw < 1000 / 30 - 1)) return;
       lastDraw = now;
       const live = latest.current.animate && el && !el.paused;
-      const c = lookSession ? lookCanvas.current : canvas.current;
+      const c = canvas.current;
       if (!c) return;
       if (c.width !== width || c.height !== height) {
         c.width = width;
@@ -598,8 +606,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           0,
           Math.min(
             1,
-            ((el?.currentTime ?? previewStart) - (lookSession ? d.start : previewStart)) /
-              (lookSession ? d.end - d.start : previewEnd - previewStart),
+            ((el?.currentTime ?? previewStart) - (highlight ? d.start : previewStart)) /
+              (highlight ? d.end - d.start : previewEnd - previewStart),
           ),
         ),
       });
@@ -615,7 +623,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     draft,
     playing,
     playing ? null : time,
-    lookSession, lookChoice,
+    highlight,
+    monitorSize,
     animate,
     previewStart,
     previewEnd,
@@ -630,45 +639,36 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     setDraft((d) => ({ ...d, settings: { ...d.settings, ...fields } }));
     setNotice("");
   }
-  function openLookAudition() {
-    if (focusInvalidHookTime()) return;
-    const origin = audio.current?.currentTime ?? time;
-    const range = auditionPassage(draft, version.duration, version.peaks, origin);
-    pausePreview();
-    setLookChoice("current");
-    setLookSession({...range, origin});
-    seek(range.start);
+  function selectLook(id) {
+    if (id===draft.settings.style) return;
+    const {style,palette,font,intensity,response}=draft.settings;
+    setPreviousLook({style,palette,font,intensity,response});
+    const preset=Object.values(auditionLooks).find(look=>look.settings.style===id);
+    appearance(preset?.settings || {style:id});
   }
-  function finishLookAudition(keep) {
-    pausePreview();
-    seek(lookSession.origin);
-    if (keep && auditionLooks[lookChoice]) {
-      appearance(auditionLooks[lookChoice].settings);
-      setNotice("Look applied. Your hook and frame are unchanged.");
-    }
-    setLookSession(null);
-    requestAnimationFrame(() => lookTrigger.current?.focus({preventScroll:true}));
+  function showPanel(name){
+    setPanel(name);
+    if(panelScroll.current)panelScroll.current.scrollTop=0;
+  }
+  function openHighlight() {
+    if(focusInvalidHookTime())return;
+    const range=auditionPassage(draft,version.duration,version.peaks,audio.current?.currentTime??time);
+    setAuditionMix(false);setHighlight(range);seek(range.start);
   }
   function seek(position) {
     if (audio.current) audio.current.currentTime = position;
     setTime(position);
   }
   function choosePreview(fullMix) {
+    setHighlight(null);
     setAuditionMix(fullMix);
     const position = audio.current?.currentTime ?? time;
     if (!fullMix && (position < draft.start || position >= draft.end))
       seek(draft.start);
   }
-  function adjustTransferredHook() {
-    if (auditionMix) {
-      pausePreview();
-      choosePreview(false);
-    }
-    hookLayout.focusStart();
-  }
   function focusInvalidHookTime() {
     const input = hookStartField.current?.closest(".hook-controls")?.querySelector('input[aria-invalid="true"]');
-    if (input) hookLayout.focusInvalid(input);
+    if(input){showPanel("Clip");requestAnimationFrame(()=>input.focus());}
     return Boolean(input);
   }
   function openHookComparison(event) {
@@ -681,8 +681,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     setComparingHook(false);
     const trigger = compareTrigger.current;
     compareTrigger.current = null;
-    if (trigger === hookLayout.compare.current) hookLayout.focusCompare();
-    else trigger?.focus({ preventScroll: true });
+    trigger?.focus();
   }
   function setHookAtPlayhead() {
     const position = audio.current?.currentTime ?? time;
@@ -700,6 +699,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     );
   }
   function updateRange(range) {
+    setHighlight(null);
     change(range);
     const el = audio.current;
     if (
@@ -767,6 +767,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       return;
     }
     if (!draft.name.trim()) {
+      showPanel("Export"); requestAnimationFrame(()=>document.getElementById("recipe-name")?.focus());
       setError("Give this visualizer a name.");
       return;
     }
@@ -787,7 +788,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       setNoteOrigin("");
       setDraft(next);
       setBaseline(JSON.stringify(next));
-      setNotice("Saved to " + feedbackMixLabel(track.versions, version) + ".");
+      setNotice("");
       const savedQuery = new URLSearchParams(contextQuery);
       savedQuery.set("recipe", result.id);
       window.history.replaceState(
@@ -850,8 +851,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   const music = draft.settings.musicInfo ?? mixMusic(version);
   const setMusic = patch => appearance({ font:draft.settings.font || "bricolage", musicInfo:{...music,...patch} });
   const barLengths = barPresets(version.bpm, version.duration);
-  const previewLabel = auditionMix ? "full mix" : "hook";
-  const lookSettings = lookSession ? auditionSettings(draft.settings, lookChoice) : null;
+  const previewLabel = auditionMix ? "full mix" : highlight ? "highlight" : "hook";
+  const tabs=["Look","Text","Clip","Export"];
   return (
     <main className="visualizer-studio">
       {guestSource?.error && <p className="form-error" role="alert">{guestSource.error}</p>}
@@ -898,7 +899,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           setError("The source audio could not load. Your saved settings are still available.");
         }}
       />
-      <header className="studio-header" data-unpinned={hookLayout.unpinHeader || undefined}>
+      <header className="studio-header">
         <a
           href={transfer?.originalHref || libraryHref}
           onClick={back}
@@ -908,7 +909,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           <span aria-hidden="true">←</span> {transfer ? "Back to original look" : returnAction || "Library"}
         </a>
         <div className="studio-heading">
-          <span>AFTERBOUNCE / VISUALIZER</span>
+          <span>Visualizer · {mixLabel}</span>
           <h1>{track.title}</h1>
         </div>
         <div className="studio-save">
@@ -932,21 +933,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           </button>
         </div>
       </header>
-      {!transfer && <div className="studio-source">
-        <div>
-          <span className={"source-indicator " + (old ? "old" : "")} />
-          <strong>{mixLabel}</strong>
-          <span>
-            {old ? "Earlier mix" : "Current mix"} ·{" "}
-            {preciseTime(version.duration)}
-          </span>
-        </div>
-        <p>
-          {noteOrigin || (old
-            ? "This visualizer still uses the original source audio."
-            : "Your hook and settings stay with this exact mix.")}
-        </p>
-      </div>}
+      {(noteOrigin || old) && !transfer && <div className="studio-source">{noteOrigin || "Earlier mix · "+mixLabel}</div>}
       {saved && old && current && (
         <div className="studio-reuse">
           <div><span>Current mix</span><strong>{feedbackMixLabel(track.versions, current)}</strong></div>
@@ -971,14 +958,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             preciseTime(transfer.previous.end) + " to fit this mix. " : ""}
             Selected hook <strong>{preciseTime(draft.start)}–{preciseTime(draft.end)}</strong>.
           </p>
-          <div className="handoff-actions">
-            <button type="button" className="adjust-draft-hook" disabled={saving}
-              onClick={adjustTransferredHook}>Adjust hook</button>
-            <button type="button" className="compare-draft-hook"
-              aria-haspopup="dialog" disabled={saving || !originalMix || !revisedUrl}
-              onPointerDown={e => e.currentTarget.focus({ preventScroll: true })}
-              onClick={openHookComparison}>Compare hook</button>
-          </div>
         </section>
       )}
       {comparingHook && originalMix && (
@@ -1020,10 +999,14 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 <input
                   type="radio"
                   name="preview-range"
-                  checked={!auditionMix}
+                  checked={!auditionMix && !highlight}
                   onChange={() => choosePreview(false)}
                 />
                 <span>Hook</span>
+              </label>
+              <label title="Preview the strongest four-second passage">
+                <input type="radio" name="preview-range" checked={!!highlight} onChange={openHighlight}/>
+                <span>Highlight</span>
               </label>
               <label>
                 <input
@@ -1035,7 +1018,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 <span>Full mix</span>
               </label>
             </div>
-            <button className="button secondary look-launch" ref={lookTrigger} disabled={saving || exporting || !revisedUrl} onClick={openLookAudition} aria-haspopup="dialog">Audition looks</button>
+            <span className="monitor-style">{draft.settings.aspect}</span>
           </div>
           <div
             className={
@@ -1053,18 +1036,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 draft.settings.title
               }
             />
-            {!playing && (
-              <button
-                className="stage-play"
-                onClick={() => {
-                  transport.current?.focus();
-                  play();
-                }}
-                aria-label={`Play ${previewLabel} preview`}
-              >
-                <span aria-hidden="true">▶</span>
-              </button>
-            )}
           </div>
           <input
             className="preview-scrubber"
@@ -1080,6 +1051,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           <div className="preview-transport">
             <button
               ref={transport}
+              disabled={exporting || !revisedUrl}
               className="button secondary"
               onClick={play}
               aria-label={`${playing ? "Pause" : "Play"} ${previewLabel}`}
@@ -1104,11 +1076,11 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   checked={loop}
                   onChange={(e) => setLoop(e.target.checked)}
                 />
-                Loop hook
+                {highlight ? "Loop highlight" : "Loop hook"}
               </label>
             )}
             <label className="studio-volume">
-              Volume
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>
               <input
                 aria-label="Preview volume"
                 type="range"
@@ -1120,6 +1092,118 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               />
             </label>
           </div>
+        </section>
+        <aside className="studio-inspector" aria-label="Visualizer settings">
+          <div className="studio-tabs" role="tablist" aria-label="Editing tools">{tabs.map((name,i)=>
+            <button key={name} type="button" id={"tab-"+name} role="tab" aria-controls={"panel-"+name}
+              aria-selected={panel===name} tabIndex={panel===name?0:-1} onClick={()=>showPanel(name)}
+              onKeyDown={e=>{
+                const n=e.key==="ArrowRight"?(i+1)%4:e.key==="ArrowLeft"?(i+3)%4:e.key==="Home"?0:e.key==="End"?3:null;
+                if(n!==null){e.preventDefault();showPanel(tabs[n]);document.getElementById("tab-"+tabs[n])?.focus();}
+              }}>{name}</button>)}</div>
+          <div className="studio-tools" ref={panelScroll}><fieldset disabled={saving} aria-label="Edit visualizer">
+          <div role="tabpanel" id="panel-Look" aria-labelledby="tab-Look" hidden={panel!=="Look"}>
+            <div className="look-picker"><label htmlFor="look-style">Visual style</label>
+              <div><StyleSample style={draft.settings.style} palette={draft.settings.palette}/>
+              <select id="look-style" value={draft.settings.style} onChange={e=>selectLook(e.target.value)}>
+                {Object.entries(visualizerStyles).map(([id,s])=><option key={id} value={id}>{s.name}</option>)}
+              </select></div>
+              {previousLook && <button type="button" className="undo-look" onClick={()=>{appearance(previousLook);setPreviousLook(null);}}>Undo style change</button>}
+            </div>
+            <div className="inspector-section">
+              <h2>Palette</h2>
+              <div className="palette-options">
+                {COLORS.map(([id, label, color]) => (
+                  <button
+                    key={id}
+                    aria-label={label + " palette"}
+                    aria-pressed={draft.settings.palette === id}
+                    onClick={() => appearance({ palette: id })}
+                  >
+                    <span style={{ background: color }} />
+                    <small>{label}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="inspector-section">
+              <label className="response-control">Audio response
+                <select value={draft.settings.response || "classic"} onChange={e => appearance({ response: e.target.value })}>
+                  <option value="dynamic">Dynamic · emphasize hits</option>
+                  <option value="classic">Classic · smooth spectrum</option>
+                </select>
+              </label>
+              <label className="intensity-label" htmlFor="motion-intensity">
+                Motion intensity
+                <span>{Math.round(draft.settings.intensity * 100)}%</span>
+              </label>
+              <input
+                id="motion-intensity"
+                aria-label="Motion intensity"
+                type="range"
+                min="0"
+                max="1"
+                step=".05"
+                value={draft.settings.intensity}
+                onChange={(e) =>
+                  appearance({ intensity: Number(e.target.value) })
+                }
+              />
+
+            </div>
+            <label className="animate-setting">
+              <input
+                type="checkbox"
+                checked={animate}
+                onChange={(e) => setAnimate(e.target.checked)}
+              />
+              Animate preview
+            </label>
+          </div>
+          <div id="panel-Text" role="tabpanel" aria-labelledby="tab-Text" hidden={panel!=="Text"}>
+              <label className="response-control title-face">Title font
+                <select value={draft.settings.font || ""} onChange={e=>appearance({font:e.target.value})}>
+                  {!draft.settings.font && <option value="">Original poster</option>}
+                  {Object.entries(titleFaces).map(([id,face])=><option key={id} value={id}>{face.name}</option>)}
+                </select>
+              </label>
+              <label className="title-toggle">
+                <input
+                  type="checkbox"
+                  checked={draft.settings.showTitle}
+                  onChange={(e) => appearance({ showTitle: e.target.checked })}
+                />
+                Show title and credit
+              </label>
+              <label className="studio-field">
+                Title
+                <input
+                  maxLength={80}
+                  value={draft.settings.title}
+                  onChange={(e) => appearance({ title: e.target.value })}
+                />
+              </label>
+              <label className="studio-field">
+                Credit or subtitle
+                <input
+                  maxLength={100}
+                  placeholder="Artist or producer"
+                  value={draft.settings.subtitle}
+                  onChange={(e) => appearance({ subtitle: e.target.value })}
+                />
+              </label>
+              <fieldset className="visualizer-music">
+                <legend>BPM &amp; key</legend>
+                <label className="title-toggle"><input type="checkbox" checked={music.showBpm}
+                  onChange={e=>setMusic({showBpm:e.target.checked})}/>Show BPM</label>
+                {music.showBpm && <TempoStepper value={music.bpm} onChange={bpm=>setMusic({bpm})}/>}
+                <label className="title-toggle"><input type="checkbox" checked={music.showKey}
+                  onChange={e=>setMusic({showKey:e.target.checked})}/>Show key</label>
+                {music.showKey && <KeyPicker value={music.key} onChange={key=>setMusic({key})}/>}
+              </fieldset>
+          </div>
+          <div id="panel-Clip" role="tabpanel" aria-labelledby="tab-Clip" hidden={panel!=="Clip"}>
           <section className="hook-editor" aria-labelledby="hook-title">
             <div className="hook-heading">
               <div>
@@ -1175,21 +1259,6 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   updateRange(resizeHook(draft, "end", value, version.duration))
                 }
               />
-              {transfer && (
-                <div ref={hookLayout.actions} className="hook-local-actions" data-audition={!auditionMix && hookLayout.compact || undefined}>
-                  {!auditionMix && hookLayout.compact && (
-                    <button type="button" className="button secondary hook-audition"
-                      onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
-                      onClick={play}>
-                      {playing ? "Pause audition" : "Audition hook"}
-                    </button>
-                  )}
-                  <button type="button" className="button secondary hook-local-compare" ref={hookLayout.compare}
-                    aria-label="Compare hook at edited times" aria-haspopup="dialog" disabled={saving || !originalMix || !revisedUrl}
-                    onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
-                    onClick={openHookComparison}>Compare hook</button>
-                </div>
-              )}
               <div className="hook-presets">
                 {[15, 30].map((n) => (
                   <button
@@ -1247,147 +1316,13 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 </div>
               </div>
             )}
-            <p className="hook-help">
-              Drag the edges to trim, or drag the selection to move it. Arrow
-              keys fine-tune; Shift moves one second.
-            </p>
+            {transfer && <button type="button" className="button secondary" aria-haspopup="dialog"
+              disabled={saving || !originalMix || !revisedUrl} onClick={openHookComparison}>Compare hook</button>}
           </section>
-        </section>
-        <aside className="studio-inspector" aria-label="Visualizer settings">
-          <fieldset disabled={saving}>
-            <legend className="appearance-legend">Appearance</legend>
+          </div>
+          <div id="panel-Export" role="tabpanel" aria-labelledby="tab-Export" hidden={panel!=="Export"}>
             <div className="inspector-section">
-              <label className="response-control">Audio response
-                <select value={draft.settings.response || "classic"} onChange={e => appearance({ response: e.target.value })}>
-                  <option value="dynamic">Dynamic · emphasize hits</option>
-                  <option value="classic">Classic · smooth spectrum</option>
-                </select>
-              </label>
-              <label className="intensity-label" htmlFor="motion-intensity">
-                Motion intensity
-                <span>{Math.round(draft.settings.intensity * 100)}%</span>
-              </label>
-              <input
-                id="motion-intensity"
-                aria-label="Motion intensity"
-                type="range"
-                min="0"
-                max="1"
-                step=".05"
-                value={draft.settings.intensity}
-                onChange={(e) =>
-                  appearance({ intensity: Number(e.target.value) })
-                }
-              />
-              <div className="intensity-captions">
-                <span>Subtle</span>
-                <span>Expressive</span>
-              </div>
-            </div>
-            <label className="animate-setting">
-              <input
-                type="checkbox"
-                checked={animate}
-                onChange={(e) => setAnimate(e.target.checked)}
-              />
-              Animate preview
-            </label>
-            <details className="type-details" open>
-              <summary>Titles & credits</summary>
-              <label className="response-control title-face">Title font
-                <select value={draft.settings.font || ""} onChange={e=>appearance({font:e.target.value})}>
-                  {!draft.settings.font && <option value="">Original poster</option>}
-                  {Object.entries(titleFaces).map(([id,face])=><option key={id} value={id}>{face.name}</option>)}
-                </select>
-              </label>
-              <div className="display-face-choices" role="group" aria-label="Audition display fonts">
-                {displayFaces.map(id=>{
-                  const face=titleFaces[id];
-                  return <button type="button" key={id} aria-label={"Use "+face.name}
-                    aria-pressed={draft.settings.font===id} onClick={()=>appearance({font:id})}>
-                    <span aria-hidden="true" style={{fontFamily:'"'+face.family+'"',fontWeight:face.weight,fontStyle:face.italic?"italic":"normal"}}>Aa</span>{face.name}
-                  </button>;
-                })}
-              </div>
-              <a className="studio-jump" href="#studio-artwork">View artwork ↑</a>
-              <p className="title-placement">{draft.settings.font ? compositions[draft.settings.style]?.[6] : "Choose a font to fit the titles to this style."}</p>
-              <label className="title-toggle">
-                <input
-                  type="checkbox"
-                  checked={draft.settings.showTitle}
-                  onChange={(e) => appearance({ showTitle: e.target.checked })}
-                />
-                Show title and credit
-              </label>
-              <label className="studio-field">
-                Title
-                <input
-                  maxLength={80}
-                  value={draft.settings.title}
-                  onChange={(e) => appearance({ title: e.target.value })}
-                />
-              </label>
-              <label className="studio-field">
-                Credit or subtitle
-                <input
-                  maxLength={100}
-                  placeholder="Artist · producer · a little context"
-                  value={draft.settings.subtitle}
-                  onChange={(e) => appearance({ subtitle: e.target.value })}
-                />
-              </label>
-              <fieldset className="visualizer-music">
-                <legend>BPM &amp; key</legend>
-                <p>Use the mix details or change them for this video.</p>
-                <label className="title-toggle"><input type="checkbox" checked={music.showBpm}
-                  onChange={e=>setMusic({showBpm:e.target.checked})}/>Show BPM</label>
-                {music.showBpm && <label className="studio-field">Tempo (BPM)
-                  <input type="number" min="20" max="300" step="any" value={music.bpm ?? ""} placeholder="Enter tempo"
-                    onChange={e=>setMusic({bpm:e.target.value===""?null:Number(e.target.value)})}/></label>}
-                <label className="title-toggle"><input type="checkbox" checked={music.showKey}
-                  onChange={e=>setMusic({showKey:e.target.checked})}/>Show key</label>
-                {music.showKey && <label className="studio-field">Musical key
-                  <input type="text" maxLength={16} value={music.key} placeholder="e.g. F♯ minor"
-                    onChange={e=>setMusic({key:e.target.value})}/></label>}
-              </fieldset>
-            </details>
-            <div className="inspector-section">
-              <h3>Motion style</h3>
-              <div className="style-options">
-                {Object.entries(visualizerStyles).map(([id, s]) => (
-                  <button
-                    key={id}
-                    aria-pressed={draft.settings.style === id}
-                    onClick={() => appearance({ style: id, ...(!draft.settings.font && auditionLooks[id]?.settings.font ? {font:auditionLooks[id].settings.font} : {}) })}
-                  >
-                    <StyleSample style={id} palette={draft.settings.palette} />
-                    <span>
-                      <strong>{s.name}</strong>
-                      <small>{s.detail}</small>
-                    </span>
-                    <span className="option-radio" />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="inspector-section">
-              <h3>Palette</h3>
-              <div className="palette-options">
-                {COLORS.map(([id, label, color]) => (
-                  <button
-                    key={id}
-                    aria-label={label + " palette"}
-                    aria-pressed={draft.settings.palette === id}
-                    onClick={() => appearance({ palette: id })}
-                  >
-                    <span style={{ background: color }} />
-                    <small>{label}</small>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="inspector-section">
-              <h3>Frame</h3>
+              <h2>Frame</h2>
               <div className="aspect-options">
                 {Object.keys(frameSizes).map((aspect) => (
                   <button
@@ -1417,22 +1352,17 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               <label className="studio-field">
                 Visualizer name
                 <input
-                  maxLength={80}
+                  id="recipe-name" maxLength={80}
                   value={draft.name}
                   onChange={(e) => change({ name: e.target.value })}
                 />
               </label>
-              <p>
-                {saved ? "Saved with " : "Saves to "}<strong>{mixLabel}</strong>. Uploading a new mix
-                won’t change this visualizer.
-              </p>
               {saved && (
                 <button className="text-button" onClick={() => save(true)}>
                   Save as a new visualizer
                 </button>
               )}
             </div>
-          </fieldset>
           {saved && (
             <ExportPanel
               key={version.id}
@@ -1448,19 +1378,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               Save your visualizer to export a video.
             </p>
           )}
+          </div></fieldset></div>
         </aside>
       </div>
-      {lookSession && <LookAudition session={lookSession} canvas={lookCanvas} choice={lookChoice}
-        lookName={visualizerStyles[lookSettings.style]?.name || "Current look"}
-        settings={lookSettings} changed={Boolean(auditionLooks[lookChoice] &&
-          Object.entries(auditionLooks[lookChoice].settings).some(([key,value]) => draft.settings[key] !== value))}
-        onChoose={setLookChoice} onFinish={finishLookAudition} playing={playing} play={play}
-        replay={() => { seek(lookSession.start); if (!playbackRequest.current) play(); }}
-        time={time} volume={volume} setVolume={setVolume} animate={animate} error={error} />}
-      <footer className="studio-footer">
-        <span>Made for MIS325.</span>
-        <span>{hosted ? "Private library" : guest ? "Guest library" : "Local library"}</span>
-      </footer>
     </main>
   );
 }

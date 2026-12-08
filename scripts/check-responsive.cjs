@@ -1,3 +1,4 @@
+const {tool}=require("./studio-tools.cjs");
 // Optional browser checks: install playwright-core in a QA directory, point NODE_PATH
 // at its node_modules, then run that package's CLI to install the target browser.
 // node scripts/check-responsive.cjs http://localhost:3250 chromium dark
@@ -113,7 +114,7 @@ async function guestChecks(page) {
   await page.keyboard.press("Escape");
 
   await page.getByRole("link", { name: "Make visualizer" }).click();
-  await page.getByRole("heading", { name: "Hook selection" }).waitFor();
+  await tool(page,"Clip");await page.getByRole("heading", { name: "Hook selection" }).waitFor();
   await sweep(page, "visualizer", page.getByLabel("Preview position", { exact: true }));
 
   await page.goto(url("/try?view=review"));

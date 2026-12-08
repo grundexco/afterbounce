@@ -1,3 +1,4 @@
+const {tool,look}=require("./studio-tools.cjs");
 // The caller provides a fresh browser context, a disposable empty account and its cleanup.
 const assert = require("node:assert/strict");
 const { createHash, randomBytes, randomUUID } = require("node:crypto");
@@ -61,14 +62,14 @@ async function seedGuest(page, origin) {
   await button(page, "Approve this mix").click();
   await button(page, "Remove approval").waitFor();
   await link(page, "Make visualizer").click();
-  await page.getByRole("button", { name: /Ink bloom/ }).click();
+  await look(page,"Ink bloom");
   await button(page, "Ember palette").click();
-  for (const [label, value] of [["Hook start seconds", "0.5"], ["Hook end seconds", "2.5"]]) {
+  await tool(page,"Clip");for (const [label, value] of [["Hook start seconds", "0.5"], ["Hook end seconds", "2.5"]]) {
     const input = page.getByLabel(label);
     await input.fill(value);
     await input.press("Enter");
   }
-  await page.getByLabel("Visualizer name").fill("Attack study");
+  await tool(page,"Export");await page.getByLabel("Visualizer name").fill("Attack study");
   await button(page, "Save visualizer").click();
   await page.waitForURL(/recipe=/);
   await page.goto(originalUrl);
@@ -411,8 +412,8 @@ async function checkPrivateGallery(page, origin, copy, middle, hashes) {
     return audio?.readyState >= 1 && audio.paused && new URL(audio.currentSrc).pathname === "/api/audio/" + id;
   }, latest.id);
   assert.equal(digest(await checkedBody(page, origin + "/api/audio/" + latest.id)), hashes[0]);
-  await page.getByLabel("Visualizer name").fill("Revised attack study");
-  await hookStart.fill("0.75");
+  await tool(page,"Export");await page.getByLabel("Visualizer name").fill("Revised attack study");
+  await tool(page,"Clip");await hookStart.fill("0.75");
   await hookStart.press("Enter");
   const compare = button(page, "Compare hook");
   const pair = page.getByRole("dialog", { name: "Compare hook" });
@@ -437,7 +438,7 @@ async function checkPrivateGallery(page, origin, copy, middle, hashes) {
   await compare.and(page.locator(":focus")).waitFor();
   page.off("request", trackAudio);
   assert.equal(Number(await hookStart.inputValue()), 0.75);
-  assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Revised attack study");
+  await tool(page,"Export");assert.equal(await page.getByLabel("Visualizer name").inputValue(), "Revised attack study");
   await button(page, "Save visualizer").press("Enter");
   await page.waitForURL(url => url.pathname === "/visualizer/" + latest.id && url.searchParams.has("recipe"));
   const persisted = await (await page.request.get(origin + "/api/tracks/" + copy.id)).json();
