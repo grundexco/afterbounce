@@ -30,7 +30,7 @@ const ideas = [...looks, ...motions, ...workflows, ...ambitions, ...worlds];
 const isArtwork = (id) => id <= 14 || Boolean(worldFor(id));
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (n) => Math.floor(n / 60) + ":" + pad(Math.floor(n % 60));
-const storageKey = "afterbounce:idea-review:v1";
+const revisionIdeas = revisions.map((id) => ideas[id - 1]);
 const href = (id, remix = false) => "/lab?idea=" + id + (remix ? "&set=remix" : "");
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -65,12 +65,49 @@ function Icon({ name, size = 20 }) {
     </svg>
   );
 }
+function useReviews(storageKey) {
+  const [rows, setRows] = useState({});
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    function refresh(event) {
+      if (event && event.key !== null && event.key !== storageKey) return;
+      try {
+        setRows(cleanReviews(JSON.parse(localStorage.getItem(storageKey) || "{}")));
+        setStorageError(false);
+      } catch {
+        setStorageError(true);
+      }
+    }
+    refresh();
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [storageKey]);
+  function updateReview(id, part) {
+    function changed(old) {
+      return cleanReviews({ ...old, [id]: { ...old[id], ...part } });
+    }
+    try {
+      const merged = changed(
+        storageError ? rows : cleanReviews(JSON.parse(localStorage.getItem(storageKey) || "{}")),
+      );
+      localStorage.setItem(storageKey, JSON.stringify(merged));
+      setRows(merged);
+      setStorageError(false);
+    } catch {
+      setRows(changed);
+      setStorageError(true);
+    }
+  }
+  return { rows, storageError, updateReview };
+}
+
 export default function Lab({ initialId, initialTime, initialRemix }) {
   const [remix, setRemix] = useState(initialRemix && revisions.includes(initialId));
   const [id, setId] = useState(initialId),
-    [config, setConfig] = useState(() => initialConfig(initialId)),
-    [rows, setRows] = useState({}),
-    [storageError, setStorageError] = useState(false);
+    [config, setConfig] = useState(() => initialConfig(initialId));
+  const original = useReviews("afterbounce:idea-review:v1");
+  const revision = useReviews("afterbounce:idea-review:remix:v1");
+  const { rows, storageError, updateReview } = remix ? revision : original;
   const [expanded, setExpanded] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState(""),
@@ -102,19 +139,6 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
       ...worldFaces.map(([slug, , weight]) => weight + ' 20px "AB ' + slug + '"'),
     ])
       document.fonts?.load(f).catch(() => {});
-  }, []);
-  useEffect(() => {
-    function refresh(event) {
-      if (event && event.key !== null && event.key !== storageKey) return;
-      try {
-        setRows(cleanReviews(JSON.parse(localStorage.getItem(storageKey) || "{}")));
-      } catch {
-        setStorageError(true);
-      }
-    }
-    refresh();
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
   }, []);
   useEffect(() => {
     if (!expanded) return;
@@ -161,8 +185,8 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
       setExpanded(false);
       setConfig(cfg);
       setId(next);
-      if (panel.current) panel.current.scrollTop = 0;
     } else if (!push) p.seek(at);
+    if ((next !== prior || inRemix !== now.current.remix) && panel.current) panel.current.scrollTop = 0;
     if (push && (next !== prior || inRemix !== now.current.remix))
       window.history.pushState(null, "", href(next, inRemix));
   }, []);
@@ -214,22 +238,6 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
     window.addEventListener("keydown", step);
     return () => window.removeEventListener("keydown", step);
   }, [position, total, previous, following, selectIdea, expanded, player.recording]);
-  function updateReview(part) {
-    function changed(old) {
-      return cleanReviews({ ...old, [id]: { ...old[id], ...part } });
-    }
-    try {
-      const merged = changed(
-        storageError ? rows : cleanReviews(JSON.parse(localStorage.getItem(storageKey) || "{}")),
-      );
-      localStorage.setItem(storageKey, JSON.stringify(merged));
-      setRows(merged);
-      setStorageError(false);
-    } catch {
-      setRows(changed(rows));
-      setStorageError(true);
-    }
-  }
   function openIndex() {
     setQuery("");
     setFilter("All");
@@ -240,16 +248,20 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
       if (list) list.scrollTop = 0;
     });
   }
-  function exportReview() {
+  function exportReview(inRemix) {
     downloadFile(
-      new Blob([reviewText(rows, ideas)], { type: "text/markdown;charset=utf-8" }),
-      "Afterbounce idea review.md",
+      new Blob(
+        [inRemix ? reviewText(revision.rows, revisionIdeas, true) : reviewText(original.rows, ideas)],
+        { type: "text/markdown;charset=utf-8" },
+      ),
+      inRemix ? "Afterbounce revision review.md" : "Afterbounce idea review.md",
     );
   }
-  const count = Object.values(rows).filter((r) => r.vote).length;
+  const count = (remix ? revisionIdeas : ideas).filter((i) => rows[i.id]?.vote).length;
   const matches = ideas.filter(
     (i) =>
-      (filter === "All" || (filter === "Undecided" ? !rows[i.id]?.vote : rows[i.id]?.vote === filter)) &&
+      (filter === "All" ||
+        (filter === "Undecided" ? !original.rows[i.id]?.vote : original.rows[i.id]?.vote === filter)) &&
       (!query ||
         (pad(i.id) + " " + i.name + " " + i.description + " " + groupOf(i.id).name)
           .toLowerCase()
@@ -272,6 +284,37 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
     if (player.playing) player.pause();
     else void player.play();
   };
+  const prior = original.rows[id];
+  const feedback = (
+    <div className={remix ? "lb-review lb-round" : "lb-review"} key={href(id, remix)}>
+      <label htmlFor="lab-note">{remix ? "Round 2 feedback" : "Your note"}</label>
+      <textarea
+        id="lab-note"
+        rows="2"
+        maxLength="1200"
+        placeholder={remix ? "What should stay or change?" : "What would make this worth keeping?"}
+        value={rows[id]?.note || ""}
+        onChange={(e) => updateReview(id, { note: e.target.value })}
+      />
+      <div className="lb-review-meta">
+        <span>
+          {storageError
+            ? "Device storage unavailable. Export to keep your review."
+            : "Saved in this browser"}
+        </span>
+        <button onClick={() => exportReview(remix)}>
+          {remix ? "Export round 2 ↓" : "Export review ↓"}
+        </button>
+      </div>
+      {remix && prior && (
+        <details className="lb-prior">
+          <summary>Original feedback</summary>
+          {prior.vote && <strong>{prior.vote}</strong>}
+          {prior.note && <p>{prior.note}</p>}
+        </details>
+      )}
+    </div>
+  );
   return (
     <main className="idea-lab" data-expanded={expanded}>
       <header className="lb-header">
@@ -425,6 +468,7 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
               </h1>
               <p>{current.description}</p>
             </div>
+            {remix && feedback}
             <div className="lb-tools">
               {current.tryIt && !remix && <p className="lb-try">{current.tryIt}</p>}
               <Controls
@@ -499,36 +543,18 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
               </div>
             )}
             {current.scope && !remix && <p className="lb-scope">{current.scope}</p>}
-            <div className="lb-review">
-              <label htmlFor="lab-note">Your note</label>
-              <textarea
-                id="lab-note"
-                rows="2"
-                maxLength="1200"
-                placeholder="What would make this worth keeping?"
-                value={rows[id]?.note || ""}
-                onChange={(e) => updateReview({ note: e.target.value })}
-              />
-              <div className="lb-review-meta">
-                <span>
-                  {storageError
-                    ? "Device storage unavailable. Export to keep your review."
-                    : "Review saved on this device"}
-                </span>
-                <button onClick={exportReview}>Export review ↓</button>
-              </div>
-            </div>
+            {!remix && feedback}
           </div>
           <div className="lb-vote" role="group" aria-label="Your decision">
             <span aria-live="polite">
-              {count} / {ideas.length} reviewed
+              {count} / {total} reviewed
             </span>
             <div>
               {decisions.map((v) => (
                 <button
                   key={v}
                   aria-pressed={rows[id]?.vote === v}
-                  onClick={() => updateReview({ vote: rows[id]?.vote === v ? "" : v })}
+                  onClick={() => updateReview(id, { vote: rows[id]?.vote === v ? "" : v })}
                 >
                   {v}
                 </button>
@@ -564,7 +590,9 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <button onClick={exportReview}>Export review ↓</button>
+            <button onClick={() => exportReview(false)}>
+              {remix ? "Export original ↓" : "Export review ↓"}
+            </button>
           </div>
           <div className="lb-filters" role="group" aria-label="Filter review">
             {["All", "Undecided", ...decisions].map((v) => (
@@ -605,7 +633,7 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
                             />
                           )}
                           <span>{i.name}</span>
-                          {rows[i.id]?.vote && <em>{rows[i.id].vote}</em>}
+                          {original.rows[i.id]?.vote && <em>{original.rows[i.id].vote}</em>}
                         </a>
                       ))}
                     </div>

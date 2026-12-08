@@ -136,8 +136,31 @@ async function check() {
       document.querySelector(".lb-track span").textContent.includes("Final master"),
     );
     await button("Stop preview").click();
+    await page.goto(origin + "/lab?idea=9");
+    await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+    await page.locator("#lab-note").fill("First impression");
+    await button("Keep").click();
     await page.goto(origin + "/lab?set=remix");
     await page.getByRole("heading", { name: "Type inside a CRT" }).waitFor();
+    await page.getByText("Original feedback", { exact: true }).click();
+    await page.locator(".lb-prior").getByText("First impression").waitFor();
+    assert.equal(await page.getByLabel("Round 2 feedback").inputValue(), "");
+    assert.equal(await button("Keep").getAttribute("aria-pressed"), "false");
+    await page.getByText("0 / 20 reviewed").waitFor();
+    await page.getByLabel("Round 2 feedback").fill("Tighter hits");
+    await button("Maybe").click();
+    await page.reload();
+    await page.getByText("1 / 20 reviewed").waitFor();
+    assert.equal(await page.locator("#lab-note").inputValue(), "Tighter hits");
+    assert.equal(await button("Maybe").getAttribute("aria-pressed"), "true");
+    const [round] = await Promise.all([
+      page.waitForEvent("download"),
+      button("Export round 2 ↓").click(),
+    ]);
+    assert.equal(round.suggestedFilename(), "Afterbounce revision review.md");
+    const second = await fs.readFile(await round.path(), "utf8");
+    assert.match(second, /idea=9&set=remix — Tighter hits/);
+    assert.doesNotMatch(second, /First impression|Revisit/);
     assert.equal(await button("Previous idea").isDisabled(), true);
     await button("Play artwork preview").click();
     await page.waitForFunction(() => document.querySelector("audio")?.currentTime > 0.15);
@@ -148,11 +171,15 @@ async function check() {
     assert.equal(await page.locator("audio").evaluate((a) => a.paused), false);
     await page.goBack();
     await page.getByRole("heading", { name: "Two-ink print" }).waitFor();
+    assert.equal(await page.locator("#lab-note").inputValue(), "");
     await button("Browse all 84").click();
     await page.locator('.lb-items a[href$="idea=2"]').click();
     await page.waitForFunction(() => document.querySelector("#lab-note")?.value.includes("Revisit"));
     await button("Next idea").click();
     await page.waitForURL("**/lab?idea=3");
+    await page.goto(origin + "/lab?idea=9");
+    await page.waitForFunction(() => document.querySelector("#lab-note")?.value === "First impression");
+    assert.equal(await button("Keep").getAttribute("aria-pressed"), "true");
     assert.deepEqual(errors, []);
     console.log("84 studies, narrow layout, custom picker, audio, saved review and history passed");
   } finally {

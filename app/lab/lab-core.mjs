@@ -73,10 +73,10 @@ export function cleanReviews(raw) {
   }
   return out;
 }
-export function reviewText(rows, ideas) {
+export function reviewText(rows, ideas, remix = false) {
   const r = cleanReviews(rows);
   return [
-    "# Afterbounce idea review",
+    remix ? "# Afterbounce revision review · Round 2" : "# Afterbounce idea review",
     "",
     ...[...decisions, "Notes without a decision"].flatMap((k) => [
       "## " + k,
@@ -91,6 +91,7 @@ export function reviewText(rows, ideas) {
             i.name +
             " · https://afterbounce.vercel.app/lab?idea=" +
             i.id +
+            (remix ? "&set=remix" : "") +
             (r[i.id].note ? " — " + r[i.id].note : ""),
         ),
       "",

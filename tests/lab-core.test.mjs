@@ -35,6 +35,14 @@ test("lab deep links use bounded ideas, stage compositions and public excerpts",
   assert.equal(new Set(Object.keys(sampleLabels).map(sampleURL)).size, 4);
 });
 
+test("round two exports point back to the revisions and only include the reviewed set", () => {
+  const notes = { 9: { note: "New timing\nKeep this" }, 3: { vote: "Keep", note: "Outside selection" } };
+  const md = reviewText(notes, [{ id: 9, name: "CRT" }], true);
+  assert.match(md, /Round 2/);
+  assert.match(md, /Notes without a decision[\s\S]*idea=9&set=remix — New timing\nKeep this/);
+  assert.doesNotMatch(md, /Outside selection/);
+});
+
 test("review export keeps undecided notes and drops unexpected fields, empty rows and invalid choices", () => {
   const drafts = {
     1: { vote: "Keep", note: "Love the trace", privateFile: "voice.wav" },

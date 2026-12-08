@@ -394,6 +394,24 @@
   resize: vertical;
   margin: 6px 0;
 }
+.lb-round {
+  padding-top: 0;
+  border-top: 0;
+}
+.lb-prior {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.lb-prior summary {
+  padding: 7px 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.lb-prior p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .lb-review-meta {
   display: flex;
   justify-content: space-between;
@@ -403,6 +421,7 @@
   color: var(--dim);
 }
 .lb-review-meta button {
+  flex-shrink: 0;
   background: none;
   border: none;
   font-size: 0.8rem;
