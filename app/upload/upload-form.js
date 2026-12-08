@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { scanAudioFile, validateImport } from "../../lib/audio-scan";
+import { artistSampleUrl } from "../../lib/demo-master.mjs";
 import { fileTitle, withMood } from "../../lib/audio-metadata.mjs";
 import MixChangeField from "../mix-change-field";
 import FeedbackPicker from "./feedback-picker";
@@ -141,7 +142,7 @@ export default function UploadForm({
     setError("");
     try {
       const response = await fetch(
-        revision ? "/demo/audio/revision" : "/demo/audio/original",
+        artistSampleUrl(revision),
         { signal: request.signal },
       );
       if (!response.ok)

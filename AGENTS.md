@@ -11,3 +11,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Development history
 
 Commit each substantial feature or change separately with a descriptive message after checking the affected workflow. Preserve this history when pushing the MIS 325 project to GitHub.
+
+For Afterbounce, Michael works from the live site. Push tested release commits to GitHub `main` through the existing Git-connected Vercel project, then check the changed workflow on the public URL. Keep the original FL Studio project, complete master, other private music and credentials out of the repository.
