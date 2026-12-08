@@ -29,10 +29,11 @@ async function main() {
     const api = path => new URL("/api/" + path, origin).href;
     const track = await (await request.get(api("tracks/" + trackId))).json();
     const duration = track.versions.find(version => version.id === mix).duration;
+    // On the 20-second demo, 1.8 s clears a 44px marker on desktop but groups on a phone.
     const specimens = [
       ["Start", 0, "Intro"], ["Kick", 9, "Shorten this kick."],
       ["Snare", 9, "Keep the snare."], ["Bass", 9.5, "Move the bass here."],
-      ["Mara V.", 10.4, "A separate desktop cue. " + "Keep the release on the snare short enough for the next kick to come through clearly. ".repeat(3) + "Check it again on headphones."], ["Outro", duration, "Last frame"],
+      ["Mara V.", 10.8, "A separate desktop cue. " + "Keep the release on the snare short enough for the next kick to come through clearly. ".repeat(3) + "Check it again on headphones."], ["Outro", duration, "Last frame"],
     ];
     for (const [author, time, body] of specimens) {
       const saved = await request.post(api("versions/" + mix + "/comments"), { data: { author, time, body } });
@@ -58,12 +59,12 @@ async function main() {
     await caption.getByText("Move the bass here.", { exact: true }).waitFor();
     assert.ok(await listener.locator("audio").evaluate(el => el.paused));
     const browse = timeline.getByRole("button", { name: "Browse 6 timeline notes" });
-    await seek.fill("10.4");
+    await seek.fill("10.8");
     await caption.getByText("Mara V.", { exact: true }).waitFor();
     await browse.tap();
     const focusedRow = timeline.locator("button[data-cue]:focus");
     await focusedRow.getByText(specimens[4][2], { exact: true }).waitFor();
-    assert.ok(await listener.locator("audio").evaluate(el => el.paused && Math.abs(el.currentTime - 10.4) < 0.01));
+    assert.ok(await listener.locator("audio").evaluate(el => el.paused && Math.abs(el.currentTime - 10.8) < 0.01));
     await listener.keyboard.press("Escape");
     await browse.and(listener.locator(":focus")).waitFor();
     await seek.fill("6");
@@ -109,7 +110,7 @@ async function main() {
       assert.ok(await seek.evaluate((input, point) => document.elementFromPoint(point.x, point.y) === input,
         { x: bubble.x + bubble.width / 2, y: bubble.y + bubble.height / 2 }), "Caption intercepted waveform seeking");
     }
-    await seek.fill("10.5");
+    await seek.fill("10.9");
     await caption.getByText(/^A separate desktop cue/).waitFor();
     assert.ok(await caption.locator(".timeline-caption-body").evaluate(el => el.scrollWidth > el.clientWidth));
     assert.ok(await listener.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -167,7 +168,7 @@ async function main() {
     await opening.and(listener.locator(":focus")).waitFor();
     assert.ok(await listener.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await listener.setViewportSize({ width: 1440, height: 900 });
-    const separate = timeline.getByRole("button", { name: "MV · Hear Mara V.’s note at 0:10.40" });
+    const separate = timeline.getByRole("button", { name: "MV · Hear Mara V.’s note at 0:10.80" });
     await separate.focus();
     await listener.setViewportSize({ width: 320, height: 568 });
     await cluster.and(listener.locator(":focus")).waitFor();
