@@ -154,15 +154,13 @@ export default function UploadForm({
           [
             new File(
               [blob],
-              revision ? "Relay-revision.wav" : "Relay-demo.wav",
+              revision ? "Melody to master - Final master.wav" : "Melody to master - Drum arrangement.wav",
               { type: "audio/wav" },
             ),
           ],
           {
-            title: "Relay",
-            label: revision ? "Bass lift" : "First mix",
-            bpm: "108",
-            musical_key: "F minor",
+            title: "Melody to master",
+            label: revision ? "Final master" : "Drum arrangement",
           },
         );
     } catch (err) {

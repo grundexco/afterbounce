@@ -207,7 +207,7 @@ export default function Welcome({ account, next, workspace, replay = false }) {
             Start your first mix
           </h1>
           <p className="auth-lede">
-            Pick your own audio or start with the original mix of Relay. You can
+            Pick your own audio or start with the drum arrangement from Melody to master. You can
             add a revision after saving the track.
           </p>
           <div
@@ -267,7 +267,7 @@ export default function Welcome({ account, next, workspace, replay = false }) {
               </svg>
               <span>
                 <strong>Try the demo beat</strong>
-                <small>Relay · 108 BPM · F minor</small>
+                <small>Melody to master · 20-second excerpt</small>
               </span>
               <span className="welcome-arrow" aria-hidden="true">
                 →

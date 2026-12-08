@@ -2087,3 +2087,8 @@ html[data-mode] .player .transport .play-button {
     box-shadow: none;
   }
 }
+
+.demo-studio-entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem 1rem; padding: .8rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.demo-studio-entry strong { color: var(--mint); }
+.demo-studio-entry span { color: var(--muted); font-size: .85rem; }
+.demo-studio-entry:hover strong { text-decoration: underline; }

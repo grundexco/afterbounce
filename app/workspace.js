@@ -1538,6 +1538,11 @@ export default function Workspace({
             <span className="library-demo-action">Open demo <span aria-hidden="true">↗</span><small>4 mixes · Listen only</small></span>
           </a>
         )}
+        {guest && browsing && !projectId && filter === "all" && (
+          <a className="demo-studio-entry" href="/try/visualizer/demo">
+            <strong>Try the visualizer ↗</strong><span>Melody to master · 20 seconds of the final master · opens a browser copy</span>
+          </a>
+        )}
         {!loading && !shared && browsing && !projectId && filter === "all" && projects.length > 0 && (
           <ProjectShelf
             renderSleeve={projectSleeve}

@@ -17,3 +17,7 @@ coverage/
 .vercel/
 supabase/.temp/
 supabase/.branches/
+
+# Only the two authorized, 20-second public demo passages.
+!samples/drum-arrangement.wav
+!samples/final-master.wav

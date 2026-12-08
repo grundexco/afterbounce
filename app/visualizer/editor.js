@@ -4,6 +4,8 @@ import { audioFrames } from "../../lib/audio-response.mjs";
 import { newHookIntensity } from "../../lib/appearance.mjs";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
 import { guestApi, useGuestAudio, watchGuestLibrary } from "../../lib/guest-api";
+import { demoMasterId } from "../../lib/demo-master.mjs";
+import { openDemoMaster } from "../../lib/guest-library.mjs";
 import ExportPanel from "./export-panel";
 import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
@@ -357,7 +359,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       else if (tileId) scope.set("returnRecipe", tileId);
       setContextQuery(scope.toString());
       try {
-        const owner = await request(
+        const owner = guest && versionId === demoMasterId ? await openDemoMaster() : await request(
           "versions/" + encodeURIComponent(versionId) + "/track",
         );
         const mix = owner.versions.find((v) => v.id === versionId);

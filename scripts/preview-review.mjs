@@ -1,5 +1,5 @@
 // Local-only rehearsal. Generated PCM and SQLite live under a new temporary directory.
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -28,6 +28,9 @@ function sketch(stage) {
   return out;
 }
 
+const demoFolder = fileURLToPath(new URL("../../Afterbounce Demo Project/", import.meta.url));
+const demoSources = ["Afterbounce Demo V1 Melody.mp3", "Afterbounce Demo V1 w Percussion.mp3",
+  "Afterbounce Demo V1 w Drums Arranged.mp3", "Afterbounce Full WAV Mastered.wav"];
 export async function seedPreview() {
   // Refuse personal or hosted stores, including accidental imports without the launcher.
   const dir=process.env.AFTERBOUNCE_DATA_DIR;
@@ -38,10 +41,11 @@ export async function seedPreview() {
   const project=store.saveProject("Listening session");
   const names=["Melody","Percussion","Drum arrangement","Final master"];
   const changes=["An original synth phrase.","Hi-hats enter around the melody.","Kick pattern under the hats.","Bass fills out the final pass."];
+  const artistAudio = !process.argv.includes("--synthetic") && demoSources.every(name => existsSync(path.join(demoFolder, name)));
   let track,first;
   for(let i=0;i<4;i++) {
-    track=store.addAudio({bytes:sketch(i),filename:"synthetic-mix-"+(i+1)+".wav",title:"Melody to master",
-      projectId:project.id,trackId:track?.id,label:names[i],change_note:changes[i],bpm:96,musical_key:"C minor",tags:"Synthetic demo"});
+    track=store.addAudio({bytes:artistAudio ? readFileSync(path.join(demoFolder, demoSources[i])) : sketch(i),filename:artistAudio ? demoSources[i] : "synthetic-mix-"+(i+1)+".wav",title:"Melody to master",
+      projectId:project.id,trackId:track?.id,label:names[i],change_note:changes[i],bpm:artistAudio ? null : 96,musical_key:artistAudio ? "" : "C minor",tags:artistAudio ? "Artist demo" : "Synthetic demo"});
     if(!i) {
       first=track.current_version_id;
       store.commentOnVersion(first,{author:"Studio guide",time:2.5,body:"Hear the melody on its own. Compare this cue after the drums enter."});
