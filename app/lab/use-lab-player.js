@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioFrames } from "../../lib/audio-response.mjs";
+import { presetResponse } from "./preset-response.mjs";
 import { recordingFormat } from "../../lib/export-hook";
 import { clamp, downloadFile, isSource, sampleURL, stereoWidth, savePNG } from "./lab-core.mjs";
 
@@ -28,7 +29,13 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
     const frame = g.frame(seconds, true);
     g.l.getFloatTimeDomainData(g.left);
     g.r.getFloatTimeDomainData(g.right);
-    return { ...frame.response, wave: frame.timeData, widthEnergy: stereoWidth(g.left, g.right) };
+    const { bass, mid, treble } = frame.response;
+    return {
+      ...frame.response,
+      ...g.details(frame.frequencyData, seconds, Math.max(bass, mid, treble)),
+      wave: frame.timeData,
+      widthEnergy: stereoWidth(g.left, g.right),
+    };
   }, []);
   const ensureGraph = useCallback(async () => {
     const el = audioRef.current;
@@ -73,6 +80,7 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
           level,
           recordBus,
           frame: audioFrames(a),
+          details: presetResponse(),
           l,
           r,
           left: new Float32Array(512),

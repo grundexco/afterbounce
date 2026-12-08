@@ -1,16 +1,39 @@
-import { TAU, disc, segment, gradient, glow, rect, noise, mix, label, typeset, material } from "./look-tools.mjs";
+import {
+  TAU,
+  disc,
+  segment,
+  gradient,
+  glow,
+  rect,
+  noise,
+  mix,
+  label,
+  typeset,
+  material,
+} from "./look-tools.mjs";
 import { sky, star, oval, polygon, paint, title, credits, waveTitle } from "./world-tools.mjs";
 import { plate, shade } from "./world-paintings.mjs";
 const { sin, cos } = Math;
 
 export function meadow(c, f) {
   const { w, h, t, bass, treble, mid, gesture, attack } = f;
-  const shift = 0.021 * sin(t * 0.38) + f.waveAt(0.34) * 0.012;
+  const shift = 0.021 * sin(t * 0.38) + mid * 0.008;
   plate(c, f, 0.41, [-w * (0.035 + shift), -h * 0.031, 1.07 * w, 1.062 * h]);
   for (let layer = 0; layer < 6; layer++) {
     const x = w * (0.19 + layer * 0.126 + sin(t * 0.29 + layer) * 0.041);
     const shade = 0.07 + treble * 0.12 + sin(t * 0.25 + layer) * 0.034;
-    oval(c, x, h * 0.37, w * 0.028, h * 0.59, 0.47 + attack * 0.035, "#fff0ca" + Math.round(shade * 255).toString(16).padStart(2, "0"));
+    oval(
+      c,
+      x,
+      h * 0.37,
+      w * 0.028,
+      h * 0.59,
+      0.47 + attack * 0.035,
+      "#fff0ca" +
+        Math.round(shade * 255)
+          .toString(16)
+          .padStart(2, "0"),
+    );
   }
   glow(c, w * 0.687, h * 0.127, w * (0.322 + bass * 0.446), h * 0.462, "#fffeca", 0.28 + 0.54 * bass);
   for (let i = 0; i < 85; i++) {
@@ -23,7 +46,7 @@ export function meadow(c, f) {
     const x = noise(i + 80) * w,
       alt = noise(42 + i);
     const y = h * (1 - 0.14 * alt - gesture * 0.18 * noise(27 + i));
-    const ripple = sin(t * 1.7 - x / w * 14);
+    const ripple = sin(t * 1.7 - (x / w) * 14);
     const lean = w * (0.061 * ripple + ripple * bass * 0.047 + 0.03 * mid + 0.007 * treble);
     c.beginPath();
     c.moveTo(x, h);
@@ -46,10 +69,38 @@ export function meadow(c, f) {
       disc(c, x + lean, y, radius * 0.415, "#f4c438");
     }
   }
+  // Foreground butterflies have independently folding wings against the drifting field.
+  for (let i = 0; i < 5; i++) {
+    const u = (i * 0.21 + t * (0.027 + 0.004 * i)) % 1;
+    const x = w * (1.1 * u - 0.05),
+      y = h * (0.444 + noise(i + 11) * 0.29 + sin(t * 1.63 + i * 7) * 0.049);
+    const power = f.bandAt(i / 5);
+    const wing = (12 + power * 13) * (0.46 + 0.42 * sin(t * 13 + i));
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.45 + 0.31 * sin(t * 1.74 + i));
+    for (const side of [-1, 1]) {
+      oval(c, side * wing, -7, wing, 13, 0.55 * side, i % 2 ? "#ffcd75" : "#fff8cf", "#783b22", 1.6);
+      oval(
+        c,
+        side * 0.77 * wing,
+        6,
+        wing * 0.74,
+        8,
+        -0.5 * side,
+        i % 2 ? "#ff9056" : "#ffdc92",
+        "#924829",
+        1.3,
+      );
+      disc(c, side * wing * 1.36, -10, 1.8 + power * 2, "#80361e");
+    }
+    segment(c, 0, -10, 0, 9, "#453a20", 2.4);
+    c.restore();
+  }
   shade(c, f, 0.4, 0, "#fff4dcdb");
   title(c, f, w * 0.435, h * 0.176, w * 0.726, h * 0.186, "#142e1a", "#fff6cd", 2, -0.065);
   rect(c, w * 0.077, h * 0.272, w * 0.693, h * 0.063, "#fffbe0e0");
-  credits(c, f, w * 0.424, h * 0.303, w * 0.64, "#24432c", 39);
+  credits(c, f, w * 0.424, h * 0.303, w * 0.64, "#24432c", 39, true);
 }
 
 const traveler = [
@@ -80,8 +131,8 @@ export function savePoint(c, f) {
   }
   for (let i = 0; i < 60; i++) {
     const x = X(182 + noise(i) * 46) + Math.round(f.waveAt((i % 20) / 19) * 3) * 3;
-    const y = Y(293 + ((i * 73 + t * (170 + bass * 138)) % 236));
-    rect(c, x, y, 4, 7 + treble * 22, i % 3 ? "#c5ffffa0" : "#85f1ffca");
+    const y = Y(293 + ((i * 73 + t * (170 + (i % 3) * 34)) % 236));
+    rect(c, x, y, 4, 7 + f.bandAt((i % 20) / 19) * 31, i % 3 ? "#c5ffffa0" : "#85f1ffca");
   }
   for (let j = 0; j < Math.ceil(w / 32); j++) {
     rect(c, j * 32, ground, 32, 68, "#293342");
@@ -91,21 +142,32 @@ export function savePoint(c, f) {
     rect(c, j * 32 + 7, ground + 24, 16, 9, "#938a7b");
   }
   const px = Math.round((w * 0.335 + w * 0.112 * sin(t * 1.49)) / tile) * tile;
-  const hit = Math.max(0, attack - 0.09);
-  const jump = Math.round((4 + gesture * 8) * hit ** 1.12);
+  const hit = f.landing;
+  const jump = Math.round((6 + gesture * 14) * f.jumpHeight);
   const py = ground - traveler.length * tile - tile * jump;
   oval(c, px + tile * 5, ground + 2, tile * (5 - Math.min(2.5, jump * 0.18)), 5, 0, "#151f28bb");
   for (let i = 0; i < 14; i++) {
-    const u = (noise(i + 9) + t * (0.25 + bass * 0.11)) % 1;
+    const u = (noise(i + 9) + t * 1.15) % 1;
     const direction = i % 2 ? -1 : 1;
     const x = px + tile * 5 + direction * u * (48 + hit * 139);
     const y = ground - sin(u * Math.PI) * (14 + hit * 68);
-    rect(c, Math.round(x / 5) * 5, Math.round(y / 5) * 5, 5, 5, "#e2fb97", (1 - u) * (0.27 + hit * 0.66));
+    rect(
+      c,
+      Math.round(x / 5) * 5,
+      Math.round(y / 5) * 5,
+      5,
+      5,
+      "#e2fb97",
+      (1 - u) * (0.27 + hit * 0.66),
+    );
   }
   for (const [row, str] of traveler.entries())
     for (let j = 0; j < str.length; j++) {
       if (str[j] === ".") continue;
-      const x = px + j * tile + (row >= 10 && jump === 0 ? (j < 5 ? -1 : 1) * tile * Math.round(sin(t * 13)) : 0);
+      const x =
+        px +
+        j * tile +
+        (row >= 10 && jump === 0 ? (j < 5 ? -1 : 1) * tile * Math.round(sin(t * 13)) : 0);
       rect(
         c,
         x,
@@ -116,16 +178,18 @@ export function savePoint(c, f) {
       );
     }
   for (let i = 0; i < 4; i++) {
-    const x = w * (0.637 + i * 0.081),
-      y = ground - 114 + Math.round(sin(i + t * 4) * 3) * 4;
-    star(c, x, y, 14 + treble * 14, 4, 0.38, "#ffef55", 0, "#963715", 4);
+    const energy = f.bandAt(i / 4);
+    const x = w * (0.598 + i * 0.081),
+      y = ground - 106 + Math.round(sin(i + t * 4) * 2 - energy * 7) * 4;
+    glow(c, x, y, 35 + attack * 30, 35 + attack * 30, "#ffe437", energy * 0.84);
+    star(c, x, y, 11 + energy * 17, 4, 0.38, "#ffef55", 0, "#963715", 4);
   }
   rect(c, w * 0.078, h * 0.1, w * 0.795, h * 0.232, "#071f3ada");
   c.lineWidth = 5;
   c.strokeStyle = "#fffddd";
   c.strokeRect(w * 0.078, h * 0.1, w * 0.795, h * 0.232);
   title(c, f, w * 0.475, h * 0.188, w * 0.737, h * 0.135, "#ffffda", "#183a77", 5);
-  credits(c, f, w * 0.475, h * 0.283, w * 0.72, "#b5ff64", 25);
+  credits(c, f, w * 0.475, h * 0.283, w * 0.72, "#b5ff64", 25, true);
 }
 
 export function channel(c, f) {
@@ -136,12 +200,12 @@ export function channel(c, f) {
   c.beginPath();
   c.roundRect(w * 0.032, h * 0.04, w * 0.936, h * 0.92, 67);
   c.clip();
-  const roll = (t * 0.135 + 0.1) % 1;
-  const interference = attack ** 2;
+  const roll = (t * 0.081 + 0.1) % 1;
+  const interference = attack ** 1.45;
   const tick = Math.floor(t * 11);
   const tearCount = 4;
   const tears = Array.from({ length: tearCount }, (_, i) => ({
-    row: (noise(tick * 37 + i) * 0.86 + 0.07),
+    row: noise(tick * 37 + i) * 0.86 + 0.07,
     push: (noise(tick + i * 341) - 0.5) * w * 0.25 * interference,
   }));
   for (let i = 0; i < 87; i++) {
@@ -149,14 +213,32 @@ export function channel(c, f) {
       dist = Math.abs(v - roll);
     const dx =
       (v - 0.5) ** 2 * 56 +
-      sin(v * 28 + t * 1.07) * (1.4 + mid * 2) +
+      sin(v * 28 + t * 0.61) * (1.4 + mid * 1.6) +
       tears.reduce((shift, tear) => shift + (Math.abs(v - tear.row) < 0.024 ? tear.push : 0), 0) +
       Math.exp(-dist * 46) * gesture * (12 + 103 * interference);
     const y = (i * h) / 86;
     for (let j = -1; j < 8; j++) rect(c, (w * j) / 7 + dx, y, w / 7 + 1, h / 86 + 1, inks[(j + 7) % 7]);
   }
-  for (let j = 0; j < 9; j++)
-    rect(c, (w * j) / 9, h * 0.691, w / 9 + 1, h * 0.285, mix("#04070e", "#ecebd6", j / 8));
+  for (let j = 0; j < 9; j++) {
+    const energy = f.bandAt(j / 8);
+    rect(
+      c,
+      (w * j) / 9,
+      h * (0.717 - 0.062 * energy),
+      w / 9 + 1,
+      h * 0.32,
+      mix("#04070e", "#ecebd6", j / 8),
+    );
+    rect(
+      c,
+      (w * j) / 9,
+      h * (0.748 + 0.124 * energy),
+      w / 9 + 1,
+      3 + attack * 8,
+      inks[(j + 2) % 7],
+      0.32 + energy * 0.57,
+    );
+  }
   rect(c, 0, h * 0.326, w, h * 0.327, "#090913");
   c.save();
   c.translate((noise(tick) - 0.5) * 25 * interference, sin(t * 1.11) * bass * 4);
@@ -173,10 +255,13 @@ export function channel(c, f) {
       w * 0.764,
       h * 0.224,
       color,
-      (u) => 8 * cos(u * TAU) + gesture * sin(t * 1.38 + u * 10) * mid * 7 + (u > 0.4 && u < 0.61 ? interference * 16 : 0),
+      (u) =>
+        8 * cos(u * TAU) +
+        gesture * sin(t * 0.78 + u * 10) * mid * 6 +
+        (u > 0.4 && u < 0.61 ? interference * 16 : 0),
     );
   }
-  credits(c, f, w * 0.474, h * 0.594, w * 0.722, "#dbfef4", 40);
+  credits(c, f, w * 0.474, h * 0.594, w * 0.722, "#dbfef4", 40, true);
   c.restore();
   for (let j = 0; j < 38; j++) {
     const phase = noise(j + tick);
@@ -193,7 +278,15 @@ export function channel(c, f) {
   for (let y = 0; y < h; y += 6) rect(c, 0, y, w, 2, "#030919", 0.44);
   glow(c, w * 0.25, h * 0.086, w * 0.387, h * 0.105, "#ffffff", 0.17 + treble * 0.13);
   for (const tear of tears) {
-    rect(c, Math.min(0, tear.push), tear.row * h, w + Math.abs(tear.push), 2 + 12 * interference, "#fff4d5", interference * 0.7);
+    rect(
+      c,
+      Math.min(0, tear.push),
+      tear.row * h,
+      w + Math.abs(tear.push),
+      2 + 12 * interference,
+      "#fff4d5",
+      interference * 0.7,
+    );
   }
   c.restore();
 }
@@ -209,16 +302,17 @@ export function terminal(c, f) {
   c.textAlign = "left";
   for (let i = 0; i < 38; i++) {
     if (!f.lettering) break;
-    const y = (i * 29 + t * (23 + mid * 19)) % h;
+    const y = (i * 29 + t * (21 + (i % 3) * 5)) % h;
     let text = "";
     for (let j = 0; j < 62; j++)
       text += alphabet[Math.floor(noise(i * 102 + j + Math.floor(t * 5)) * alphabet.length)];
-    c.fillStyle = i % 5 ? "#0d4929" : mix("#116634", green, treble * 0.46);
+    const activity = f.bandAt(i / 37);
+    c.fillStyle = mix("#08381e", green, activity * (i % 5 ? 0.32 : 0.68));
     c.fillText(text, w * 0.04, y, w * 0.916);
   }
   rect(c, 0, h * 0.096, w, h * 0.246, "#001209", 0.93);
   label(c, f.lettering, w * 0.081, h * 0.187, w * 0.761, h * 0.15, green, f.font, "left", 2);
-  credits(c, f, w * 0.465, h * 0.286, w * 0.768, "#b7ffda", 39);
+  credits(c, f, w * 0.465, h * 0.286, w * 0.768, "#b7ffda", 39, true);
   const rows = 23;
   for (let j = 0; j < rows; j++) {
     const u = (j + ((t * 4) % 1)) / rows;
@@ -230,7 +324,8 @@ export function terminal(c, f) {
       const amp = 0.086 + 0.12 * gesture + bass * 0.136;
       const high =
         amp * a * (0.6 + 0.26 * sin(v * 31 + u * 7 + t) + 0.67 * f.waveAt(v) + treble * 0.18 * noise(i));
-      c.lineTo(x, h * (0.501 + 0.416 * u - high));
+      const ceiling = 0.123 + u * 0.24;
+      c.lineTo(x, h * (0.566 + 0.323 * u - ceiling * Math.tanh(high / ceiling)));
     }
     paint(c, null, mix("#095b31", green, u), 1.4 + attack * 3);
   }
@@ -240,7 +335,27 @@ export function terminal(c, f) {
     for (let bar = 0; bar < 12; bar++) {
       rect(c, x + w * bar * 0.014, h * 0.39, w * 0.009, 6, bar < energy ? green : "#1b472f");
     }
-    rect(c, x + (t * (0.1 + channel * 0.03) % 1) * w * 0.175, h * 0.411, 7, 5, "#d7ffad", 0.45 + attack * 0.55);
+    rect(
+      c,
+      x + ((t * (0.1 + channel * 0.03)) % 1) * w * 0.175,
+      h * 0.411,
+      7,
+      5,
+      "#d7ffad",
+      0.45 + attack * 0.55,
+    );
+  }
+  for (let col = 0; col < 24; col++) {
+    const level = f.bandAt(col / 23);
+    for (let i = 0; i < 8; i++)
+      rect(
+        c,
+        w * (0.065 + col * 0.036),
+        h * 0.965 - i * 8,
+        w * 0.026,
+        5,
+        i < level * 8 ? (i > 5 ? "#f4ff9b" : green) : "#123829",
+      );
   }
   const cursor = Math.floor(t * 2) % 2;
   if (cursor) rect(c, w * 0.885, h * 0.276, 9, 15, green, 0.45 + treble * 0.55);
@@ -283,8 +398,8 @@ export function plaza(c, f) {
         }
     }
   }
-  const r = Math.min(w, h) * (0.136 + bass * 0.081),
-    y = h * 0.488;
+  const r = Math.min(w, h * 0.84) * (0.157 + bass * 0.062),
+    y = h * 0.466;
   glow(c, x, y, r * 2.4, r * 2.4, "#52fdff", 0.52);
   disc(
     c,
@@ -299,10 +414,67 @@ export function plaza(c, f) {
       [1, "#ffc7db"],
     ]),
   );
+  // Perspective-mapped mirrored tiles rotate around the ball in the plaza.
+  c.save();
+  c.translate(x, y);
+  c.rotate(-0.26);
+  c.clip();
+  for (let row = 0; row < 15; row++) {
+    const v = ((row + 0.5) / 15) * 2 - 1,
+      radius = r * Math.sqrt(1 - v * v);
+    for (let col = 0; col < 30; col++) {
+      const a = (TAU * col) / 30 + t * 0.62;
+      if (cos(a) <= 0) continue;
+      const energy = f.bandAt(((row + col) % 24) / 23);
+      const light = Math.max(0, cos(a * 4 + v * 3 + t * 0.64)) ** 5;
+      const width = Math.max(1, (radius * cos(a) * TAU) / 30 - 1.6);
+      const color = mix(
+        row < 7 ? "#8858c5" : "#301b7a",
+        row % 4 === 1 ? "#ffacf0" : "#62f4ff",
+        0.22 + 0.52 * energy,
+      );
+      rect(
+        c,
+        sin(a) * radius - width * 0.5,
+        v * r - r / 15,
+        width,
+        (2 * r) / 15 - 1.4,
+        mix(color, "#fffdff", light * 0.86),
+        0.83,
+      );
+    }
+  }
+  c.restore();
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.5 + t * 0.25;
+    star(
+      c,
+      x + r * cos(a) * 0.93,
+      y + r * sin(a) * 0.93,
+      6 + f.bandAt(i / 6) * 33,
+      4,
+      0.14,
+      "#fff9dd",
+      0.18,
+    );
+  }
   for (let ring = 0; ring < 5; ring++) {
     const u = (ring / 5 + t * 0.35) % 1;
-    const drift = r * (1.23 + u * 1.86 + bass * 0.42);
-    oval(c, x, y, drift * 0.8, drift, -0.095 + sin(t * 0.8) * 0.095, null, "#9efff5" + Math.round((1 - u) * 155).toString(16).padStart(2, "0"), 1.4 + attack * 4 * (1 - u));
+    const drift = Math.min(h * 0.212, r) * (1.03 + u * 0.72 + bass * 0.13);
+    oval(
+      c,
+      x,
+      y,
+      drift * 0.8,
+      drift,
+      -0.095 + sin(t * 0.8) * 0.095,
+      null,
+      "#9efff5" +
+        Math.round((1 - u) * 155)
+          .toString(16)
+          .padStart(2, "0"),
+      1.4 + attack * 4 * (1 - u),
+    );
     oval(c, x, end + u * h * 0.33, drift, drift * 0.085, 0, null, "#ffacf272", 1.2 + mid * 2);
   }
   for (let side of [-1, 1])
@@ -429,17 +601,44 @@ export function musicPlayer(c, f) {
   const { w, h, t, bass, mid, treble, gesture, attack } = f;
   sky(c, f, ["#101523", "#24213c", "#3d3851", "#141625"]);
   const size = Math.min(w, h);
-  const deviceH = Math.min(h * 0.60, size * 0.93);
+  const deviceH = Math.min(h * 0.52, size * 0.91);
   const deviceW = deviceH * 0.638;
   const x = (w - deviceW) / 2;
-  const y = h * 0.435 - deviceH / 2 + sin(t * 1.4) * 3;
-  const rim = 8 + 28 * attack + gesture * 12;
-  glow(c, x + deviceW * 0.5, y + deviceH * 0.55, deviceW * 0.89 + rim, deviceH * 0.61, "#8ce3fd", 0.31 + bass * 0.33);
+  const y = h * 0.367 - deviceH / 2 + sin(t * 1.4) * 3;
+  const rim = 8 + 28 * attack + gesture * 98;
+  glow(
+    c,
+    x + deviceW * 0.5,
+    y + deviceH * 0.55,
+    deviceW * 0.89 + rim,
+    deviceH * 0.61,
+    "#8ce3fd",
+    0.31 + bass * 0.33,
+  );
+  for (let i = 0; i < 30; i++) {
+    const a = (TAU * i) / 30 + t * 0.18,
+      level = f.bandAt(i / 29);
+    const cx = w * (0.5 + 0.42 * cos(a)),
+      cy = h * (0.395 + 0.263 * sin(a));
+    const len = 3 + level * 17;
+    star(c, cx, cy, len, 4, 0.125, i % 2 ? "#c9f4ff" : "#ffbffa", 0.23);
+    if (i % 5 === 0) glow(c, cx, cy, len * 4, len * 4, "#bea5ff", 0.68 * level);
+  }
   for (let bar = 0; bar < 42; bar++) {
     const u = bar / 41;
-    const height = (12 + f.waveAt(u) ** 2 * 118 + mid * (23 + 29 * noise(bar))) * (0.69 + 0.31 * sin(t * 3 + bar * 0.25));
-    rect(c, w * (0.11 + 0.78 * u), h * 0.655 - height / 2, w * 0.008, height, bar % 4 ? "#7e91efaa" : "#ffb2dcac", 0.31 + treble * 0.64);
+    const height = h * (0.014 + 0.191 * f.bandAt(Math.abs(2 * u - 1)) ** 2);
+    rect(
+      c,
+      w * (0.052 + 0.89 * u),
+      h * 0.492 - height / 2,
+      w * 0.012,
+      height,
+      bar % 4 ? "#7e91efaa" : "#ffb2dcac",
+      0.54 + treble * 0.46,
+    );
   }
+  const flash = gesture * (0.18 + treble * 0.23 + attack * 0.55);
+  glow(c, x + deviceW * 0.896, y + deviceH * 0.107, w * 0.4, h * 0.218, "#a4f2ff", flash);
   c.save();
   c.translate(x, y);
   c.scale(deviceW / 171, deviceH / 285);
@@ -463,14 +662,44 @@ export function musicPlayer(c, f) {
     disc(c, 86, 201, 17, "#22252a");
   }
   c.save();
-  polygon(c, [[26, 13], [155, 30], [151, 132], [21, 117]], "#141e29");
+  polygon(
+    c,
+    [
+      [26, 13],
+      [155, 30],
+      [151, 132],
+      [21, 117],
+    ],
+    "#141e29",
+  );
   c.clip();
   c.transform(1, 0.121, -0.037, 1, 26, 13);
   if (!material(c, f.materialImage, 0, 0, 131, 105)) {
-    rect(c, 0, 0, 131, 105, gradient(c, 0, 0, 131, 105, [[0, "#0f2538"], [0.5, "#3f6684"], [1, "#90678d"]]));
+    rect(
+      c,
+      0,
+      0,
+      131,
+      105,
+      gradient(c, 0, 0, 131, 105, [
+        [0, "#0f2538"],
+        [0.5, "#3f6684"],
+        [1, "#90678d"],
+      ]),
+    );
     for (let i = 0; i < 8; i++) {
       const radius = 7 + 6 * i + bass * 7;
-      oval(c, 65, 49, radius, radius * 0.38, (i * 0.31 + t * 0.49) % TAU, null, "#d6edff88", 0.7 + treble);
+      oval(
+        c,
+        65,
+        49,
+        radius,
+        radius * 0.38,
+        (i * 0.31 + t * 0.49) % TAU,
+        null,
+        "#d6edff88",
+        0.7 + treble,
+      );
     }
   }
   for (let px = 0; px < 131; px += 3) rect(c, px, 0, 0.35, 105, "#141b28", 0.23);
@@ -479,8 +708,8 @@ export function musicPlayer(c, f) {
   rect(c, 6, 94, 118 * f.progress, 3, "#e6fdff");
   c.restore();
   c.restore();
-  title(c, f, w / 2, h * 0.823, w * 0.84, h * 0.133, "#f4f5ff", "#d190bf", 3);
-  credits(c, f, w / 2, h * 0.929, w * 0.70, "#d5ddff", 26);
+  title(c, f, w * 0.48, h * 0.703, w * 0.785, h * 0.117, "#f4f5ff", "#d190bf", 3);
+  credits(c, f, w * 0.48, h * 0.791, w * 0.7, "#d5ddff", 29, true);
 }
 
 export function negative(c, f) {

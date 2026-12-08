@@ -1,4 +1,6 @@
-import { worldFor } from "./worlds.mjs";
+import { revisions, worldFor } from "./worlds.mjs";
+import { lensFinish } from "./lens-finish.mjs";
+import { credits } from "./world-tools.mjs";
 import { drawWorld } from "./world-renderer.mjs";
 import {
   TAU,
@@ -21,8 +23,7 @@ import {
 } from "./look-tools.mjs";
 
 // Review keys are permanent, even when the scene behind a key evolves.
-const refinedLooks = new Set([1, 5, 8, 9, 10, 14, 66, 67, 68, 69, 71, 73, 74, 76, 77, 78, 79, 80, 81, 83]);
-const subduedEdges = new Set([8, 66, 67, 68, 73]);
+const refinedLooks = new Set(revisions);
 
 const editions = [
   [stacked, "#162994", "#ff6948"],
@@ -55,6 +56,7 @@ export function drawLabLook(ctx, frame) {
   const paper = fullHex(frame.paper, stock);
   const accent = fullHex(frame.accent, ink);
   const intensity = unit(frame.intensity ?? 0.8) * (frame.reducedMotion ? 0.26 : 1);
+  const refined = refinedLooks.has(frame.look);
   const f = {
     ...frame,
     w: width / scale,
@@ -69,7 +71,12 @@ export function drawLabLook(ctx, frame) {
     bass: unit(frame.bass) * intensity,
     mid: unit(frame.mid) * intensity,
     treble: unit(frame.treble) * intensity,
-    attack: unit(frame.attack) * intensity,
+    attack: Math.max(unit(frame.attack), refined ? unit(frame.impact) : 0) * intensity,
+    jumpHeight: frame.reducedMotion ? 0 : unit(frame.jumpHeight) * intensity,
+    landing: frame.reducedMotion ? 0 : unit(frame.landing) * intensity,
+    bandAt: (u) =>
+      unit(sample(frame.bands, u, u < 0.23 ? frame.bass : u < 0.65 ? frame.mid : frame.treble)) *
+      intensity,
     gesture: unit(frame.gesture ?? 0.5),
     intensity,
     motionTime: frame.reducedMotion ? 0 : frame.time || 0,
@@ -81,8 +88,7 @@ export function drawLabLook(ctx, frame) {
     rect(ctx, 0, 0, f.w, f.h, paper);
     if (worldFor(frame.look)) drawWorld(ctx, f);
     else draw(ctx, f);
-    const refined = refinedLooks.has(frame.look);
-    if (refined) lensEdges(ctx, f, subduedEdges.has(frame.look));
+    if (refined) lensFinish(ctx, f);
     grain(
       ctx,
       f.w,
@@ -93,30 +99,6 @@ export function drawLabLook(ctx, frame) {
   } finally {
     ctx.restore();
   }
-}
-
-function lensEdges(c, f, subtle) {
-  const { w, h, accent, bass, treble, attack, motionTime } = f;
-  const exposure = subtle ? 0.55 : 1;
-  glow(c, w * 0.22, h * 0.08, w * 0.47, h * 0.16, accent, exposure * (0.035 + treble * 0.09));
-  glow(c, w * 0.98, h * 0.85, w * 0.23, h * 0.38, accent, exposure * (0.06 + bass * 0.08));
-  const bend = w * (0.025 + bass * 0.019);
-  const offset = 1 + treble * 5;
-  const colors = ["#f3768b", "#8fe6f6"];
-  c.save();
-  c.globalAlpha = exposure * (0.09 + treble * 0.083 + attack * 0.067);
-  c.lineWidth = 1.25;
-  for (const [i, ink] of colors.entries()) {
-    c.beginPath();
-    const left = (i === 0 ? -offset : offset) + Math.sin(motionTime * 1.3) * treble * 3;
-    c.moveTo(left, -h * 0.11);
-    c.bezierCurveTo(left + bend, h * 0.22, left + bend, h * 0.72, left, h * 1.1);
-    c.moveTo(w - left, -h * 0.11);
-    c.bezierCurveTo(w - left - bend, h * 0.22, w - left - bend, h * 0.72, w - left, h * 1.1);
-    c.strokeStyle = ink;
-    c.stroke();
-  }
-  c.restore();
 }
 
 function stacked(c, f) {
@@ -132,7 +114,7 @@ function stacked(c, f) {
     return Array.from({ length: 100 }, (_, column) => {
       const u = column / 99;
       const angle = phase + u * (5.5 + f.gesture * 3.8) + motionTime * 0.85;
-      const envelope = 0.3 + Math.sin(Math.PI * u) * (0.53 + bass * 0.34);
+      const envelope = 0.24 + Math.sin(Math.PI * u) * (0.43 + bass * 0.24 + f.bandAt(u) * 0.29);
       const twist = Math.sin(angle + Math.sin(u * 13 - motionTime) * mid * 0.66);
       return {
         y: center + height * envelope * twist + height * f.waveAt(u) * 0.28,
@@ -146,7 +128,7 @@ function stacked(c, f) {
   const paths = typeof Path2D === "function" ? Array.from({ length: steps }, () => new Path2D()) : null;
   const inks = Array.from({ length: steps }, (_, i) => {
     const light = i / (steps - 1);
-    return mix(mix(paper, accent, 0.55 + light * 0.43), fg, light * 0.14);
+    return mix(mix(paper, accent, 0.43 + light * 0.56), fg, light ** 4 * 0.69);
   });
   for (const strand of positions) {
     for (let column = 1; column < strand.length; column++) {
@@ -168,6 +150,14 @@ function stacked(c, f) {
       c.lineWidth = 2 + i * (0.54 + treble * 0.08);
       c.stroke(path);
     }
+  }
+  for (const [i, strand] of positions.entries()) {
+    const level = f.bandAt(i / count);
+    const u = (motionTime * (0.14 + i * 0.013) + i * 0.36) % 1;
+    const dot = strand[Math.round(u * 99)];
+    const x = left + width * u;
+    glow(c, x, dot.y, 18 + level * 38, 12 + attack * 42, accent, 0.39 + level * 0.48);
+    disc(c, x, dot.y, 2 + level * 6, fg);
   }
   const marker = left + width * f.progress;
   segment(c, marker, center - height * 1.23, marker, center + height * 1.23, fg, 1.5);
@@ -317,15 +307,37 @@ function orbit(c, f) {
   }
   c.globalAlpha = 1;
   for (let j = 0; j < 9; j++) {
-    const phase = t * 0.98 + j * Math.PI / 9;
+    const phase = t * 0.98 + (j * Math.PI) / 9;
     c.beginPath();
     c.ellipse(0, 0, Math.max(2, radius * Math.abs(Math.cos(phase))), radius, f.gesture - 0.2, 0, TAU);
     c.strokeStyle = accent + "99";
     c.lineWidth = 1.7 + bass;
     c.stroke();
   }
+  // Lights on the front hemisphere travel with the rotating meridians.
+  for (let i = 0; i < 280; i++) {
+    const a = TAU * noise(i + 34) + t * 0.61;
+    if (Math.cos(a) < 0) continue;
+    const v = noise(i + 73) * 1.88 - 0.94;
+    const px = radius * Math.sqrt(1 - v * v) * Math.sin(a);
+    const light = f.bandAt((v + 1) * 0.5);
+    disc(c, px, radius * v, 1.2 + light * 4.7, i % 4 ? accent : fg);
+  }
   glow(c, radius * 0.14 * Math.sin(t), 0, radius * (0.35 + bass), radius * 0.16, accent, 0.84);
   c.restore();
+  for (let i = 0; i < 72; i++) {
+    const a = (i * TAU) / 72;
+    const length = radius * (1.05 + 0.19 * f.bandAt(Math.abs(i / 36 - 1)));
+    segment(
+      c,
+      Math.cos(a) * radius * 1.03,
+      Math.sin(a) * radius * 1.03,
+      Math.cos(a) * length,
+      Math.sin(a) * length,
+      accent,
+      2.5,
+    );
+  }
   for (let j = 0; j < 3; j++) {
     const angle = t * (j + 1) * 0.43 + j * 0.68;
     const span = radius * (1.24 + j * 0.18 + bass * 0.16);
@@ -344,7 +356,7 @@ function orbit(c, f) {
   }
   c.restore();
   headline(c, f, w * 0.5, h * 0.165, w * 0.81, h * 0.11, fg, "center", "audiowide");
-  byline(c, f, w * 0.095, h * 0.819, w * 0.81, fg);
+  credits(c, f, w * 0.5, h * 0.807, w * 0.76, fg, 29, true);
 }
 
 function seam(c, f) {
@@ -446,7 +458,7 @@ function sleeve(c, f) {
   const x = w * 0.5;
   const y = h * 0.49;
   const radius = Math.min(w * 0.427, h * 0.286);
-  const rotation = motionTime * (TAU * 33.33 / 60);
+  const rotation = motionTime * ((TAU * 33.33) / 60);
   glow(c, x + 12, y + 19, radius * 1.27, radius * 1.27, "#17151b", 0.48);
   disc(c, x, y, radius, "#141318", "#070608", 3);
   c.save();
@@ -454,12 +466,22 @@ function sleeve(c, f) {
   c.translate(x, y);
   c.rotate((f.gesture - 0.5) * Math.PI);
   const beam = gradient(c, 0, -radius, 0, radius, [
-    [0, "#ffffff00"], [0.4, "#ffffff00"], [0.5, "#fff1d467"], [0.6, "#ffffff00"], [1, "#ffffff00"],
+    [0, "#ffffff00"],
+    [0.4, "#ffffff00"],
+    [0.5, "#fff1d467"],
+    [0.6, "#ffffff00"],
+    [1, "#ffffff00"],
   ]);
   rect(c, -radius, -radius, radius * 2, radius * 2, beam, 0.72 + treble * 0.25);
   for (let i = 0; i < 58; i++) {
     const groove = radius * (0.397 + 0.0103 * i);
     disc(c, 0, 0, groove, null, i % 9 === 0 ? "#fff9ee42" : "#00000072", 1);
+    const start = rotation + noise(i) * TAU;
+    c.beginPath();
+    c.arc(0, 0, groove, start, start + 0.12 + f.bandAt(i / 58) * 0.48);
+    c.strokeStyle = i % 7 ? "#e9e4ff26" : "#fff6d577";
+    c.lineWidth = 1.5;
+    c.stroke();
   }
   c.restore();
   c.save();
@@ -477,8 +499,28 @@ function sleeve(c, f) {
   c.restore();
   disc(c, x, y, radius * 0.036, "#151216", "#a29a8d", 1.2);
   glow(c, x, y - radius * 0.8, radius * 0.29, radius * 0.047, "#fff5ca", 0.38 + bass * 0.25);
+  // The stylus advances from the run-in groove to the locked groove.
+  const stylusX = x + radius * (0.85 - 0.46 * f.progress),
+    stylusY = y + radius * 0.2;
+  const mountX = x + radius * 0.91,
+    mountY = y - radius * 0.81;
+  disc(c, mountX, mountY, radius * 0.088, "#27262b", "#c9bda0", 4);
+  for (const [color, width] of [
+    ["#08070c", 15],
+    ["#bab5ac", 10],
+    ["#f9efe0", 4],
+  ]) {
+    segment(c, mountX, mountY, stylusX + 12, stylusY - 23, color, width);
+  }
+  c.save();
+  c.translate(stylusX, stylusY);
+  c.rotate(0.52);
+  rect(c, -14, -31, 28, 46, "#232127");
+  rect(c, -12, 5, 24, 10, accent);
+  rect(c, -8, -27, 16, 5, "#fbdfb8", 0.25 + 0.73 * treble);
+  c.restore();
   headline(c, f, w * 0.095, h * 0.134, w * 0.81, h * 0.098, fg, "left", "manrope");
-  byline(c, f, w * 0.095, h * 0.857, w * 0.81, fg);
+  credits(c, f, w * 0.5, h * 0.81, w * 0.76, fg, 30, true);
 }
 
 // Shape the entire line before bending the glass. Slicing the finished lettering
@@ -544,11 +586,26 @@ function tube(c, f) {
       const py = Math.floor(noise(tear * 31 + band) * (type.height - 4));
       const shift = (noise(tear + band * 83) - 0.5) * (30 + 142 * attack);
       c.globalAlpha = 0.45 + attack * 0.45;
-      c.drawImage(type, 0, py, type.width, 4, x - type.width / 2 + shift, y - type.height / 2 + py, type.width, 4);
+      c.drawImage(
+        type,
+        0,
+        py,
+        type.width,
+        4,
+        x - type.width / 2 + shift,
+        y - type.height / 2 + py,
+        type.width,
+        4,
+      );
     }
     c.globalAlpha = 1;
   }
-  byline(c, f, 0.113 * w, 0.718 * h, 0.734 * w, accent);
+  for (let i = 0; i < 66; i++) {
+    const u = i / 65;
+    const len = 2 + h * 0.066 * f.bandAt(u) ** 2;
+    rect(c, w * (0.11 + u * 0.728), h * 0.649 - len, w * 0.0075, len, accent, 0.35 + 0.58 * attack);
+  }
+  credits(c, f, w * 0.48, h * 0.718, w * 0.71, accent, 30, true);
   rect(c, 0, h * sweep, w, h * 0.016, accent, 0.11 + treble * 0.24);
   for (let i = 0; i < w; i += 4) rect(c, i, 0, 1, h, "#0e1226", 0.42);
   for (let i = 0; i < h; i += 6) rect(c, 0, i, w, 1.4, "#0b1013", 0.39);
@@ -581,7 +638,11 @@ let printLettering;
 function printMask(c, f, columns, rows, pitch) {
   if (typeof document === "undefined" || !f.title) return null;
   const spec = typeset(c, f.title.toUpperCase(), f.w * 0.84, f.h * 0.31, f.font || "anton", 2);
-  if (printLettering?.spec === spec && printLettering.columns === columns && printLettering.rows === rows) {
+  if (
+    printLettering?.spec === spec &&
+    printLettering.columns === columns &&
+    printLettering.rows === rows
+  ) {
     return printLettering.mask;
   }
   const canvas = document.createElement("canvas");
@@ -603,15 +664,15 @@ function printMask(c, f, columns, rows, pitch) {
 
 function duotone(c, f) {
   const { w, h, paper, accent, fg, mid, bass, attack, motionTime: t } = f;
-  const pitch = Math.max(w / 74, h / 103);
+  const pitch = Math.max(w / 82, h / 119);
   const columns = Math.ceil(w / pitch);
   const rows = Math.ceil(h / pitch);
   const map = dotsFor(f.materialImage, columns, rows);
   const mask = printMask(c, f, columns, rows, pitch);
   const edge = w * (0.2 + 0.61 * f.gesture);
   // Print overlapping circles in two passes rather than flushing a fill for every dot.
-  const plates = typeof Path2D === "function" ? [new Path2D(), new Path2D(), new Path2D()] : null;
-  const inks = [paper, accent, fg];
+  const plates = typeof Path2D === "function" ? [new Path2D(), new Path2D()] : null;
+  const inks = [paper, accent];
   for (let row = 0; row < rows; row++) {
     const y = (row + 0.5) * pitch;
     const v = y / h;
@@ -621,26 +682,55 @@ function duotone(c, f) {
       const x = (col + 0.5) * pitch;
       const u = x / w;
       const index = row * columns + col;
-      const letter = mask && mask[index * 4 + 3] > 72;
+      const letter = mask && mask[index * 4 + 3] > 86;
+      const outline =
+        mask &&
+        !letter &&
+        (mask[(index - 1) * 4 + 3] > 86 ||
+          mask[(index + 1) * 4 + 3] > 86 ||
+          mask[(index - columns) * 4 + 3] > 86 ||
+          mask[(index + columns) * 4 + 3] > 86);
       const tone = map
         ? map[index]
-        : 0.48 + 0.42 * Math.sin(34 * Math.hypot(u - 0.44, v - 0.46) - t * 2.4 + Math.cos(u * 10 + v * 6) * (1.4 + mid * 3));
-      const r = pitch * (letter ? 0.49 : 0.07 + tone * 0.39 + bass * 0.07);
+        : 0.48 +
+          0.42 *
+            Math.sin(
+              34 * Math.hypot(u - 0.44, v - 0.46) - t * 2.4 + Math.cos(u * 10 + v * 6) * (1.4 + mid * 3),
+            );
+      const r = pitch * (letter || outline ? 0.67 : 0.04 + tone * 0.36 + f.bandAt(v) * 0.12);
       const px = x + (letter ? 0 : Math.sin(v * 31 - t * 3) * pitch * attack * 0.86);
-      const ink = letter ? (x > cut ? 2 : 0) : x > cut ? 1 : 0;
+      const ink = letter || outline ? 0 : x > cut ? 1 : 0;
       if (plates) {
         plates[ink].moveTo(px + r, y);
         plates[ink].arc(px, y, r, 0, TAU);
       } else disc(c, px, y, r, inks[ink]);
     }
   }
-  if (plates) for (const [i, color] of inks.entries()) {
-    c.fillStyle = color;
-    c.fill(plates[i]);
+  if (plates)
+    for (const [i, color] of inks.entries()) {
+      c.fillStyle = color;
+      c.fill(plates[i]);
+    }
+  // Keep crisp letter counters even when the surrounding print is coarse.
+  if (f.title) {
+    const spec = typeset(c, f.title.toUpperCase(), w * 0.84, h * 0.31, f.font || "anton", 2);
+    c.font = spec.font;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    c.strokeStyle = paper;
+    c.lineWidth = spec.size * 0.108;
+    for (const [i, line] of spec.lines.entries()) {
+      const y = h * 0.49 + (i - (spec.lines.length - 1) / 2) * spec.size;
+      c.strokeText(line, w * 0.5, y, w * 0.84);
+      c.fillStyle = fg;
+      c.fillText(line, w * 0.5, y, w * 0.84);
+    }
   }
-  if (!mask) headline(c, f, w / 2, h * 0.49, w * 0.82, h * 0.28, fg, "center");
-  rect(c, w * 0.069, h * 0.804, w * 0.862, h * 0.095, paper);
-  byline(c, f, w * 0.095, h * 0.849, w * 0.81, fg);
+  if (f.artist || f.metadata) {
+    rect(c, w * 0.148, h * 0.701, w * 0.704, h * 0.071, paper);
+    credits(c, f, w * 0.5, h * 0.736, w * 0.65, fg, 31, true);
+  }
 }
 
 function cells(c, f) {
@@ -813,7 +903,7 @@ function pixelSea(c, f) {
     y = horizon - 0.82 * r;
   glow(c, x, y, r * 1.8, r * 1.6, accent, 0.56);
   for (let j = 0; j < 44; j++) {
-    const px = ((w * noise(j) + f.motionTime * (6 + j / 8)) % w);
+    const px = (w * noise(j) + f.motionTime * (6 + j / 8)) % w;
     const py = horizon * noise(j + 118);
     const light = 0.38 + 0.3 * Math.sin(j + f.motionTime * 2) + f.treble * 0.3;
     rect(c, Math.floor(px / step) * step, Math.floor(py / step) * step, step, step, fg, light);
@@ -847,8 +937,16 @@ function pixelSea(c, f) {
     const ink = layer ? "#1e204b" : "#49467c";
     for (let i = 0; i * tile < w; i++) {
       const peak = (Math.sin((i + scroll) * 0.21) + 1) * 3;
-      const height = tile * Math.floor(1 + peak + noise(i + scroll + layer * 51) * 4 + bass * 3);
+      const level = f.bandAt((i * tile) / w);
+      const height = Math.min(
+        h * (0.22 - 0.149 * Math.sin((Math.PI * i * tile) / w)),
+        tile * Math.floor(1 + peak * 0.65 + noise(i + scroll + layer * 51) * 2 + level * 2),
+      );
       rect(c, i * tile, horizon - height, tile + 1, height, ink);
+      for (let floor = 1; floor * step * 2.4 < height; floor++) {
+        if (noise(33 * i + floor + scroll) < 0.13 + level * 0.64)
+          rect(c, i * tile + step, horizon - floor * step * 2.4, step * 1.5, step, "#ffcf7d");
+      }
     }
   }
   rect(c, 0, horizon, w, h - horizon, paper);
@@ -856,7 +954,14 @@ function pixelSea(c, f) {
     const v = i / 70,
       py = horizon + Math.floor((v * v * (h - horizon)) / step) * step;
     const broken = f.lookMode === "broken";
-    const center = x + step * Math.floor((noise(i) - 0.5) * (broken ? 24 : 7) + f.waveAt(v) * 10 + Math.sin(f.motionTime * 3 - i * 0.25) * (1 + mid * 6));
+    const center =
+      x +
+      step *
+        Math.floor(
+          (noise(i) - 0.5) * (broken ? 24 : 7) +
+            f.waveAt(v) * 10 +
+            Math.sin(f.motionTime * 3 - i * 0.25) * (1 + mid * 6),
+        );
     const length = step * Math.round((r / step) * (1.7 - 0.87 * v) * (0.31 + 0.69 * noise(i + 21)));
     rect(
       c,
@@ -881,5 +986,5 @@ function pixelSea(c, f) {
       [1, paper],
     ]),
   );
-  byline(c, f, 0.085 * w, 0.76 * h, 0.76 * w, fg);
+  credits(c, f, w * 0.47, h * 0.76, w * 0.76, fg, 29, true);
 }

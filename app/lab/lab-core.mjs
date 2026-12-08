@@ -1,5 +1,5 @@
 import { artistSampleUrl } from "../../lib/demo-master.mjs";
-import { firstWorld, lastIdea, worldFor } from "./worlds.mjs";
+import { firstWorld, lastIdea, worldFor, revisions } from "./worlds.mjs";
 
 export const sampleLabels = {
   melody: "Melody",
@@ -38,19 +38,21 @@ export function initialConfig(id) {
     artist: "Michelangelo",
     bpm: 61,
     key: "",
-    intensity: world ? 1 : 0.82,
+    intensity: world || revisions.includes(id) ? 1 : 0.82,
     gesture: 0.5,
     font: world
       ? ""
-      : id === 14
-        ? "silkscreen"
-        : [2, 6, 7, 9, 12, 14].includes(initialLooks[id - 1])
-        ? "barlow"
-        : [4, 13].includes(initialLooks[id - 1])
-          ? "bodoni"
-          : [5, 8].includes(initialLooks[id - 1])
-            ? "manrope"
-            : "bricolage",
+      : id === 10
+        ? "anton"
+        : id === 14
+          ? "silkscreen"
+          : [2, 6, 7, 9, 12, 14].includes(initialLooks[id - 1])
+            ? "barlow"
+            : [4, 13].includes(initialLooks[id - 1])
+              ? "bodoni"
+              : [5, 8].includes(initialLooks[id - 1])
+                ? "manrope"
+                : "bricolage",
     source: "revision",
     aspect: "9:16",
     safeGuides: false,

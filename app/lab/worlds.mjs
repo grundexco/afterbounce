@@ -1,3 +1,6 @@
+// Keep the original review IDs so existing notes follow the art into the new cut.
+export const revisions = [9, 10, 14, 69, 71, 74, 76, 77, 78, 79, 80, 83, 1, 5, 8, 66, 67, 68, 73, 81];
+
 // Four panels per sheet. Camera scenes follow the game on the final sheet.
 export function artIndexFor(id) {
   if ([65, 69, 70, 72, 74, 75, 76, 77, 78].includes(id)) return id - 65;
