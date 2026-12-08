@@ -1,0 +1,46 @@
+.look-controls {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.look-controls .look-variations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.look-controls .look-variations button {
+  white-space: normal;
+  line-height: 1.24;
+  min-height: 44px;
+  padding: 8px 6px;
+}
+.look-controls .look-variations button[aria-pressed="true"] {
+  color: var(--panel, #15201b);
+  background: var(--text, #ebefe8);
+}
+.look-controls .look-gesture {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px;
+}
+.look-controls .look-gesture output {
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+.look-controls .look-gesture input {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-height: 28px;
+}
+.look-controls .look-upload {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.look-controls .look-upload input {
+  max-width: 100%;
+  min-width: 0;
+}

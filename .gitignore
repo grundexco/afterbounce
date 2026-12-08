@@ -18,6 +18,9 @@ coverage/
 supabase/.temp/
 supabase/.branches/
 
-# Only the two authorized, 20-second public demo passages.
+# Authorized 20-second excerpts of the four public demo mixes.
 !samples/drum-arrangement.wav
 !samples/final-master.wav
+
+!public/lab-audio/melody.mp3
+!public/lab-audio/percussion.mp3
