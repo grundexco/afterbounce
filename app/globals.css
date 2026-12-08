@@ -7,8 +7,7 @@
   --text: #e7ece8;
   --mint: #b2d8c6;
   --darkmint: #243d31;
-  --font:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font: var(--font-bricolage, system-ui), sans-serif;
   color-scheme: dark;
 }
 * {
@@ -24,6 +23,7 @@ body {
 }
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -1034,7 +1034,7 @@ h1 {
   background: var(--display-face);
   border: 1px solid var(--display-edge);
   border-radius: 4px;
-  font: 600 13px/1.2 ui-monospace, monospace;
+  font: 600 13px/1.2 var(--font);
   font-variant-numeric: tabular-nums;
 }
 .cue-stamp > span {
@@ -1746,9 +1746,7 @@ dialog::backdrop {
   column-gap: 10px;
 }
 .cue-readout time {
-  font:
-    12px ui-monospace,
-    monospace;
+  font: 12px var(--font);
   color: #f1bc8f;
 }
 .cue-readout p {
@@ -2029,7 +2027,7 @@ html[data-mode="light"] {
 }
 html[data-mode] .mix-display .player-header {
   color: var(--display-ink);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
   padding-bottom: 6px;
   border-bottom: 1px solid color-mix(in srgb, var(--display-ink) 32%, transparent);
@@ -2069,7 +2067,7 @@ html[data-mode] .player .transport .play-button {
   border-color: var(--mint);
 }
 .player .time {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font);
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   html[data-mode] .player .transport .play-button,

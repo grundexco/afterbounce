@@ -8,7 +8,7 @@
 .timeline-marker span {
   position: relative; display: grid; place-items: center;
   min-width: 24px; height: 23px; padding-inline: 4px; border: 1px solid currentColor;
-  border-radius: 6px; font: 700 11px/1 ui-monospace, monospace; letter-spacing: .02em;
+  border-radius: 6px; font: 700 11px/1 var(--font); letter-spacing: .02em;
 }
 .timeline-marker:not([data-cluster]) span { border-radius: 50%; min-width: 24px; height: 24px; }
 .timeline-marker[data-cluster] span::before {
@@ -41,7 +41,7 @@
 }
 .timeline-caption-source { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; }
 .timeline-caption-source time, .timeline-caption-source > span {
-  font: 600 11px/1.3 ui-monospace, monospace; flex: none;
+  font: 600 11px/1.3 var(--font); flex: none;
 }
 .timeline-caption-source strong, .timeline-caption-body {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -67,7 +67,7 @@
   gap: 12px; padding: 9px 12px; align-items: baseline; text-align: start;
   border: 0; border-top: 1px solid var(--line); color: inherit; background: transparent; font: inherit; font-size: 13px;
 }
-.timeline-replay time { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1.5 ui-monospace, monospace; }
+.timeline-replay time { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1.5 var(--font); }
 .timeline-replay strong, .timeline-excerpt { display: block; overflow-wrap: anywhere; }
 .timeline-excerpt { margin-top: 2px; line-height: 1.45; }
 .timeline-notes button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

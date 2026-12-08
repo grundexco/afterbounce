@@ -128,7 +128,7 @@
 .sheet-source-id,
 .sheet-note-cue,
 .sheet-history-number {
-  font: 550 12px/1.5 ui-monospace, monospace;
+  font: 550 12px/1.5 var(--font);
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
 }

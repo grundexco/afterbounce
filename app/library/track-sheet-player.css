@@ -106,7 +106,7 @@
   padding-inline: 7px 9px;
   border-inline-start: 1px solid color-mix(in srgb, var(--display-ink, var(--text)) 22%, transparent);
   color: var(--display-ink, var(--text));
-  font: 600 12px/1.2 ui-monospace, monospace;
+  font: 600 12px/1.2 var(--font);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -125,7 +125,7 @@
   grid-template-columns: 44px 8.5ch;
   column-gap: 3px;
   align-items: center;
-  font: 600 12px/1.15 ui-monospace, monospace;
+  font: 600 12px/1.15 var(--font);
 }
 .sheet-library-transport .sheet-player-toggle { grid-area: 1 / 1; }
 .sheet-library-transport[data-resumable] .sheet-player-toggle {

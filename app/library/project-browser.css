@@ -407,7 +407,7 @@
 }
 .track-index {
   grid-area: index;
-  font: 11px ui-monospace, monospace;
+  font: 11px var(--font);
   color: var(--muted);
 }
 .library-index .track-row-text {
@@ -700,10 +700,10 @@
   color: #182821; background: repeating-radial-gradient(ellipse at 82% 90%,#b9c5aa 0 3px,#40564a 4px 5px,#c9cdbb 6px 8px);
   border: 1px solid #cad2b9; border-radius: 2px;
 }
-.library-demo-sleeve i { font: 700 21px/1 Georgia,serif; letter-spacing: -.1em; background: #d9dfca; padding: 4px 7px 5px 5px; }
+.library-demo-sleeve i { font: 700 21px/1 var(--font); letter-spacing: -.1em; background: #d9dfca; padding: 4px 7px 5px 5px; }
 .library-demo-copy { display: grid; gap: 5px; }
 .library-demo-copy strong { font-size: clamp(20px, 2.3vw, 30px); line-height: 1.04; letter-spacing: -.045em; }
-.library-demo-copy > small { color: #c2cfbb; font: 10px/1.3 ui-monospace,monospace; letter-spacing: .11em; text-transform: uppercase; }
+.library-demo-copy > small { color: #c2cfbb; font: 10px/1.3 var(--font); letter-spacing: .11em; text-transform: uppercase; }
 .library-demo-copy > span, .library-demo-action small { color: #ced8c9; font-size: 12px; }
 .library-demo-action { font-size: 14px; font-weight: 650; text-align: end; }
 .library-demo-action small { display: block; font-weight: 400; margin-top: 3px; }

@@ -32,7 +32,7 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 .order-position {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font);
 }
 .order-track-name {
   padding-inline: 6px;

@@ -6,7 +6,7 @@
 .sequence-rows button { flex: 1 0 112px; max-width: 240px; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 9px; padding: 6px 10px; text-align: left; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid var(--line); }
 .sequence-rows button:hover { background: var(--panel); }
 .sequence-rows button[aria-pressed="true"] { background: var(--darkmint); border-color: var(--mint); color: var(--text); }
-.take-no { font: 500 11px/1 ui-monospace, monospace; color: var(--mint); }
+.take-no { font: 500 11px/1 var(--font); color: var(--mint); }
 .take-lines { display: grid; gap: 3px; min-width: 0; }
 .take-lines strong { font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
 .take-lines small { color: var(--muted); font-size: 11px; }
@@ -24,7 +24,7 @@
 .brief-cues { margin: -6px 0 0; padding: 0; list-style: none; max-height: 32vh; overflow-y: auto; }
 .brief-cues button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 14px; width: 100%; min-height: 44px; padding: 12px 4px; text-align: left; border-top: 1px solid var(--line); color: var(--text); }
 .brief-cues button > span { overflow-wrap: anywhere; white-space: pre-line; }
-.brief-cues time { color: var(--mint); font: 600 13px/1.5 ui-monospace, monospace; }
+.brief-cues time { color: var(--mint); font: 600 13px/1.5 var(--font); }
 .brief-cues small { display: block; color: var(--muted); margin-bottom: 3px; }
 .brief-exports { display: flex; gap: 8px; flex-wrap: wrap; }
 .brief-exports button, .detail .track-actions .button { min-height: 44px; }
