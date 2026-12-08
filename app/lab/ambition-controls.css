@@ -1,0 +1,174 @@
+.ab-ambition,
+.ab-ambition label,
+.ab-ambition .am-qr > div {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ab-ambition {
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.ab-ambition .am-field {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+}
+.ab-ambition output,
+.ab-ambition small {
+  font-variant-numeric: tabular-nums;
+}
+.ab-ambition small {
+  line-height: 1.4;
+}
+.ab-ambition .am-field input {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-height: 28px;
+}
+.ab-ambition input:not([type]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px;
+  color: inherit;
+  background: transparent;
+  border-radius: 8px;
+  border: 1px solid var(--line, #75817e);
+  font: inherit;
+}
+.ab-ambition .am-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ab-ambition .am-pads,
+.ab-ambition .am-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ab-ambition button,
+.ab-ambition .am-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.ab-ambition button[aria-pressed="true"] {
+  color: var(--panel, #15201b);
+  background: var(--text, #ebefe8);
+}
+.ab-ambition .am-file {
+  position: relative;
+  border: 1px solid var(--line, #75817e);
+  border-radius: 8px;
+  font-weight: 600;
+  overflow: hidden;
+}
+.ab-ambition .am-file input[type="file"] {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.ab-ambition .am-file:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.ab-ambition .am-file:hover {
+  border-color: currentColor;
+}
+.ab-ambition .am-pads button {
+  justify-content: flex-start;
+}
+.ab-ambition kbd {
+  margin-left: auto;
+  opacity: 0.75;
+  font: inherit;
+  font-size: 0.85em;
+}
+.ab-ambition i {
+  flex: none;
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.ab-ambition .am-strip {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fit, minmax(min(62px, 100%), 1fr));
+}
+.ab-ambition .am-strip button {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88em;
+  border-top: 4px solid var(--am-color);
+  padding: 7px 2px;
+}
+.ab-ambition .am-strip button small {
+  color: inherit;
+  font-size: 0.88em;
+}
+.ab-ambition .am-light,
+.ab-ambition .am-sketch {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 136px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 10px;
+}
+.ab-ambition .am-light,
+.ab-ambition .am-light:hover {
+  background:
+    radial-gradient(circle, #0b1214 0 4px, #e2834f 5px 22px, transparent 23px),
+    repeating-radial-gradient(circle, #212a29 0 1px, #101819 2px 4px);
+}
+.ab-ambition .am-light i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  background: #f8ffeb;
+  box-shadow:
+    0 0 15px 6px #edfaedb0,
+    0 0 50px 24px #e6fff66b;
+}
+.ab-ambition .am-sketch {
+  background:
+    linear-gradient(#b4dab816 1px, transparent 1px) 0 0/22px 22px,
+    linear-gradient(90deg, #b4dab816 1px, transparent 1px) 0 0/22px 22px,
+    #0f1b18;
+  color: #cbffa7;
+}
+.ab-ambition .am-qr {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.ab-ambition .am-qr canvas {
+  width: 123px;
+  height: 123px;
+  image-rendering: pixelated;
+}
+.ab-ambition .am-qr a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
