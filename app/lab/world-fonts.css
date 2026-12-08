@@ -1,0 +1,78 @@
+@font-face {
+  font-family: "AB shrikhand";
+  src: url("../fonts/worlds/shrikhand.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB yellowtail";
+  src: url("../fonts/worlds/yellowtail.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB unifrakturcook";
+  src: url("../fonts/worlds/unifrakturcook.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB audiowide";
+  src: url("../fonts/worlds/audiowide.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB anton";
+  src: url("../fonts/worlds/anton.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB limelight";
+  src: url("../fonts/worlds/limelight.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB cinzel-decorative";
+  src: url("../fonts/worlds/cinzel-decorative.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB bangers";
+  src: url("../fonts/worlds/bangers.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB permanent-marker";
+  src: url("../fonts/worlds/permanent-marker.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB rye";
+  src: url("../fonts/worlds/rye.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB silkscreen";
+  src: url("../fonts/worlds/silkscreen.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB vt323";
+  src: url("../fonts/worlds/vt323.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "AB caveat";
+  src: url("../fonts/worlds/caveat.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}

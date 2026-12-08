@@ -1,4 +1,5 @@
 import { fitArtworkText } from "../../lib/fit-artwork-text.mjs";
+import { worldFaces } from "./worlds.mjs";
 
 export const TAU = Math.PI * 2;
 export const unit = (value) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -94,6 +95,9 @@ export function material(ctx, image, x, y, width, height) {
 }
 
 const faces = {
+  ...Object.fromEntries(
+    worldFaces.map(([id, , weight]) => [id, (size) => `${weight} ${size}px "AB ${id}", sans-serif`]),
+  ),
   bricolage: (size) => "800 " + size + 'px "AB Bricolage", Arial, sans-serif',
   manrope: (size) => "610 " + size + 'px "AB Manrope", Arial, sans-serif',
   barlow: (size) => "700 " + size + 'px "AB Barlow", Arial, sans-serif',

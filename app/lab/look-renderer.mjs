@@ -1,3 +1,5 @@
+import { worldFor } from "./worlds.mjs";
+import { drawWorld } from "./world-renderer.mjs";
 import {
   TAU,
   byline,
@@ -72,7 +74,8 @@ export function drawLabLook(ctx, frame) {
   try {
     ctx.scale(scale, scale);
     rect(ctx, 0, 0, f.w, f.h, paper);
-    draw(ctx, f);
+    if (worldFor(frame.look)) drawWorld(ctx, f);
+    else draw(ctx, f);
     grain(ctx, f.w, f.h, [2, 4, 10, 12].includes(frame.look) ? 0.092 : 0.045);
   } finally {
     ctx.restore();
