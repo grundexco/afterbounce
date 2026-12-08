@@ -1,0 +1,322 @@
+.ab-workflow,
+.ab-workflow .wf-chooser,
+.ab-workflow .wf-entry,
+.ab-workflow .wf-story,
+.ab-workflow label,
+.ab-workflow .wf-crop > div {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ab-workflow {
+  gap: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ab-workflow .wf-entry {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.ab-workflow small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.ab-workflow small:empty {
+  display: none;
+}
+.ab-workflow input:not([type]),
+.ab-workflow input[type="text"],
+.ab-workflow textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  color: inherit;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  resize: vertical;
+}
+.ab-workflow button,
+.ab-workflow .wf-file {
+  min-width: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.94em;
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 8px;
+}
+.ab-workflow :is(button, .wf-file):hover:not(:disabled) {
+  border-color: currentColor;
+}
+.ab-workflow button:disabled {
+  cursor: not-allowed;
+}
+.ab-workflow button[aria-pressed="true"],
+.ab-workflow button.wf-primary {
+  background: var(--text);
+  color: var(--panel);
+}
+.ab-workflow button[aria-pressed="true"] small {
+  color: inherit;
+  opacity: 0.82;
+}
+.ab-workflow button.wf-primary {
+  background: var(--mint);
+  color: var(--bg);
+}
+.ab-workflow .wf-grid,
+.ab-workflow .wf-pair,
+.ab-workflow .wf-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 93px), 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.ab-workflow .wf-pair,
+.ab-workflow .wf-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ab-workflow .wf-pair button,
+.ab-workflow .wf-grid button:has(canvas),
+.ab-workflow .wf-options button {
+  flex-direction: column;
+}
+.ab-workflow .wf-pair button {
+  min-height: 75px;
+}
+.ab-workflow .wf-pair strong {
+  font-size: 1.7em;
+}
+.ab-workflow .wf-dot {
+  flex: none;
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0003;
+}
+.ab-workflow .wf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.ab-workflow .wf-row > * {
+  flex: 1 auto;
+}
+.ab-workflow .wf-row .wf-wide {
+  flex: 1 1 155px;
+}
+.ab-workflow .wf-wide {
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.ab-workflow .wf-wide span {
+  min-width: 0;
+}
+.ab-workflow .wf-chooser .wf-wide > span:last-child {
+  margin-left: auto;
+  font-size: 1.45em;
+}
+.ab-workflow .wf-options {
+  max-height: min(360px, 44dvh);
+  overflow: auto;
+  padding: 5px;
+  scroll-padding-block: 5px;
+  overscroll-behavior: contain;
+}
+.ab-workflow .wf-options button {
+  gap: 3px;
+  min-height: 56px;
+}
+.ab-workflow .wf-options button:focus-visible {
+  outline-offset: 1px;
+}
+.ab-workflow .wf-options button:has(canvas) {
+  justify-content: flex-start;
+  font-size: 0.88em;
+}
+.ab-workflow .wf-thumb {
+  display: block;
+  flex-shrink: 0;
+  width: auto;
+  height: auto;
+  max-width: 60px;
+  max-height: 55px;
+  border-radius: 3px;
+}
+.ab-workflow .wf-options .wf-thumb {
+  max-width: 100%;
+  width: 80px;
+  max-height: none;
+}
+.ab-workflow .wf-face {
+  font-size: 1.5em;
+}
+.ab-workflow .wf-bricolage {
+  font:
+    800 1.5em "AB Bricolage",
+    sans-serif;
+}
+.ab-workflow .wf-manrope {
+  font:
+    610 1.5em "AB Manrope",
+    sans-serif;
+}
+.ab-workflow .wf-bodoni {
+  font:
+    italic 600 1.5em "AB Bodoni",
+    serif;
+}
+.ab-workflow .wf-barlow {
+  font:
+    700 1.5em "AB Barlow",
+    sans-serif;
+}
+.ab-workflow .wf-meter {
+  width: 42px;
+  height: 12px;
+  flex: none;
+  display: block;
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 6px);
+  clip-path: polygon(0 100%, 0 80%, var(--level) 0, var(--level) 100%);
+}
+.ab-workflow .wf-range {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+}
+.ab-workflow input[type="range"] {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  min-height: 26px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.ab-workflow .wf-file {
+  position: relative;
+  overflow: hidden;
+}
+.ab-workflow .wf-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.ab-workflow .wf-file:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.ab-workflow .wf-crop {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.ab-workflow .wf-crop canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 5px;
+}
+.ab-workflow .wf-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ab-workflow input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.ab-workflow .wf-index {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.2em;
+  padding-inline: 3px;
+}
+.ab-workflow .wf-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: auto;
+}
+.ab-workflow .wf-dialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ab-workflow .wf-dialog::backdrop {
+  background: rgb(6 10 8 / 0.82);
+}
+.ab-workflow .wf-dialog .wf-row button {
+  flex: none;
+}
+.ab-workflow .wf-screen {
+  padding: 0;
+  position: relative;
+  border: none;
+  overflow: hidden;
+  background: var(--bg);
+}
+.ab-workflow .wf-screen canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 54dvh;
+  height: auto;
+  width: auto;
+}
+.ab-workflow .wf-screen span {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  padding-left: 3px;
+  border: 1px solid #fff7;
+  background: #12161188;
+  color: white;
+  font-size: 22px;
+  border-radius: 50%;
+}
+.ab-workflow .wf-dialog > strong {
+  font-size: 1.3em;
+}
+.ab-workflow summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+.ab-workflow details[open] > * {
+  margin-bottom: 8px;
+}
+
+.ab-workflow .wf-options {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+.ab-workflow .wf-options button:has(canvas) {
+  min-height: 118px;
+  justify-content: center;
+}
