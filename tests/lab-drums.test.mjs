@@ -82,6 +82,11 @@ test("the media clock drives a single pulse per hit through seeking, frame drops
   assert.equal(sample(kick + 0.032).kick, 1);
   assert.equal(sample(kick).jumpHeight, 0);
   assert.equal(sample(kick).landing, 1);
+  for (const t of [...maps.revision.kick, ...maps.revision.snare]) {
+    assert.equal(sample(t + 1 / 30).jumpHeight, 0);
+    assert.equal(sample(t + 2 / 30).jumpHeight, 0);
+  }
+  assert.ok(sample((kick + snare) / 2).jumpHeight > 0.25);
   assert.ok(sample(kick + 0.12).kick < 0.5);
   assert.equal(sample(kick + 0.35).attack, 0);
   assert.equal(sample(kick + 0.35).bass, 0.2);

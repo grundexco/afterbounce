@@ -36,7 +36,8 @@ export function drumMotion(source, t, bandBass = 0) {
   // after one. A short pair of hits gets a smaller, complete jump.
   const index = previousIndex(map.both, t);
   const next = map.both[index + 1] ?? Infinity;
-  const span = Math.min(0.36, next - (map.both[index] ?? 0));
+  // Leave two frames of ground contact even on fast kick/snare pairs.
+  const span = Math.min(0.36, next - (map.both[index] ?? 0) - 0.08);
   const phase = Math.min(1, (next - t) / span);
   return {
     bass: 0.2 * bandBass + 0.8 * kick,
