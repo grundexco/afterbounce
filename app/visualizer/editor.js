@@ -9,6 +9,7 @@ import { openDemoMaster } from "../../lib/guest-library.mjs";
 import ExportPanel from "./export-panel";
 import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
+import { titleFaces, compositions, readyTitleFont } from "../../lib/visualizer-titles.mjs";
 import LookAudition from "./look-audition";
 import {auditionLooks, auditionPassage, auditionSettings} from "../../lib/look-audition.mjs";
 import StyleSample from "./style-sample";
@@ -308,6 +309,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     transport = useRef(null),
     context = useRef(null),
     readFrame = useRef(null),
+    heldFrame = useRef(null),
     latest = useRef(null),
     leaving = useRef(false),
     lastClock = useRef(0);
@@ -427,6 +429,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             ...range,
             settings: {
               style: "dyefront",
+              font: "bricolage",
               edgeToEdge: true,
               palette: "sage",
               aspect: "9:16",
@@ -530,9 +533,12 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
     const settings = lookSession ? auditionSettings(draft.settings, lookChoice) : draft.settings;
     const [w, h] = frameSizes[settings.aspect];
     // The compact monitor shares the media element, analyser and single render loop.
-    const scale = lookSession ? Math.min(1, 576 / Math.max(w, h)) : 1;
+    const stage = canvas.current.parentElement;
+    const density = Math.min(window.devicePixelRatio || 1, 2);
+    const scale = lookSession ? Math.min(1, 576 / Math.max(w, h)) :
+      Math.min(1, Math.max(.25, Math.min(stage.clientWidth/w,stage.clientHeight/h)*density));
     const width = Math.round(w * scale), height = Math.round(h * scale);
-    let frame, lastDraw = -Infinity;
+    let frame, cancelled = false, lastDraw = -Infinity;
     const draw = () => {
       const el = audio.current,
         d = latest.current.draft;
@@ -564,13 +570,22 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
         c.width = width;
         c.height = height;
       }
+      const at = el?.currentTime ?? previewStart;
+      if (live && readFrame.current) {
+        heldFrame.current = { versionId, mode: settings.response, at,
+          signal: readFrame.current(at, settings.response === "dynamic") };
+      }
+      const held = heldFrame.current;
+      const useSignal = latest.current.animate && held?.versionId === versionId &&
+        held.mode === settings.response && Math.abs(held.at-at) < .14;
       drawVisualizer(c.getContext("2d"), {
         width,
         height,
+        elapsed: useSignal ? Math.max(0,at-previewStart) : undefined,
         time: latest.current.animate
           ? (el?.currentTime ?? previewStart)
           : previewStart,
-        ...(live && readFrame.current ? readFrame.current(el.currentTime, settings.response === "dynamic") : {}),
+        ...(useSignal ? held.signal : {}),
         settings,
         progress: !latest.current.animate ? 0 : Math.max(
           0,
@@ -583,7 +598,12 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       });
     };
     draw();
-    return () => cancelAnimationFrame(frame);
+    if (settings.font) readyTitleFont(settings.font).then(() => {
+      if (cancelled) return;
+      lastDraw=-Infinity;
+      if (!latest.current.playing) draw();
+    });
+    return () => { cancelled=true; cancelAnimationFrame(frame); };
   }, [
     draft,
     playing,
@@ -1016,6 +1036,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           >
             <canvas
               ref={canvas}
+              id="studio-artwork" tabIndex={-1}
               role="img"
               aria-label={
                 (visualizerStyles[draft.settings.style]?.name || "Orbit") +
@@ -1262,6 +1283,42 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               />
               Animate preview
             </label>
+            <details className="type-details" open>
+              <summary>Titles & credits</summary>
+              <label className="response-control title-face">Title font
+                <select value={draft.settings.font || ""} onChange={e=>appearance({font:e.target.value})}>
+                  {!draft.settings.font && <option value="">Original poster</option>}
+                  {Object.entries(titleFaces).map(([id,face])=><option key={id} value={id}>{face.name}</option>)}
+                </select>
+              </label>
+              <a className="studio-jump" href="#studio-artwork">View artwork ↑</a>
+              <p className="title-placement">{draft.settings.font ? compositions[draft.settings.style]?.[6] : "Choose a font to fit the titles to this style."}</p>
+              <label className="title-toggle">
+                <input
+                  type="checkbox"
+                  checked={draft.settings.showTitle}
+                  onChange={(e) => appearance({ showTitle: e.target.checked })}
+                />
+                Show title and credit
+              </label>
+              <label className="studio-field">
+                Title
+                <input
+                  maxLength={80}
+                  value={draft.settings.title}
+                  onChange={(e) => appearance({ title: e.target.value })}
+                />
+              </label>
+              <label className="studio-field">
+                Credit or subtitle
+                <input
+                  maxLength={100}
+                  placeholder="Artist · producer · a little context"
+                  value={draft.settings.subtitle}
+                  onChange={(e) => appearance({ subtitle: e.target.value })}
+                />
+              </label>
+            </details>
             <div className="inspector-section">
               <h3>Motion style</h3>
               <div className="style-options">
@@ -1323,34 +1380,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 Edge-to-edge artwork
               </label>
             </div>
-            <details className="type-details">
-              <summary>Titles & credits</summary>
-              <label className="title-toggle">
-                <input
-                  type="checkbox"
-                  checked={draft.settings.showTitle}
-                  onChange={(e) => appearance({ showTitle: e.target.checked })}
-                />
-                Show text in preview
-              </label>
-              <label className="studio-field">
-                Title
-                <input
-                  maxLength={80}
-                  value={draft.settings.title}
-                  onChange={(e) => appearance({ title: e.target.value })}
-                />
-              </label>
-              <label className="studio-field">
-                Credit or subtitle
-                <input
-                  maxLength={100}
-                  placeholder="Artist · producer · a little context"
-                  value={draft.settings.subtitle}
-                  onChange={(e) => appearance({ subtitle: e.target.value })}
-                />
-              </label>
-            </details>
+
             <div className="inspector-section save-details">
               <label className="studio-field">
                 Visualizer name

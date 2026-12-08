@@ -1,0 +1,77 @@
+// Signed-out guest QA only. All saves stay in the disposable browser context.
+const assert=require("node:assert/strict");
+const fs=require("node:fs/promises");
+const path=require("node:path");
+const {chromium}=require("playwright-core");
+const origin=process.argv[2] || "http://127.0.0.1:3267";
+const out=process.argv[3];
+const looks=["Dye front","Phosphor echo","Orbit","Ribbon","Signal","Ink bloom","Phase print","Halation","Slit scan","Iron filings","Soap film","Resonance plate"];
+async function run(){
+  const browser=await chromium.launch();
+  try {
+    for (const mobile of [false,true]) {
+      const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1360,height:900},reducedMotion:mobile?"reduce":"no-preference"});
+      const errors=[]; const page=await ctx.newPage();
+      page.on("pageerror",e=>errors.push(e.message));
+      await page.goto(origin+"/try");
+      await page.getByRole("link",{name:/Try the visualizer/}).click();
+      await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
+      const face=page.getByLabel("Title font"), canvas=page.locator("#studio-artwork");
+      assert.equal(await face.inputValue(),"bricolage");
+      const animate=page.getByLabel("Animate preview");
+      assert.equal(await animate.isChecked(),!mobile);
+      await page.getByLabel("Credit or subtitle").fill("Michael Grund");
+      const image=()=>canvas.evaluate(el=>el.toDataURL("image/png").split(",")[1]);
+      if(mobile){
+        await face.focus(); await face.press("m"); await page.waitForFunction(()=>document.querySelector(".title-face select").value==="manrope");
+        await page.getByRole("link",{name:/View artwork/}).click();
+        assert.equal(await page.evaluate(()=>document.activeElement?.id),"studio-artwork");
+        await page.getByRole("button",{name:"Play hook",exact:true}).click();
+        await page.waitForFunction(()=>document.querySelector("audio").currentTime>.3);
+        const still=await image();
+        await page.waitForFunction(()=>document.querySelector("audio").currentTime>.85);
+        assert.equal(await image(),still,"Reduced motion must hold the artwork still during playback");
+        await page.getByRole("button",{name:"Pause hook",exact:true}).click();
+      }
+      for (const [index,name] of (mobile?["Dye front","Orbit","Resonance plate"]:looks).entries()) {
+        const id=["bricolage","newsreader","manrope","barlow"][index%4];
+        await face.selectOption(id);
+        await page.getByRole("button",{name:new RegExp("^"+name+" ")}).click();
+        await page.waitForFunction(name=>document.querySelector("#studio-artwork")?.getAttribute("aria-label").startsWith(name),name);
+        await page.evaluate(()=>document.fonts.ready);
+        const family={bricolage:"AB Bricolage",manrope:"AB Manrope",newsreader:"AB Newsreader",barlow:"AB Barlow"}[id];
+        assert.ok(await page.evaluate(f=>document.fonts.check('700 40px "'+f+'"'),family));
+        if(!mobile){
+          if(index===0)await page.getByRole("button",{name:"Play hook",exact:true}).click();
+          const at=await page.locator("audio").evaluate(a=>a.currentTime);
+          await page.waitForFunction(at=>Math.abs(document.querySelector("audio").currentTime-at)>.28,at);
+          if(out){await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,name+".png"),Buffer.from(await image(),"base64"));}
+        }
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      }
+      if(!mobile)await page.getByRole("button",{name:"Pause hook",exact:true}).click();
+      await face.selectOption("newsreader");
+      await page.getByRole("button",{name:/^Phosphor echo /}).click();
+      const end=page.getByLabel("Hook end seconds");await end.fill("2.5");await end.press("Enter");
+      await page.getByRole("button",{name:"Save visualizer",exact:true}).click();
+      await page.waitForURL(/recipe=/); await page.reload();
+      await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
+      assert.equal(await face.inputValue(),"newsreader");
+      assert.equal(await page.getByLabel("Credit or subtitle").inputValue(),"Michael Grund");
+      assert.equal(await page.getByRole("button",{name:/^Phosphor echo /}).getAttribute("aria-pressed"),"true");
+      if(!mobile){
+        await page.getByRole("button",{name:"Export hook video"}).click();
+        const link=page.getByRole("link",{name:/^Download (MP4|WEBM)/i});await link.waitFor({timeout:25000});
+        if(out) {
+          const dl=page.waitForEvent("download");await link.click();const file=await dl;
+          await file.saveAs(path.join(out,"Verified hook."+file.suggestedFilename().split(".").pop()));
+        }
+      }else if(out){
+        await face.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,"Mobile title controls.png")});
+      }
+      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"12 live looks, 4 faces, playback, persistence and video export passed");
+      await ctx.close();
+    }
+  }finally{await browser.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

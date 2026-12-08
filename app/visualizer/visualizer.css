@@ -1520,3 +1520,14 @@ html[data-mode="light"] {
   .look-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .look-choices button { text-align: center; padding: 5px 3px; }
 }
+
+.title-face { margin-top: 12px; }
+.title-placement { color: var(--studio-muted); font-size: .82rem; line-height: 1.5; margin: 0 0 10px; }
+.studio-jump { display:none; }
+@media (max-width: 800px) {
+  .studio-jump { display:inline-flex; align-items:center; min-height:44px; font-size:.85rem; color:var(--text); }
+  #studio-artwork { scroll-margin-top:95px; }
+}
+
+/* Leave the composition visible when playback is parked. */
+.visualizer-stage .stage-play { left:auto; top:auto; right:12px; bottom:12px; transform:none; }

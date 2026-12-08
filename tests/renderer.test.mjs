@@ -183,3 +183,17 @@ test("edge-to-edge keeps optional track credits and legacy posters retain their 
   assert.deepEqual(titles({ edgeToEdge: true }), ["Afterbounce sound study", "Original mix"]);
   assert.deepEqual(titles({ edgeToEdge: true, showTitle: false }), []);
 });
+
+test("each short-form look has its own safe portrait anchor and selected face", () => {
+  const positions = new Set();
+  for (const style of Object.keys(visualizerStyles)) {
+    const calls=frame(style, true, [360,640], { font:"newsreader", edgeToEdge:true });
+    const i=calls.findIndex(c=>c[0]==="fillText" && c[1].includes("Afterbounce"));
+    assert.ok(i>=0, style);
+    assert.match(calls[i].find(v=>typeof v==="string" && v.includes("px")),/AB Newsreader/);
+    const anchor=calls.slice(0,i).findLast(c=>c[0]==="translate");
+    assert.ok(anchor[1]>=360*.08 && anchor[1]<=360*.80 && anchor[2]>=640*.15 && anchor[2]<=640*.72, style);
+    positions.add(anchor[1].toFixed(1)+"/"+anchor[2].toFixed(1));
+  }
+  assert.equal(positions.size,Object.keys(visualizerStyles).length);
+});

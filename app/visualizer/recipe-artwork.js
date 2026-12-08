@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { frameSizes } from "../../lib/export-hook";
+import { readyTitleFont } from "../../lib/visualizer-titles.mjs";
 import { drawVisualizer } from "../../lib/visualizer-renderer";
 
 // Freeze the same composition the studio shows when paused. The stored peaks
@@ -51,10 +52,12 @@ function RecipeArtwork({ recipe, mix }) {
     if (!ctx) return;
     ctx.setTransform(element.width / width, 0, 0, element.height / height, 0, 0);
     const time = posterTime(recipe, mix);
-    drawVisualizer(ctx, {
+    let disposed=false;
+    readyTitleFont(recipe.settings?.font).then(() => { if (!disposed) drawVisualizer(ctx, {
       width, height, time, settings: recipe.settings,
       progress: (time - recipe.start) / (recipe.end - recipe.start || 1),
-    });
+    }); });
+    return () => { disposed=true; };
   }, [visible, recipe, mix]);
 
   return <span className="recipe-artwork" ref={slot} aria-hidden="true">

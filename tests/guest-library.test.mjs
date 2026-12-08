@@ -325,6 +325,8 @@ test(
       "/lib/hosted-validation.mjs",
       "/lib/recipe-validation.mjs",
       "/lib/visualizer-styles.mjs",
+      "/lib/visualizer-titles.mjs",
+      "/lib/demo-master.mjs",
     ]);
     const server = createServer(async (req, res) => {
       if (req.url === "/report") {
