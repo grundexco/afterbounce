@@ -1540,4 +1540,4 @@ html[data-mode="light"] {
 .visualizer-music p { margin:2px 0; font-size:.8rem; color:var(--studio-muted); }
 .visualizer-music .studio-field { margin:4px 0 8px; }
 
-.palette-options { grid-template-columns: repeat(auto-fit,minmax(45px,1fr)); }
+.palette-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(54px,1fr)); gap:6px; }
