@@ -65,7 +65,7 @@ async function check(base, dir) {
     assert.equal(await btn(fresh,"Revision brief").count(),0);
     await capture(fresh,"03-listener-after");
     const hist = fresh.getByRole("group",{name:"Mix history"});
-    await hist.getByRole("button",{name:/First mix/}).press("Enter");
+    await hist.getByRole("button",{name:/Drum arrangement/}).press("Enter");
     await fresh.locator(".comment").filter({hasText:late}).waitFor();
     assert.equal(await audioDigest(fresh.locator("audio")),firstHash);
     await owner.reload();
@@ -78,7 +78,7 @@ async function check(base, dir) {
     assert.equal(await btn(d,"Download checklist").isEnabled(),false);
     await d.getByLabel("Source recording").selectOption(original);
     await d.getByText(msg,{exact:false}).waitFor();
-    for (const [name, pattern] of [["Download checklist",/Mix 1 · First mix\n2 open notes/],["Export Audacity labels",/3\.000000\t3\.000000\tArtist — Lift the kick/]]) {
+    for (const [name, pattern] of [["Download checklist",/Mix 1 · Drum arrangement\n2 open notes/],["Export Audacity labels",/3\.000000\t3\.000000\tArtist — Lift the kick/]]) {
       const pending = owner.waitForEvent("download");
       await btn(d,name).click();
       const download = await pending;
