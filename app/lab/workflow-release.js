@@ -30,7 +30,11 @@ function SourceChoice({ config, player }) {
       caption
       items={sourceChoices}
       value={config.source}
-      render={(o) => <span className="wf-index">{sourceChoices.indexOf(o) + 1}</span>}
+      render={(o) => (
+        <span aria-hidden="true" className="wf-index">
+          {sourceChoices.indexOf(o) + 1}
+        </span>
+      )}
       onChange={(source) => player.switchSource(source, player.time, player.playing)}
     />
   );

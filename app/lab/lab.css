@@ -627,12 +627,12 @@
     grid-template-columns: 1fr;
   }
 }
-@media (max-height: 540px) and (min-width: 600px) {
+@media (max-height: 540px) and (min-width: 500px) {
   .idea-lab {
-    min-height: 340px;
+    min-height: 280px;
   }
   .lb-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(330px, 47%);
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 47%);
     grid-template-rows: minmax(0, 1fr);
   }
   .lb-monitor {
@@ -834,5 +834,63 @@ html[data-mode] .idea-lab dialog:is(.lb-dialog, .wf-dialog) {
   }
   .lb-header .lb-index svg {
     display: none;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 500px) {
+  .lb-header {
+    height: 40px;
+  }
+  .lb-header .lb-index {
+    padding-block: 5px;
+  }
+  .lb-mat {
+    padding: 4px;
+  }
+  .lb-monitor,
+  .idea-lab[data-expanded="true"] .lb-monitor {
+    --mh: calc(100dvh - 107px);
+  }
+  .lb-deck {
+    padding: 4px 9px;
+    gap: 8px;
+  }
+  .lb-volume {
+    display: none;
+  }
+  .lb-track {
+    max-width: 46%;
+  }
+  .lb-track strong {
+    font-size: 0.8rem;
+  }
+  .lb-track span,
+  .lb-scrub span {
+    font-size: 0.66rem;
+  }
+  .lb-play {
+    width: 35px;
+    height: 35px;
+    padding: 4px;
+  }
+  .lb-nav,
+  .lb-vote {
+    padding: 3px 10px;
+  }
+  .lb-vote button {
+    padding-inline: 9px;
+  }
+  .lb-catalog {
+    gap: 7px;
+    padding: 10px 16px;
+  }
+  .lb-dialog-head small {
+    display: none;
+  }
+  .lb-dialog-head h2 {
+    font-size: 1.25rem;
+  }
+  .lb-search input[type="search"] {
+    padding-block: 6px;
   }
 }

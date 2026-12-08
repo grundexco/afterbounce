@@ -32,13 +32,22 @@ async function check() {
     ]);
     assert.match(await fs.readFile(await download.path(), "utf8"), /idea=2.*Revisit/);
     await page.keyboard.press("Escape");
-    await page.keyboard.press("ArrowLeft");
+    await catalog.waitFor({ state: "hidden" });
+    await button("Previous idea").press("ArrowLeft");
     for (let i = 1; i <= 44; i++) {
       if (i !== 1) await button("Next idea").click();
-      await page.waitForFunction(
-        (n) => document.querySelector(".lb-nav b")?.textContent.startsWith(String(n).padStart(2, "0")),
-        i,
-      );
+      await page
+        .waitForFunction(
+          (n) => document.querySelector(".lb-nav b")?.textContent.startsWith(String(n).padStart(2, "0")),
+          i,
+          { timeout: 5000 },
+        )
+        .catch(async (error) => {
+          throw new Error(
+            "Expected study " + i + ", saw " + (await page.locator(".lb-nav b").textContent()),
+            { cause: error },
+          );
+        });
       await page.evaluate(
         () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
       );
@@ -56,7 +65,7 @@ async function check() {
         "Study " + i + " " + JSON.stringify(result),
       );
       if (i === 23) {
-        await button(/^Visual style,/).click();
+        await button(/^Visual style/).click();
         assert.ok(
           await page
             .locator(".wf-options button")
@@ -67,11 +76,14 @@ async function check() {
         );
         await page.keyboard.press("End");
         await page.keyboard.press("Enter");
-        await button(/^Visual style, Pocket/).waitFor();
+        await button(/^Visual style Pocket/).waitFor();
       }
     }
     await page.goBack();
     await page.getByRole("heading", { name: "Draw an instrument" }).waitFor();
+    await page.setViewportSize({ width: 568, height: 320 });
+    const voteBounds = await page.locator(".lb-vote").boundingBox();
+    assert.ok(voteBounds.y + voteBounds.height <= 321, "Landscape review bar must fit");
     // A slow public response used to leave silence in the middle of an edit.
     // Both mixes must be local before playback, including after a failed load.
     await page.goto(origin + "/lab?idea=31");

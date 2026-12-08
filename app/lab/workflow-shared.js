@@ -176,7 +176,7 @@ export function InsetChoice({ label, items, value, onChange, render, caption }) 
         ref={toggle}
         type="button"
         className="wf-wide"
-        aria-label={label + ", " + selected.name}
+        aria-label={caption ? undefined : label + " " + selected.name}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => {
@@ -188,7 +188,7 @@ export function InsetChoice({ label, items, value, onChange, render, caption }) 
       >
         {render?.(selected)}
         <span>
-          {caption && <small>{label}</small>}
+          {caption && <small>{label} </small>}
           {selected.name}
         </span>
         <span aria-hidden="true">{open ? "−" : "+"}</span>
