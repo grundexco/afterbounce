@@ -1,6 +1,6 @@
 # Afterbounce
 
-[Play the 20 revised looks](https://afterbounce.vercel.app/lab?set=remix). The arrows stay in this collection and the original idea numbers keep your notes attached. Use **Browse all 84** to leave the sequence. The Lab reads 24 frequency bands from the existing audio analyzer. Hits trigger short animations, including the jump and landing in Save point. The CRT effects run in Canvas 2D with downsampled glow and channel separation. The [PixiJS CRT shader](https://github.com/pixijs/filters/blob/main/src/crt/crt.frag) was a visual reference.
+[Play the 19 looks in Round 3](https://afterbounce.vercel.app/lab?set=round3) or [open Round 2](https://afterbounce.vercel.app/lab?set=remix). The arrows stay in the selected collection. Each round saves its own votes and notes in this browser. Both use the latest artwork. Use **Browse all 84** to leave the sequence. The Lab reads 24 frequency bands from the existing audio analyzer. Hits trigger short animations, including the jump and landing in Save point. The CRT effects run in Canvas 2D with downsampled glow and channel separation. The [PixiJS CRT shader](https://github.com/pixijs/filters/blob/main/src/crt/crt.frag) was a visual reference.
 
 Flash memory uses [Black Ipod 5g by Bbatsell](https://commons.wikimedia.org/wiki/File:Black_Ipod_5g.jpg) under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). The device is cut out and its screen is replaced. Include that credit when sharing the export. Your screen image stays in the browser.
 

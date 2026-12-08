@@ -60,6 +60,19 @@ export function initialConfig(id) {
     materialImage: null,
   };
 }
+// Review rounds share permanent artwork IDs but own separate browser notes.
+export const reviewSets = [
+  {
+    key: "round3",
+    round: 3,
+    ids: revisions.filter((id) => id !== 79),
+    file: "Afterbounce round 3 review.md",
+  },
+  { key: "remix", round: 2, ids: revisions, file: "Afterbounce revision review.md" },
+];
+export function reviewSet(key, id) {
+  return reviewSets.find((set) => set.key === key && (id === undefined || set.ids.includes(id))) ?? null;
+}
 export const decisions = ["Keep", "Maybe", "Pass"];
 export function cleanReviews(raw) {
   const out = {};
@@ -73,10 +86,12 @@ export function cleanReviews(raw) {
   }
   return out;
 }
-export function reviewText(rows, ideas, remix = false) {
+export function reviewText(rows, ideas, collection = null) {
   const r = cleanReviews(rows);
   return [
-    remix ? "# Afterbounce revision review · Round 2" : "# Afterbounce idea review",
+    collection
+      ? "# Afterbounce revision review · Round " + collection.round
+      : "# Afterbounce idea review",
     "",
     ...[...decisions, "Notes without a decision"].flatMap((k) => [
       "## " + k,
@@ -91,7 +106,7 @@ export function reviewText(rows, ideas, remix = false) {
             i.name +
             " · https://afterbounce.vercel.app/lab?idea=" +
             i.id +
-            (remix ? "&set=remix" : "") +
+            (collection ? "&set=" + collection.key : "") +
             (r[i.id].note ? " — " + r[i.id].note : ""),
         ),
       "",

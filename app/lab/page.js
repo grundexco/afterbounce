@@ -1,6 +1,5 @@
 import Lab from "./lab";
-import { revisions } from "./worlds.mjs";
-import { validIdea, clamp, defaultIdea } from "./lab-core.mjs";
+import { validIdea, clamp, defaultIdea, reviewSet } from "./lab-core.mjs";
 
 export const metadata = {
   title: "Idea lab · Afterbounce",
@@ -9,10 +8,11 @@ export const metadata = {
 };
 export default async function Page({ searchParams }) {
   const q = await searchParams;
+  const collection = reviewSet(q?.set);
   return (
     <Lab
-      initialId={validIdea(q?.idea ?? (q?.set === "remix" ? revisions[0] : defaultIdea))}
-      initialRemix={q?.set === "remix"}
+      initialId={validIdea(q?.idea ?? collection?.ids[0] ?? defaultIdea)}
+      initialSet={collection?.key}
       initialTime={clamp(Number(q?.t) || 0, 0, 20)}
     />
   );

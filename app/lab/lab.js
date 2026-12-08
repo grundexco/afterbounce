@@ -18,20 +18,21 @@ import {
   decisions,
   cleanReviews,
   reviewText,
+  reviewSet,
+  reviewSets,
   downloadFile,
   sampleLabels,
   validIdea,
 } from "./lab-core.mjs";
 import "./lab.css";
 import "./world-fonts.css";
-import { worldFaces, worldFor, worlds, revisions } from "./worlds.mjs";
+import { worldFaces, worldFor, worlds } from "./worlds.mjs";
 
 const ideas = [...looks, ...motions, ...workflows, ...ambitions, ...worlds];
 const isArtwork = (id) => id <= 14 || Boolean(worldFor(id));
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (n) => Math.floor(n / 60) + ":" + pad(Math.floor(n % 60));
-const revisionIdeas = revisions.map((id) => ideas[id - 1]);
-const href = (id, remix = false) => "/lab?idea=" + id + (remix ? "&set=remix" : "");
+const href = (id, collection) => "/lab?idea=" + id + (collection ? "&set=" + collection.key : "");
 function Icon({ name, size = 20 }) {
   const paths = {
     play: <path d="m8 4 13 8-13 8z" fill="currentColor" stroke="none" />,
@@ -101,13 +102,15 @@ function useReviews(storageKey) {
   return { rows, storageError, updateReview };
 }
 
-export default function Lab({ initialId, initialTime, initialRemix }) {
-  const [remix, setRemix] = useState(initialRemix && revisions.includes(initialId));
+export default function Lab({ initialId, initialTime, initialSet }) {
+  const [collection, setCollection] = useState(() => reviewSet(initialSet, initialId));
   const [id, setId] = useState(initialId),
     [config, setConfig] = useState(() => initialConfig(initialId));
   const original = useReviews("afterbounce:idea-review:v1");
   const revision = useReviews("afterbounce:idea-review:remix:v1");
-  const { rows, storageError, updateReview } = remix ? revision : original;
+  const third = useReviews("afterbounce:idea-review:round3:v1");
+  const round = collection?.round;
+  const { rows, storageError, updateReview } = round === 3 ? third : round === 2 ? revision : original;
   const [expanded, setExpanded] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState(""),
@@ -118,7 +121,7 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
     dialog = useRef(null),
     panel = useRef(null),
     head = useRef(null),
-    previousIdea = useRef(initialId),
+    previousIdea = useRef(href(initialId, collection)),
     now = useRef(null);
   const patch = useCallback(
     (part) => setConfig((old) => ({ ...old, ...(typeof part === "function" ? part(old) : part) })),
@@ -150,25 +153,26 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
   }, [expanded]);
   const current = ideas[id - 1],
     group = groupOf(id);
-  const position = remix ? revisions.indexOf(id) : id - 1;
-  const total = remix ? revisions.length : ideas.length;
-  const previous = remix ? revisions[position - 1] : id - 1;
-  const following = remix ? revisions[position + 1] : id + 1;
-  now.current = { id, config, player, remix };
-  const selectIdea = useCallback((next, push = true, at = 0, inSet = now.current.remix) => {
+  const sequence = collection ? collection.ids.map((key) => ideas[key - 1]) : ideas;
+  const position = sequence.indexOf(current);
+  const total = sequence.length;
+  const previous = sequence[position - 1]?.id;
+  const following = sequence[position + 1]?.id;
+  now.current = { id, config, player, collection };
+  const selectIdea = useCallback((next, push = true, at = 0, inSet = now.current.collection) => {
     next = validIdea(next);
-    const inRemix = inSet && revisions.includes(next);
-    setRemix(inRemix);
+    const nextSet = inSet?.ids.includes(next) ? inSet : null;
+    setCollection(nextSet);
     const { id: prior, config: c, player: p } = now.current;
     if (dialog.current?.open) dialog.current.close();
     if (next !== prior) {
       cache.current[prior] = prior === 44 ? { ...c, ambitionShot: null } : c;
-      if (worldFor(prior) || now.current.remix) {
+      if (worldFor(prior) || now.current.collection) {
         const { title, artist, bpm, key, aspect } = c;
         trackDetails.current = { title, artist, bpm, key, aspect };
       }
       const stored = cache.current[next] || initialConfig(next);
-      const cfg = worldFor(next) || inRemix ? { ...stored, ...trackDetails.current } : stored;
+      const cfg = worldFor(next) || nextSet ? { ...stored, ...trackDetails.current } : stored;
       const continuous =
         push &&
         (isArtwork(next) || next <= 16) &&
@@ -186,26 +190,23 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
       setConfig(cfg);
       setId(next);
     } else if (!push) p.seek(at);
-    if ((next !== prior || inRemix !== now.current.remix) && panel.current) panel.current.scrollTop = 0;
-    if (push && (next !== prior || inRemix !== now.current.remix))
-      window.history.pushState(null, "", href(next, inRemix));
+    if ((next !== prior || nextSet !== now.current.collection) && panel.current)
+      panel.current.scrollTop = 0;
+    if (push && (next !== prior || nextSet !== now.current.collection))
+      window.history.pushState(null, "", href(next, nextSet));
   }, []);
   // Announce the new heading before the user can focus a control in that study.
   useLayoutEffect(() => {
-    if (previousIdea.current === id) return;
-    previousIdea.current = id;
+    const url = href(id, collection);
+    if (previousIdea.current === url) return;
+    previousIdea.current = url;
     head.current?.focus({ preventScroll: true });
-  }, [id]);
+  }, [id, collection]);
   useEffect(() => {
     const pop = () => {
       const p = new URLSearchParams(location.search);
-      const inSet = p.get("set") === "remix";
-      selectIdea(
-        p.get("idea") ?? (inSet ? revisions[0] : defaultIdea),
-        false,
-        Number(p.get("t")) || 0,
-        inSet,
-      );
+      const inSet = reviewSet(p.get("set"));
+      selectIdea(p.get("idea") ?? inSet?.ids[0] ?? defaultIdea, false, Number(p.get("t")) || 0, inSet);
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -248,16 +249,14 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
       if (list) list.scrollTop = 0;
     });
   }
-  function exportReview(inRemix) {
+  function exportReview(active = collection) {
+    const markdown = active ? reviewText(rows, sequence, active) : reviewText(original.rows, ideas);
     downloadFile(
-      new Blob(
-        [inRemix ? reviewText(revision.rows, revisionIdeas, true) : reviewText(original.rows, ideas)],
-        { type: "text/markdown;charset=utf-8" },
-      ),
-      inRemix ? "Afterbounce revision review.md" : "Afterbounce idea review.md",
+      new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
+      active?.file ?? "Afterbounce idea review.md",
     );
   }
-  const count = (remix ? revisionIdeas : ideas).filter((i) => rows[i.id]?.vote).length;
+  const count = sequence.filter((i) => rows[i.id]?.vote).length;
   const matches = ideas.filter(
     (i) =>
       (filter === "All" ||
@@ -284,15 +283,15 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
     if (player.playing) player.pause();
     else void player.play();
   };
-  const prior = original.rows[id];
+  const prior = round === 3 ? revision.rows[id] : original.rows[id];
   const feedback = (
-    <div className={remix ? "lb-review lb-round" : "lb-review"} key={href(id, remix)}>
-      <label htmlFor="lab-note">{remix ? "Round 2 feedback" : "Your note"}</label>
+    <div className={collection ? "lb-review lb-round" : "lb-review"} key={href(id, collection)}>
+      <label htmlFor="lab-note">{collection ? "Round " + round + " feedback" : "Your note"}</label>
       <textarea
         id="lab-note"
         rows="2"
         maxLength="1200"
-        placeholder={remix ? "What should stay or change?" : "What would make this worth keeping?"}
+        placeholder={collection ? "What should stay or change?" : "What would make this worth keeping?"}
         value={rows[id]?.note || ""}
         onChange={(e) => updateReview(id, { note: e.target.value })}
       />
@@ -302,13 +301,13 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
             ? "Device storage unavailable. Export to keep your review."
             : "Saved in this browser"}
         </span>
-        <button onClick={() => exportReview(remix)}>
-          {remix ? "Export round 2 ↓" : "Export review ↓"}
+        <button onClick={() => exportReview()}>
+          {collection ? "Export round " + round + " ↓" : "Export review ↓"}
         </button>
       </div>
-      {remix && prior && (
+      {collection && prior && (
         <details className="lb-prior">
-          <summary>Original feedback</summary>
+          <summary>{round === 3 ? "Round 2 feedback" : "Original feedback"}</summary>
           {prior.vote && <strong>{prior.vote}</strong>}
           {prior.note && <p>{prior.note}</p>}
         </details>
@@ -435,7 +434,7 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
         <section className="lb-inspector" aria-label="Idea controls and review" inert={expanded}>
           <nav className="lb-nav" aria-label="Idea navigation">
             <span>
-              {remix ? "Revised · #" + pad(id) : group.short}{" "}
+              {collection ? "Revised · #" + pad(id) : group.short}{" "}
               <b>
                 {pad(position + 1)} / {total}
               </b>
@@ -468,9 +467,9 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
               </h1>
               <p>{current.description}</p>
             </div>
-            {remix && feedback}
+            {collection && feedback}
             <div className="lb-tools">
-              {current.tryIt && !remix && <p className="lb-try">{current.tryIt}</p>}
+              {current.tryIt && !collection && <p className="lb-try">{current.tryIt}</p>}
               <Controls
                 key={id}
                 id={id}
@@ -503,8 +502,8 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
                         </label>
                       </>
                     )}
-                    {!remix && !worldFor(id) && <ApplyKit patch={patch} />}
-                    {!remix && !worldFor(id) && <FaceChoice config={config} patch={patch} />}
+                    {!collection && !worldFor(id) && <ApplyKit patch={patch} />}
+                    {!collection && !worldFor(id) && <FaceChoice config={config} patch={patch} />}
                     <TempoStepper value={config.bpm} onChange={(bpm) => patch({ bpm })} />
                     <KeyPicker value={config.key} onChange={(key) => patch({ key })} />
                     <div className="wf-grid" role="group" aria-label="Frame shape">
@@ -542,8 +541,8 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
                 {player.recording && <button onClick={player.cancelRecording}>Cancel recording</button>}
               </div>
             )}
-            {current.scope && !remix && <p className="lb-scope">{current.scope}</p>}
-            {!remix && feedback}
+            {current.scope && !collection && <p className="lb-scope">{current.scope}</p>}
+            {!collection && feedback}
           </div>
           <div className="lb-vote" role="group" aria-label="Your decision">
             <span aria-live="polite">
@@ -590,8 +589,8 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <button onClick={() => exportReview(false)}>
-              {remix ? "Export original ↓" : "Export review ↓"}
+            <button onClick={() => exportReview(null)}>
+              {collection ? "Export original ↓" : "Export review ↓"}
             </button>
           </div>
           <div className="lb-filters" role="group" aria-label="Filter review">
@@ -602,11 +601,17 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
             ))}
           </div>
           <div className="lb-catalog-list">
-            {filter === "All" && !query && (
-              <button className="lb-revisions" onClick={() => selectIdea(revisions[0], true, 0, true)}>
-                Review 20 revised looks <Icon name="next" size={16} />
-              </button>
-            )}
+            {filter === "All" &&
+              !query &&
+              reviewSets.map((set) => (
+                <button
+                  key={set.key}
+                  className="lb-revisions"
+                  onClick={() => selectIdea(set.ids[0], true, 0, set)}
+                >
+                  Round {set.round} · {set.ids.length} looks <Icon name="next" size={16} />
+                </button>
+              ))}
             {groups.map((g) => {
               const list = matches.filter((i) => groupOf(i.id) === g);
               return (
@@ -622,7 +627,7 @@ export default function Lab({ initialId, initialTime, initialRemix }) {
                           onClick={(e) => {
                             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                             e.preventDefault();
-                            selectIdea(i.id, true, 0, false);
+                            selectIdea(i.id, true, 0, null);
                           }}
                         >
                           <small>{pad(i.id)}</small>

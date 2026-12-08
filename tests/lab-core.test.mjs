@@ -7,6 +7,7 @@ import {
   initialConfig,
   nearestRise,
   reviewText,
+  reviewSet,
   sampleLabels,
   sampleURL,
   stereoWidth,
@@ -40,10 +41,28 @@ test("lab deep links use bounded ideas, stage compositions and public excerpts",
 
 test("round two exports point back to the revisions and only include the reviewed set", () => {
   const notes = { 9: { note: "New timing\nKeep this" }, 3: { vote: "Keep", note: "Outside selection" } };
-  const md = reviewText(notes, [{ id: 9, name: "CRT" }], true);
+  const md = reviewText(notes, [{ id: 9, name: "CRT" }], reviewSet("remix"));
   assert.match(md, /Round 2/);
   assert.match(md, /Notes without a decision[\s\S]*idea=9&set=remix — New timing\nKeep this/);
   assert.doesNotMatch(md, /Outside selection/);
+});
+
+test("round three has its own 19-look sequence, links and 85% defaults", () => {
+  const third = reviewSet("round3");
+  assert.equal(third.ids.length, 19);
+  assert.equal(new Set(third.ids).size, 19);
+  assert.equal(reviewSet("round3", 79), null);
+  assert.equal(reviewSet("remix", 79).round, 2);
+  assert.equal(reviewSet("unknown"), null);
+  for (const id of third.ids) {
+    assert.equal(reviewSet("round3", id), third);
+    assert.equal(initialConfig(id).look, id);
+    assert.equal(initialConfig(id).intensity, 0.85);
+  }
+  const md = reviewText({ 66: { vote: "Maybe", note: "test jump" } }, [{ id: 66, name: "Pond" }], third);
+  assert.match(md, /Round 3/);
+  assert.match(md, /idea=66&set=round3 — test jump/);
+  assert.doesNotMatch(md, /set=remix/);
 });
 
 test("review export keeps undecided notes and drops unexpected fields, empty rows and invalid choices", () => {

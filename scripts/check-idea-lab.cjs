@@ -191,6 +191,41 @@ async function check() {
     await page.getByRole("heading", { name: "Two-ink print" }).waitFor();
     assert.equal(await page.locator("#lab-note").inputValue(), "");
     await button("Browse all 84").click();
+    await button("Round 3 · 19 looks").click();
+    await page.waitForURL("**/lab?idea=9&set=round3");
+    await page.getByText("0 / 19 reviewed").waitFor();
+    await page.locator(".lb-prior summary").click();
+    await page.locator(".lb-prior").getByText("Tighter hits").waitFor();
+    const thirdNote = page.getByLabel("Round 3 feedback");
+    assert.equal(await thirdNote.inputValue(), "");
+    await thirdNote.fill("Third impression");
+    await button("Keep").click();
+    await page.reload();
+    await page.getByText("1 / 19 reviewed").waitFor();
+    assert.equal(await thirdNote.inputValue(), "Third impression");
+    const [thirdFile] = await Promise.all([
+      page.waitForEvent("download"),
+      button("Export round 3 ↓").click(),
+    ]);
+    assert.equal(thirdFile.suggestedFilename(), "Afterbounce round 3 review.md");
+    const third = await fs.readFile(await thirdFile.path(), "utf8");
+    assert.match(third, /idea=9&set=round3 — Third impression/);
+    assert.doesNotMatch(third, /First impression|Tighter hits|Revisit/);
+    await button("Browse all 84").click();
+    await button("Round 2 · 20 looks").click();
+    await page.getByText("1 / 20 reviewed").waitFor();
+    assert.equal(await page.getByLabel("Round 2 feedback").inputValue(), "Tighter hits");
+    await page.goBack();
+    await page.getByText("1 / 19 reviewed").waitFor();
+    assert.equal(await thirdNote.inputValue(), "Third impression");
+    await page.goto(origin + "/lab?idea=78&set=round3");
+    await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForURL("**/lab?idea=80&set=round3");
+    await page.goto(origin + "/lab?idea=81&set=round3");
+    await page.getByRole("heading", { name: "Violet plaza" }).waitFor();
+    assert.equal(await button("Next idea").isDisabled(), true);
+    await button("Browse all 84").click();
     await page.locator('.lb-items a[href$="idea=2"]').click();
     await page.waitForFunction(() => document.querySelector("#lab-note")?.value.includes("Revisit"));
     await button("Next idea").click();
@@ -199,7 +234,9 @@ async function check() {
     await page.waitForFunction(() => document.querySelector("#lab-note")?.value === "First impression");
     assert.equal(await button("Keep").getAttribute("aria-pressed"), "true");
     assert.deepEqual(errors, []);
-    console.log("84 studies, narrow layout, custom picker, audio, saved review and history passed");
+    console.log(
+      "84 studies, narrow layout, custom picker, audio, three review rounds, exports and history passed",
+    );
   } finally {
     await browser.close();
   }
