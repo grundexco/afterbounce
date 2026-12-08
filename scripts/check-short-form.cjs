@@ -13,6 +13,12 @@ async function run(){
     for (const mobile of [false,true]) {
       const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1360,height:900},reducedMotion:mobile?"reduce":"no-preference"});
       const errors=[]; const page=await ctx.newPage();
+      await page.addInitScript(()=>{
+        // Observe the actual text sent to this browser's canvas, without changing its rendering.
+        const proto=CanvasRenderingContext2D.prototype, clear=proto.clearRect, text=proto.fillText;
+        proto.clearRect=function(...args){if(this.canvas.id==="studio-artwork")window.artText=[];return clear.apply(this,args);};
+        proto.fillText=function(value,...args){if(this.canvas.id==="studio-artwork")window.artText.push([value,this.font]);return text.call(this,value,...args);};
+      });
       page.on("pageerror",e=>errors.push(e.message));
       await page.goto(origin+"/try");
       await page.getByRole("link",{name:/Try the visualizer/}).click();
@@ -22,7 +28,8 @@ async function run(){
       const animate=page.getByLabel("Animate preview");
       assert.equal(await animate.isChecked(),!mobile);
       await tool(page,"Text");assert.equal(await face.inputValue(),"bricolage");
-      await page.getByLabel("Credit or subtitle").fill("Michael Grund");
+      assert.deepEqual(await face.locator("option").allTextContents(),["Bricolage Grotesque","Manrope","Bodoni Moda Italic","Barlow Semi Condensed"]);
+      await page.getByLabel("Credit or subtitle").fill("Michelangelo");
       const tempo=page.getByLabel("Tempo (BPM)",{exact:true}), key=page.getByRole("button",{name:/^Musical key /});
       assert.equal(await tempo.inputValue(),"61");
       assert.equal(await page.getByLabel("Show key",{exact:true}).isChecked(),false);
@@ -41,12 +48,17 @@ async function run(){
         await page.getByRole("button",{name:"Pause hook",exact:true}).click();
       }
       for (const [index,name] of (mobile?["Dye front","Orbit","Resonance plate"]:looks).entries()) {
-        const id=["bricolage","newsreader","manrope","barlow"][index%4];
+        const id=["bricolage","bodoni","manrope","barlow"][index%4];
         await look(page,name);await tool(page,"Text");await face.selectOption(id);
         await page.waitForFunction(name=>document.querySelector("#studio-artwork")?.getAttribute("aria-label").startsWith(name),name);
         await page.evaluate(()=>document.fonts.ready);
-        const family={bricolage:"AB Bricolage",manrope:"AB Manrope",newsreader:"AB Newsreader",barlow:"AB Barlow"}[id];
-        assert.ok(await page.evaluate(f=>document.fonts.check('700 40px "'+f+'"'),family));
+        const family={bricolage:"AB Bricolage",manrope:"AB Manrope",bodoni:"AB Bodoni",barlow:"AB Barlow"}[id];
+        await page.waitForFunction(f=>{
+          const calls=window.artText||[],credit=calls.filter(([v])=>!v.includes("BPM") && "Michelangelo".includes(v));
+          return credit.map(([v])=>v).join("")==="Michelangelo" && credit.every(([,font])=>font.includes(f))
+            && calls.some(([v,font])=>v.includes("120 BPM")&&v.includes("D minor")&&font.includes(f))
+            && !calls.some(([v])=>v.includes("…"));
+        },family);
         if(!mobile){
           if(index===0)await page.getByRole("button",{name:"Play hook",exact:true}).click();
           const at=await page.locator("audio").evaluate(a=>a.currentTime);
@@ -58,7 +70,7 @@ async function run(){
       if(!mobile)await page.getByRole("button",{name:"Pause hook",exact:true}).click();
       if (!mobile) {
         await look(page,"Dye front");await tool(page,"Text");
-        for(const [id,name] of [["syne","Syne ExtraBold"],["bodoni","Bodoni Moda Italic"],["bungee","Bungee"]]){
+        for(const [id,name] of [["bricolage","Bricolage Grotesque"],["bodoni","Bodoni Moda Italic"],["barlow","Barlow Semi Condensed"]]){
           await face.selectOption({label:name});
           assert.equal(await face.inputValue(),id);
           await page.evaluate(()=>document.fonts.ready);
@@ -74,7 +86,7 @@ async function run(){
       await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
       await tool(page,"Text");assert.equal(await face.inputValue(),"bodoni");
       assert.equal(await tempo.inputValue(),"120"); assert.match(await key.innerText(),/D minor/);
-      assert.equal(await page.getByLabel("Credit or subtitle").inputValue(),"Michael Grund");
+      assert.equal(await page.getByLabel("Credit or subtitle").inputValue(),"Michelangelo");
       await tool(page,"Look");assert.equal(await page.getByLabel("Visual style").inputValue(),"phosphor");
       if(!mobile){
         await tool(page,"Export");await page.getByRole("button",{name:"Export hook video"}).click();
@@ -86,7 +98,7 @@ async function run(){
       }else if(out){
         await tool(page,"Text");await face.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,"Mobile title controls.png")});
       }
-      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"15 live looks, 7 faces, BPM and key, persistence and video export passed");
+      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"15 live looks, 4 faces, BPM and key, persistence and video export passed");
       await ctx.close();
     }
   }finally{await browser.close();}

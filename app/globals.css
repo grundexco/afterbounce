@@ -2096,8 +2096,5 @@ html[data-mode] .player .transport .play-button {
 /* Loaded on demand by the studio, with the same faces available to library artwork. */
 @font-face { font-family: "AB Bricolage"; src: url("./fonts/bricolage-grotesque-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 @font-face { font-family: "AB Manrope"; src: url("./fonts/titles/manrope.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: "AB Newsreader"; src: url("./fonts/titles/newsreader.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "AB Barlow"; src: url("./fonts/titles/barlow-semi-condensed.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "AB Syne"; src: url("./fonts/titles/syne.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 @font-face { font-family: "AB Bodoni"; src: url("./fonts/titles/bodoni.woff2") format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
-@font-face { font-family: "AB Bungee"; src: url("./fonts/titles/bungee.woff2") format("woff2"); font-weight: 400; font-display: swap; }

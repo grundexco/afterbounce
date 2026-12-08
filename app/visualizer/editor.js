@@ -10,7 +10,7 @@ import ExportPanel from "./export-panel";
 import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import { mixMusic } from "../../lib/visualizer-music.mjs";
-import { titleFaces, readyTitleFont } from "../../lib/visualizer-titles.mjs";
+import { titleFaces, currentTitleFace, readyTitleFont } from "../../lib/visualizer-titles.mjs";
 import {KeyPicker, TempoStepper} from "./music-controls";
 import {auditionLooks, auditionPassage} from "../../lib/look-audition.mjs";
 import StyleSample from "./style-sample";
@@ -1169,7 +1169,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           </div>
           <div id="panel-Text" role="tabpanel" aria-labelledby="tab-Text" hidden={panel!=="Text"}>
               <label className="response-control title-face">Title font
-                <select value={draft.settings.font || ""} onChange={e=>appearance({font:e.target.value})}>
+                <select value={currentTitleFace(draft.settings.font) || ""} onChange={e=>appearance({font:e.target.value})}>
                   {!draft.settings.font && <option value="">Original poster</option>}
                   {Object.entries(titleFaces).map(([id,face])=><option key={id} value={id}>{face.name}</option>)}
                 </select>

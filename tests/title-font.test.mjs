@@ -8,6 +8,9 @@ test("font choices survive validation and untouched posters keep their old setti
   const save=settings=>validateVisualizer({duration:30},{name:"Hook",start:1,end:8,settings}).settings;
   assert.deepEqual(save(settings), settings);
   for(const font of Object.keys(titleFaces)) assert.equal(save({...settings,font}).font,font);
+  for(const [old,font] of Object.entries({syne:"bricolage",bungee:"barlow",newsreader:"bodoni"})){
+    assert.ok(!Object.hasOwn(titleFaces,old));assert.equal(save({...settings,font:old}).font,font);
+  }
   assert.throws(()=>save({...settings,font:"constructor"}),/supported title font/);
   assert.deepEqual(Object.keys(compositions).sort(),Object.keys(visualizerStyles).sort());
 });

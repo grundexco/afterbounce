@@ -190,7 +190,7 @@ test("each short-form look has its own safe portrait anchor and selected face", 
     const calls=frame(style, true, [360,640], { font:"newsreader", edgeToEdge:true });
     const i=calls.findIndex(c=>c[0]==="fillText" && c[1].toLowerCase().includes("afterbounce"));
     assert.ok(i>=0, style);
-    assert.match(calls[i].find(v=>typeof v==="string" && v.includes("px")),/AB Newsreader/);
+    assert.match(calls[i].find(v=>typeof v==="string" && v.includes("px")),/AB Bodoni/);
     const anchor=calls.slice(0,i).findLast(c=>c[0]==="translate");
     assert.ok(anchor[1]>=360*.08 && anchor[1]<=360*.80 && anchor[2]>=640*.15 && anchor[2]<=640*.72, style);
     positions.add(anchor[1].toFixed(1)+"/"+anchor[2].toFixed(1));
@@ -203,4 +203,24 @@ test("musical details render independently from titles using the same ink and po
   const labels=options=>frame("dyefront",true,[360,640],{...options,edgeToEdge:true,font:"syne",musicInfo:meta}).filter(c=>c[0]==="fillText").map(c=>c[1]);
   assert.deepEqual(labels({showTitle:false}),["92 BPM   /   G minor"]);
   assert.ok(labels({}).includes("92 BPM   /   G minor"));
+});
+
+test("credits and musical details inherit the chosen face with every character present",()=>{
+  const musicInfo={showBpm:true,bpm:61,showKey:true,key:"F♯ minor"};
+  for (const [font,family] of Object.entries({bricolage:"AB Bricolage",manrope:"AB Manrope",bodoni:"AB Bodoni",barlow:"AB Barlow"})){
+    for(const size of [[360,640],[400,400],[640,360]]){
+      const title="MIDNIGHT WAVES ".repeat(5).trim();
+      const subtitle="Michelangelo ".repeat(7).trim();
+      const text=frame("flyer",true,size,{title,subtitle,font,musicInfo,edgeToEdge:true}).filter(c=>c[0]==="fillText");
+      assert.deepEqual(text.map(c=>c[1]).join("").replace(/\s/g,""),("61 BPM / F♯ minor"+title+subtitle).replace(/\s/g,""));
+      assert.ok(text.every(c=>c.some(v=>typeof v==="string" && v.includes(family))),font);
+    }
+  }
+});
+test("long unbroken artist names remain complete on a legacy poster as well as a new cover",()=>{
+  const credit="W".repeat(100);
+  for(const font of [undefined,"bricolage","bodoni"]) {
+    const text=frame("orbit",true,[360,640],{font,subtitle:credit,title:"",edgeToEdge:true}).filter(c=>c[0]==="fillText");
+    assert.equal(text.map(c=>c[1]).join(""),credit);
+  }
 });

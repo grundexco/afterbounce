@@ -8,7 +8,7 @@ async function run(){
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
     const failures=[];page.on("pageerror",e=>failures.push(e.message));
-    for(const [id,name,font] of [["flyer","Flyer press","syne"],["tube","Tube type","bodoni"],["disc","Prism disc","manrope"]]){
+    for(const [id,name,font] of [["flyer","Flyer press","bricolage"],["tube","Tube type","bodoni"],["disc","Prism disc","manrope"]]){
       await page.goto(base+"/try/visualizer/demo?look="+id);
       await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
       await tool(page,"Text");
