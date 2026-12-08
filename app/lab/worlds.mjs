@@ -157,13 +157,13 @@ export const worlds = [
     "Lily hour",
     "bodoni",
     "Ripple size",
-    "Light breaks across an estuary as reeds bend and reflections ripple with the mix.",
+    "A frog jumps between lily pads, landing on the drums as a boat glides past.",
   ],
   [
     "Wheat & stars",
     "caveat",
     "Wind",
-    "Amber dunes drift beneath a meteor shower. Bass shifts the ridges and high notes sharpen the trails.",
+    "A painted night sky curls above a hillside village. The music lights up the windows.",
   ],
   [
     "Broken chords",
@@ -198,8 +198,8 @@ export const worlds = [
   [
     "Sky candy",
     "shrikhand",
-    "Star trail",
-    "A candy-colored planet and its title sit inside a field of drifting clouds and comets.",
+    "Pearl orbit",
+    "Glass cherries float above candy clouds. Kicks and snares move each cherry separately.",
   ],
   [
     "Dust carnival",
@@ -246,8 +246,8 @@ export const worlds = [
   [
     "Violet plaza",
     "audiowide",
-    "Column spacing",
-    "A vaporwave colonnade. A laser sweeps down a pink marble hall.",
+    "Landscape depth",
+    "A mirror ball scatters light over violet mountains, a lagoon and a moving neon terrace.",
   ],
   [
     "Crossfade OS",
@@ -259,7 +259,7 @@ export const worlds = [
     "Flash memory",
     "silkscreen",
     "Flash bloom",
-    "A photographed click-wheel player puts your artwork on its tiny LCD.",
+    "Wired earbuds frame a click-wheel player. Swap the LCD spectrum for your own artwork.",
   ],
   [
     "Last exposure",

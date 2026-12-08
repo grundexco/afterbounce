@@ -146,6 +146,120 @@ function landscape(c, f, pond) {
   c.drawImage(canvas, 0, 0, w, h);
 }
 
+function pondLife(c, f) {
+  const { w, h, t, jumpHeight: leap, landing, footing } = f;
+  const s = Math.min(w, h) / 720;
+  // A narrow punt crosses the far bank, with a broken reflection below it.
+  c.save();
+  c.translate(w * (0.43 + 0.28 * sin(t * 0.24 - 0.85)), h * 0.468 + 2 * sin(t * 2));
+  c.scale(s, s);
+  const dark = "#203e41";
+  polygon(
+    c,
+    [
+      [-59, -6],
+      [58, -6],
+      [41, 4],
+      [-43, 4],
+    ],
+    dark,
+  );
+  segment(c, -50, -6, 52, -6, "#ffdc97", 2);
+  disc(c, -12, -38, 5, dark);
+  polygon(
+    c,
+    [
+      [-21, -6],
+      [-14, -34],
+      [-7, -32],
+      [-3, -6],
+    ],
+    dark,
+  );
+  segment(c, -22, -42, -3, -41, dark, 4);
+  const oar = 13 * sin(t * 2) + 7 * f.kick;
+  segment(c, -10, -26, 8 + oar, -21, dark, 4);
+  segment(c, 2 + oar * 1.6, -42, 23 - oar, 15, dark, 2.4);
+  for (let i = 0; i < 5; i++)
+    rect(c, -41 + 6 * i + 8 * sin(t + i), 7 + i * 5, 80 - i * 15, 2, dark, 0.46 - i * 0.07);
+  c.restore();
+
+  const pads = [
+    [0.215, 0.764],
+    [0.5, 0.683],
+    [0.785, 0.75],
+  ];
+  const path = [0, 1, 2, 1];
+  const index = Math.floor(footing);
+  const start = path[index % 4],
+    end = path[(index + 1) % 4];
+  const u = footing - index;
+  const ease = u * u * (3 - 2 * u);
+  for (const [i, [px, py]] of pads.entries()) {
+    c.save();
+    c.translate(w * px, h * py);
+    c.scale(s, s);
+    const hit = start === i ? landing : 0;
+    if (hit) {
+      const radius = 84 + (1 - hit) * 59;
+      oval(c, 0, 0, radius, radius * 0.245, 0, null, "#ffe9acb0", hit * 5);
+      for (let j = 0; j < 8; j++) {
+        const age = 1 - hit;
+        disc(
+          c,
+          (j % 2 ? 1 : -1) * (36 + age * (j * 8 + 18)),
+          -sin(age * Math.PI) * (21 + noise(j) * 48),
+          hit * 5,
+          "#fff1c0",
+        );
+      }
+    }
+    oval(c, 0, 6, 74, 21, -0.06, "#174449b0");
+    oval(c, 0, hit * 5, 73, 19, -0.06, "#437354", "#b9c886", 2.7);
+    for (let j = 0; j < 9; j++)
+      segment(c, 0, 1, 66 * cos(j * 0.69), 16 * sin(j * 0.69), "#d2e29265", 1.7);
+    polygon(
+      c,
+      [
+        [0, 2],
+        [55, 15],
+        [26, 21],
+      ],
+      "#315b57",
+    );
+    c.restore();
+  }
+  const x = w * (pads[start][0] + (pads[end][0] - pads[start][0]) * ease);
+  const y = h * (pads[start][1] + (pads[end][1] - pads[start][1]) * ease);
+  oval(c, x, y + 6 * s, (40 - 18 * leap) * s, 7 * s, 0, "#172e3799");
+  c.save();
+  c.translate(x, y + 5 * landing - Math.min(h * 0.144, 156) * leap);
+  c.scale(s * (1 + landing * 0.08), s * (1 - landing * 0.14 + leap * 0.14));
+  const outline = "#143b36";
+  for (const side of [-1, 1]) {
+    oval(c, side * 26, -11 + leap * 9, 12, 21, side * (0.6 - leap), "#55853e", outline, 2.4);
+    segment(c, side * 26, -8, side * (36 + leap * 15), leap * 23, "#84a33a", 6);
+    for (let j = -1; j <= 1; j++)
+      disc(c, side * (35 + leap * 15) + j * 5, leap * 23 + 2 - Math.abs(j) * 2, 3.3, "#e3b462");
+  }
+  oval(c, 0, -18, 26, 22, 0, "#80ae46", outline, 2.6);
+  oval(c, 0, -15, 18, 12 + f.mid * 4, 0, "#ffe5a0");
+  oval(c, 0, -35, 33, 18, 0, "#9cbb47", outline, 2.5);
+  for (const side of [-1, 1]) {
+    disc(c, side * 18, -48, 11, "#aac75b", outline, 2);
+    disc(c, side * 18, -48, 8, "#ffe6a2");
+    disc(c, side * 18 + Math.sign(end - start) * 2, -49, 5, outline);
+    disc(c, side * 18 + 1, -51, 1.9, "#fffdee");
+    oval(c, side * 22, -33, 5, 2.6, 0, "#ef9365");
+    segment(c, side * 12, -22, side * 17, 0, "#68973d", 6);
+  }
+  c.beginPath();
+  c.moveTo(-14, -34);
+  c.quadraticCurveTo(0, -26, 14, -34);
+  paint(c, null, outline, 2.4);
+  c.restore();
+}
+
 // Brush marks are seeded by scene position so the colors stay put as the water moves.
 export function lilies(c, f) {
   const { w, h, t, bass, mid, treble, gesture, attack } = f;
@@ -237,6 +351,7 @@ export function lilies(c, f) {
       1.7 + attack * 5 * (1 - u),
     );
   }
+  pondLife(c, f);
   glow(c, w * 0.46, h * 0.23, w * 0.71, h * 0.22, "#102b32", 0.92);
   title(c, f, w / 2, h * 0.199, w * 0.83, h * 0.13, "#ffedc4");
   credits(c, f, w / 2, h * 0.282, w * 0.7, "#ffeaca", 31, true);
@@ -244,8 +359,29 @@ export function lilies(c, f) {
 
 export function starfield(c, f) {
   const { w, h, t, bass, mid, treble, gesture, attack } = f;
-  sky(c, f, ["#10152a", "#262a54", "#794951", "#aa7250"]);
+  sky(c, f, ["#090e32", "#12518b", "#329391", "#193454"]);
   landscape(c, f, false);
+  // A curl of short impasto strokes blows through the night sky.
+  c.save();
+  c.lineCap = "round";
+  for (let i = 0; i < 360; i++) {
+    const u = i / 360;
+    const r = 0.033 + u * 0.55;
+    const a = 14.6 * u + 0.31 * t + 0.095 * bass;
+    const x = w * (0.685 + r * cos(a));
+    const y = h * (0.167 + 0.45 * r * sin(a));
+    const dx = w * (0.012 + noise(i + 77) * 0.028);
+    segment(
+      c,
+      x,
+      y,
+      x - dx * sin(a),
+      y + 0.51 * dx * cos(a),
+      ["#77deda9a", "#e7d8929a", "#97bbff84", "#2175c5"][i % 4],
+      2.2 + noise(i) * 6 + f.bandAt(u) * 4,
+    );
+  }
+  c.restore();
   for (let j = 0; j < 6; j++) {
     const x = w * (0.14 + j * 0.149),
       y = h * (0.117 + 0.047 * sin(j * 2.41));
@@ -285,7 +421,52 @@ export function starfield(c, f) {
     }
     c.lineTo(w, h);
     c.closePath();
-    paint(c, ["#4f394c", "#70505b", "#825851", "#9e6650", "#7d4f46", "#56353e"][layer], "#e4a36a53", 2);
+    paint(c, ["#163e60", "#11505b", "#152f4d", "#254b46", "#95712e", "#493842"][layer], "#e4a36a53", 2);
+  }
+  // Warm window lights stagger across the hillside, with a steeple and cypresses.
+  const scale = Math.min(w, h) / 720;
+  for (let i = 0; i < 22; i++) {
+    const x = (0.17 + 0.033 * i) * w;
+    const y = h * (0.69 - 0.056 * sin(i * 0.19) + noise(i + 57) * 0.057);
+    const r = scale * (14 + noise(i) * 13);
+    const top = y - r * (i === 10 ? 3.2 : 1.24);
+    rect(c, x - r, top, 2 * r, y - top, i % 2 ? "#15455c" : "#26395d");
+    polygon(
+      c,
+      [
+        [x - 1.21 * r, top],
+        [x, top - r * (i === 10 ? 2.07 : 0.85)],
+        [x + 1.21 * r, top],
+      ],
+      "#091f38",
+      "#5f8877",
+      1.8,
+    );
+    for (const d of [-1, 1])
+      rect(c, x + d * r * 0.49 - 2, top + 6, 5, 8, "#ffd269", 0.42 + 0.58 * f.bandAt(i / 22));
+  }
+  for (const [u, size] of [
+    [0.042, 0.23],
+    [0.099, 0.345],
+    [0.15, 0.2],
+    [0.895, 0.185],
+    [0.954, 0.244],
+  ]) {
+    const base = h * 0.78;
+    for (let j = 0; j < 13; j++) {
+      const v = j / 13;
+      oval(
+        c,
+        u * w + sin(j * 0.53 + t * 0.81) * 6,
+        base - size * h * (0.11 + 0.84 * v),
+        w * (0.035 - 0.026 * v),
+        h * size * 0.16,
+        0.1 * sin(j + t),
+        "#0b2936",
+        j % 2 ? "#257168" : null,
+        2,
+      );
+    }
   }
   for (let j = 0; j < 84; j++) {
     const u = j / 83,
@@ -316,19 +497,23 @@ export function starfield(c, f) {
 export function stillLife(c, f) {
   const { w, h, t, bass, mid, treble, gesture, attack } = f;
   rect(c, 0, 0, w, h, "#e8ddc4");
-  const cx = w * 0.51;
-  const cy = h * 0.371;
-  const size = Math.min(w, h * 0.845);
+  const cx = w / 2;
+  const cy = h * 0.382;
+  const size = Math.min(w * 0.91, h * 0.52);
   const inks = ["#203e56", "#b04f3b", "#e7ae57", "#5a6857", "#6c3954"];
-  for (let i = 0; i < 9; i++) {
-    const spread = 0.14 + gesture * 0.14 + f.bandAt(i / 8) * 0.09;
-    const theta = (i * TAU) / 9 + 0.12 * sin(t + i);
-    const x = cx + size * spread * cos(theta);
-    const y = cy + size * spread * sin(theta);
-    const extent = size * (0.075 + noise(i + 7) * 0.12) * (1 + mid * 0.31);
+  // Cut opposing pieces from the same template. Each musical band moves
+  // both sides by the same amount so the spindle stays at the optical center.
+  for (let i = 0; i < 10; i++) {
+    const pair = i % 5;
+    const opposite = i >= 5 ? Math.PI : 0;
+    const spread = 0.15 + gesture * 0.096 + f.bandAt(pair / 4) * 0.068;
+    const theta = (pair * Math.PI) / 5 + 0.12 * sin(t + pair);
+    const x = cx + 5 + size * spread * cos(theta + opposite);
+    const y = cy + 8 + size * spread * sin(theta + opposite);
+    const extent = size * (0.108 + noise(pair + 7) * 0.057) * (1 + mid * 0.17);
     c.save();
     c.translate(x, y);
-    c.rotate(theta * 0.6 + sin(t * 1.8 + i) * (0.09 + attack * 0.17));
+    c.rotate(opposite + theta * 0.6 + sin(t * 1.8 + pair) * (0.09 + attack * 0.17));
     polygon(
       c,
       [
@@ -348,7 +533,7 @@ export function stillLife(c, f) {
         [extent, extent * 0.38],
         [-extent * 0.53, extent * 0.85],
       ],
-      inks[i % 5],
+      inks[(i + (i >= 5 ? 2 : 0)) % 5],
       "#fcf0cb",
       2.6,
     );
@@ -394,7 +579,11 @@ export function stillLife(c, f) {
     paint(c, null, "#fff8df", 2.6 + treble * 2);
   }
   c.restore();
-  rect(c, w * 0.105, h * 0.648, w * 0.79, h * 0.19, "#eadfc5");
-  title(c, f, w / 2, h * 0.704, w * 0.76, h * 0.113, "#29263b");
-  credits(c, f, w / 2, h * 0.793, w * 0.69, "#41384e", 28, true);
+  // Same centerline for the spindle, the type and the pair of printer's rules.
+  for (const side of [-1, 1]) {
+    segment(c, cx + side * size * 0.04, h * 0.636, cx + side * size * 0.32, h * 0.636, "#493b33", 1.6);
+  }
+  disc(c, cx, h * 0.636, 6, "#b04f3b");
+  title(c, f, cx, h * 0.715, w * 0.76, h * 0.113, "#29263b");
+  credits(c, f, cx, h * 0.806, w * 0.69, "#41384e", 28, true);
 }

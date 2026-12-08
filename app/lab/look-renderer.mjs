@@ -1,6 +1,6 @@
 import { revisions, worldFor } from "./worlds.mjs";
 import { lensFinish } from "./lens-finish.mjs";
-import { credits } from "./world-tools.mjs";
+import { credits, polygon, star } from "./world-tools.mjs";
 import { drawWorld } from "./world-renderer.mjs";
 import {
   TAU,
@@ -11,6 +11,7 @@ import {
   gradient,
   grain,
   headline,
+  label,
   lerp,
   material,
   mix,
@@ -74,6 +75,7 @@ export function drawLabLook(ctx, frame) {
     attack: Math.max(unit(frame.attack), refined ? unit(frame.impact) : 0) * intensity,
     kick: frame.reducedMotion ? 0 : unit(frame.kick ?? frame.attack) * intensity,
     snare: frame.reducedMotion ? 0 : unit(frame.snare ?? frame.attack) * intensity,
+    footing: frame.reducedMotion || !intensity ? 0 : (frame.footing ?? 0),
     jumpHeight: frame.reducedMotion ? 0 : unit(frame.jumpHeight) * intensity,
     landing: frame.reducedMotion ? 0 : unit(frame.landing) * intensity,
     bandAt: (u) =>
@@ -163,6 +165,13 @@ function stacked(c, f) {
   }
   const marker = left + width * f.progress;
   segment(c, marker, center - height * 1.23, marker, center + height * 1.23, fg, 1.5);
+  // Pin a little pearl to each crossing, even between samples.
+  const column = Math.min(98, Math.floor(f.progress * 99));
+  for (const strand of positions) {
+    const y = lerp(strand[column].y, strand[column + 1].y, f.progress * 99 - column);
+    const r = 2.5 + 5 * f.snare;
+    disc(c, marker, y, r, fg, paper, 1.4);
+  }
   disc(c, marker, center, 4 + attack * 9, accent, fg, 1.3);
   for (let i = 0; i < 104; i++) {
     const u = i / 103;
@@ -291,6 +300,8 @@ function orbit(c, f) {
   glow(c, x, y, radius * 2, radius * 1.8, accent, 0.17 + bass * 0.22);
   c.save();
   c.translate(x, y);
+  // Tilt the entire system around a stable axis. Keep the type upright.
+  c.rotate((f.gesture - 0.5) * Math.PI * 0.79);
   disc(c, 0, 0, radius, "#0c0d19", accent, 1.8);
   c.save();
   c.clip();
@@ -311,7 +322,7 @@ function orbit(c, f) {
   for (let j = 0; j < 9; j++) {
     const phase = t * 0.98 + (j * Math.PI) / 9;
     c.beginPath();
-    c.ellipse(0, 0, Math.max(2, radius * Math.abs(Math.cos(phase))), radius, f.gesture - 0.2, 0, TAU);
+    c.ellipse(0, 0, Math.max(2, radius * Math.abs(Math.cos(phase))), radius, 0, 0, TAU);
     c.strokeStyle = accent + "99";
     c.lineWidth = 1.7 + bass;
     c.stroke();
@@ -341,14 +352,18 @@ function orbit(c, f) {
     );
   }
   for (let j = 0; j < 3; j++) {
-    const angle = t * (j + 1) * 0.43 + j * 0.68;
-    const span = radius * (1.24 + j * 0.18 + bass * 0.16);
+    const angle = (j - 1) * 0.22 + Math.sin(t * 0.36 + j) * 0.095;
+    const span = Math.min(radius * (1.21 + j * 0.16 + bass * 0.105), h * 0.271, w * 0.475);
     c.beginPath();
-    c.ellipse(0, 0, span, span * 0.29, angle, 0, TAU);
+    const limb = Math.acos(
+      Math.sqrt(Math.max(0, (radius ** 2 / span ** 2 - 0.29 ** 2) / (1 - 0.29 ** 2))),
+    );
+    c.ellipse(0, 0, span, span * 0.29, angle, -limb, Math.PI + limb);
     c.strokeStyle = j === 1 ? fg + "99" : accent + "b0";
     c.lineWidth = 1.8 + attack * 1.5;
     c.stroke();
-    const pos = angle * 2.3 + j;
+    const pos = (t * (1.62 - 0.32 * j) + 2.08 * j) % TAU;
+    if (pos > Math.PI + limb && pos < TAU - limb) continue;
     const px = Math.cos(pos) * span;
     const py = Math.sin(pos) * span * 0.29;
     const qx = px * Math.cos(angle) - py * Math.sin(angle);
@@ -493,12 +508,48 @@ function sleeve(c, f) {
   disc(c, 0, 0, r, accent, "#fff5cb", 2);
   c.clip();
   if (!material(c, f.materialImage, -r, -r, 2 * r, 2 * r)) {
-    rect(c, -r, -r * 0.23, 2 * r, r * 0.46, "#1a161d");
-    segment(c, -r, -r * 0.27, r, -r * 0.27, "#f8dfbc", 2);
-    segment(c, -r, r * 0.27, r, r * 0.27, "#f8dfbc", 2);
-    disc(c, -r * 0.39, -r * 0.55, r * 0.13, "#f8dfbc");
+    // A miniature sunrise woodcut and a pair of stamped speed/side marks.
+    const ink = "#221721",
+      stock = "#ffebbd";
+    c.save();
+    c.scale(r / 100, r / 100);
+    for (let i = 0; i < 36; i++) {
+      const a = (i * TAU) / 36;
+      segment(c, 0, -31, Math.cos(a) * 160, Math.sin(a) * 160 - 31, stock, 1.7);
+    }
+    disc(c, 0, -31, 28, stock, ink, 1.8);
+    polygon(
+      c,
+      [
+        [-101, -24],
+        [-75, -47],
+        [-52, -21],
+        [-29, -37],
+        [-7, -16],
+        [27, -45],
+        [61, -23],
+        [81, -37],
+        [102, -17],
+        [102, 101],
+        [-101, 101],
+      ],
+      ink,
+    );
+    for (let i = 0; i < 6; i++) {
+      const y = 24 + 5 * i;
+      segment(c, -90, y, 90, y, i % 2 ? accent : stock, 1.3);
+    }
+    for (let i = -1; i <= 1; i++) star(c, i * 19, 64 - i * i * 4, i ? 4 : 8, 4, 0.34, stock);
+    if (f.title || f.artist) {
+      label(c, "A", -54, 2, 24, 16, stock, f.font || "manrope");
+      label(c, "33⅓", 54, 2, 44, 15, stock, f.font || "manrope");
+    }
+    disc(c, 0, 0, 18, ink, stock, 1.6);
+    c.restore();
   }
   c.restore();
+  disc(c, x, y, r * 0.93, null, "#fff2caab", 1.5);
+  disc(c, x, y, r * 0.89, null, "#fff2ca85", 1);
   disc(c, x, y, radius * 0.036, "#151216", "#a29a8d", 1.2);
   glow(c, x, y - radius * 0.8, radius * 0.29, radius * 0.047, "#fff5ca", 0.38 + bass * 0.25);
   // The stylus advances from the run-in groove to the locked groove.
@@ -602,11 +653,27 @@ function tube(c, f) {
     }
     c.globalAlpha = 1;
   }
-  for (let i = 0; i < 66; i++) {
-    const u = i / 65;
-    const len = 2 + h * 0.066 * f.bandAt(u) ** 2;
-    rect(c, w * (0.11 + u * 0.728), h * 0.649 - len, w * 0.0075, len, accent, 0.35 + 0.58 * attack);
+  // Stereo-looking mirrored spectrum under a single live oscilloscope trace.
+  // A linear lift keeps quiet passages visible. Silence still gives a flat line.
+  const axis = h * 0.639;
+  c.beginPath();
+  for (let i = 0; i <= 144; i++) {
+    const u = i / 144;
+    const px = w * (0.11 + u * 0.73);
+    const level = f.bandAt(Math.abs(2 * u - 1));
+    const amp = Math.min(1, level * 1.32 + attack * 0.39);
+    const span = h * 0.047 * amp;
+    if (i % 2 === 0)
+      rect(c, px - w * 0.0035, axis - span, w * 0.007, 2 * span, accent, 0.22 + 0.46 * amp);
+    const signal = Math.tanh(2.4 * f.waveAt(u));
+    c.lineTo(px, axis - signal * h * 0.047);
   }
+  c.strokeStyle = accent + "60";
+  c.lineWidth = 7 + 7 * attack;
+  c.stroke();
+  c.strokeStyle = mix(accent, "#ffffff", 0.34 + treble * 0.55);
+  c.lineWidth = 2.7 + 1.7 * attack;
+  c.stroke();
   credits(c, f, w * 0.48, h * 0.718, w * 0.71, accent, 30, true);
   rect(c, 0, h * sweep, w, h * 0.016, accent, 0.11 + treble * 0.24);
   for (let i = 0; i < w; i += 4) rect(c, i, 0, 1, h, "#0e1226", 0.42);
@@ -664,55 +731,90 @@ function printMask(c, f, columns, rows, pitch) {
   return mask;
 }
 
+// A folded, two-plate tour print. Both plates use the same contour so the
+// outline stays in register while the sound bends the paper.
+function contourPrint(c, f, edge) {
+  const { w, h, paper, accent, mid, motionTime: t } = f;
+  const border = Math.min(w, h) * 0.052;
+  c.save();
+  c.beginPath();
+  c.rect(border, border, w - border * 2, h - border * 2);
+  c.clip();
+  rect(c, 0, 0, w, h, accent);
+  const cx = edge + w * 0.05 * Math.sin(t * 0.54);
+  const cy = h * 0.476;
+  // Draw nested, solid shapes from outside in, leaving tapered bands.
+  for (let ring = 39; ring >= 1; ring--) {
+    const r = ring / 39;
+    const amplitude = 0.075 + 0.055 * mid + f.bandAt(r) * 0.065;
+    c.beginPath();
+    for (let j = 0; j <= 100; j++) {
+      const a = (j * TAU) / 100;
+      const u =
+        r * (1 + amplitude * Math.sin(a * 5 - t * 1.3 + r * 7) + 0.072 * Math.sin(a * 3 + t + r * 5));
+      const x = cx + w * (u * Math.cos(a) * 0.95 + 0.13 * Math.sin(r * 8 - t * 0.72));
+      const y = cy + h * (u * Math.sin(a) * 0.78 + 0.033 * Math.cos(a * 2 + t) * r);
+      c.lineTo(x, y);
+    }
+    c.closePath();
+    c.fillStyle = ring % 2 ? accent : paper;
+    c.fill();
+  }
+  c.restore();
+  for (const x of [border / 2, w - border / 2]) {
+    for (const y of [border / 2, h - border / 2]) {
+      disc(c, x, y, 7, null, accent, 1.5);
+      segment(c, x - 12, y, x + 12, y, accent, 1.7);
+      segment(c, x, y - 12, x, y + 12, accent, 1.7);
+    }
+  }
+}
+
 function duotone(c, f) {
-  const { w, h, paper, accent, fg, mid, bass, attack, motionTime: t } = f;
+  const { w, h, paper, accent, mid, attack, motionTime: t } = f;
   const pitch = Math.max(w / 82, h / 119);
   const columns = Math.ceil(w / pitch);
   const rows = Math.ceil(h / pitch);
   const map = dotsFor(f.materialImage, columns, rows);
-  const mask = printMask(c, f, columns, rows, pitch);
-  const edge = w * (0.2 + 0.61 * f.gesture);
-  // Print overlapping circles in two passes rather than flushing a fill for every dot.
-  const plates = typeof Path2D === "function" ? [new Path2D(), new Path2D()] : null;
-  const inks = [paper, accent];
-  for (let row = 0; row < rows; row++) {
-    const y = (row + 0.5) * pitch;
-    const v = y / h;
-    const cut = edge + pitch * (noise(row) * 2.4 + Math.sin(v * 19 - t * 1.8) * (3 + mid * 7));
-    rect(c, 0, y - pitch / 2, cut, pitch + 0.5, accent);
-    for (let col = 0; col < columns; col++) {
-      const x = (col + 0.5) * pitch;
-      const u = x / w;
-      const index = row * columns + col;
-      const letter = mask && mask[index * 4 + 3] > 86;
-      const outline =
-        mask &&
-        !letter &&
-        (mask[(index - 1) * 4 + 3] > 86 ||
-          mask[(index + 1) * 4 + 3] > 86 ||
-          mask[(index - columns) * 4 + 3] > 86 ||
-          mask[(index + columns) * 4 + 3] > 86);
-      const tone = map
-        ? map[index]
-        : 0.48 +
-          0.42 *
-            Math.sin(
-              34 * Math.hypot(u - 0.44, v - 0.46) - t * 2.4 + Math.cos(u * 10 + v * 6) * (1.4 + mid * 3),
-            );
-      const r = pitch * (letter || outline ? 0.67 : 0.04 + tone * 0.36 + f.bandAt(v) * 0.12);
-      const px = x + (letter ? 0 : Math.sin(v * 31 - t * 3) * pitch * attack * 0.86);
-      const ink = letter || outline ? 0 : x > cut ? 1 : 0;
-      if (plates) {
-        plates[ink].moveTo(px + r, y);
-        plates[ink].arc(px, y, r, 0, TAU);
-      } else disc(c, px, y, r, inks[ink]);
+  const edge = w * (0.2 + 0.6 * f.gesture);
+  if (!map) contourPrint(c, f, edge);
+  else {
+    const mask = printMask(c, f, columns, rows, pitch);
+    // Print overlapping circles in two passes rather than flushing a fill for every dot.
+    const plates = typeof Path2D === "function" ? [new Path2D(), new Path2D()] : null;
+    const inks = [paper, accent];
+    for (let row = 0; row < rows; row++) {
+      const y = (row + 0.5) * pitch;
+      const v = y / h;
+      const cut = edge + pitch * (noise(row) * 2.4 + Math.sin(v * 19 - t * 1.8) * (3 + mid * 7));
+      rect(c, 0, y - pitch / 2, cut, pitch + 0.5, accent);
+      for (let col = 0; col < columns; col++) {
+        const x = (col + 0.5) * pitch;
+        const index = row * columns + col;
+        const letter = mask && mask[index * 4 + 3] > 86;
+        const outline =
+          mask &&
+          !letter &&
+          (mask[(index - 1) * 4 + 3] > 86 ||
+            mask[(index + 1) * 4 + 3] > 86 ||
+            mask[(index - columns) * 4 + 3] > 86 ||
+            mask[(index + columns) * 4 + 3] > 86);
+        const tone = map[index];
+        const r = pitch * (letter || outline ? 0.67 : 0.04 + tone * 0.36 + f.bandAt(v) * 0.12);
+        const px = x + (letter ? 0 : Math.sin(v * 31 - t * 3) * pitch * attack * 0.86);
+        const ink = letter || outline ? 0 : x > cut ? 1 : 0;
+        if (plates) {
+          plates[ink].moveTo(px + r, y);
+          plates[ink].arc(px, y, r, 0, TAU);
+        } else disc(c, px, y, r, inks[ink]);
+      }
     }
+    if (plates)
+      for (const [i, color] of inks.entries()) {
+        c.fillStyle = color;
+        c.fill(plates[i]);
+      }
   }
-  if (plates)
-    for (const [i, color] of inks.entries()) {
-      c.fillStyle = color;
-      c.fill(plates[i]);
-    }
   // Keep crisp letter counters even when the surrounding print is coarse.
   if (f.title) {
     const spec = typeset(c, f.title.toUpperCase(), w * 0.84, h * 0.31, f.font || "anton", 2);
@@ -721,17 +823,19 @@ function duotone(c, f) {
     c.textBaseline = "middle";
     c.lineJoin = "round";
     c.strokeStyle = paper;
-    c.lineWidth = spec.size * 0.108;
-    for (const [i, line] of spec.lines.entries()) {
-      const y = h * 0.49 + (i - (spec.lines.length - 1) / 2) * spec.size;
-      c.strokeText(line, w * 0.5, y, w * 0.84);
-      c.fillStyle = fg;
-      c.fillText(line, w * 0.5, y, w * 0.84);
+    c.lineWidth = spec.size * 0.23;
+    // Lay down every knockout before the ink so one line never erases another.
+    for (const pass of ["strokeText", "fillText"]) {
+      c.fillStyle = accent;
+      for (const [i, line] of spec.lines.entries()) {
+        const y = h * 0.49 + (i - (spec.lines.length - 1) / 2) * spec.size;
+        c[pass](line, w * 0.5, y, w * 0.84);
+      }
     }
   }
   if (f.artist || f.metadata) {
     rect(c, w * 0.148, h * 0.701, w * 0.704, h * 0.071, paper);
-    credits(c, f, w * 0.5, h * 0.736, w * 0.65, fg, 31, true);
+    credits(c, f, w * 0.5, h * 0.736, w * 0.65, accent, 31, true);
   }
 }
 
@@ -932,6 +1036,14 @@ function pixelSea(c, f) {
       const shine = Math.hypot(u + 0.29, v + 0.56) < 0.11 + attack * 0.081;
       rect(c, x + i * step, y + j * step, step + 0.4, step + 0.4, shine ? "#fffedd" : colors[index]);
     }
+  }
+  // The specular highlight catches a four-pixel glint on the backbeat.
+  if (f.snare > 0.04) {
+    const arm = Math.ceil(5 * f.snare);
+    const sx = x - Math.round((0.29 * r) / step) * step;
+    const sy = y - Math.round((0.56 * r) / step) * step;
+    rect(c, sx - arm * step, sy, (2 * arm + 1) * step, step, "#ffffe8");
+    rect(c, sx, sy - arm * step, step, (2 * arm + 1) * step, "#ffffe8");
   }
   for (let layer = 0; layer < 2; layer++) {
     const tile = step * (4 + 2 * layer);

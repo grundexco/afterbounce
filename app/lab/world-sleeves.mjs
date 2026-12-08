@@ -70,6 +70,15 @@ export function infrared(c, f) {
         energy * 0.74,
       );
   }
+  // A pair of lens ghosts track the outside of the fisheye.
+  const azimuth = t * 0.69 - 0.8;
+  for (const side of [-1, 1]) {
+    const d = side * size * (0.415 + gesture * 0.055);
+    const px = x + cos(azimuth) * d,
+      py = y + sin(azimuth) * d;
+    glow(c, px, py, 63 + treble * 88, 28 + f.snare * 59, "#ff571a", 0.63);
+    star(c, px, py, 13 + f.snare * 52, 4, 0.1, "#ffe1cb", azimuth);
+  }
   c.restore();
   const curve = (u) => -cos(Math.PI * 2 * u) * (9 + mid * 17);
   waveTitle(c, f, x, y + 6, w * 0.747, h * 0.222, "#ff6c8d", curve);
@@ -241,6 +250,14 @@ export function prism(c, f) {
     ],
     "#fff4edd9",
   );
+  // Colored slivers emerge from the cut edge on the high frequencies.
+  for (const [i, tint] of colors.entries()) {
+    const reach = r * (1.17 + f.bandAt(0.55 + i * 0.1) * 1.7);
+    const edge = -r * 0.21;
+    const tip = edge + (i - 2) * reach * (0.065 + gesture * 0.072);
+    segment(c, r, edge, reach, tip, tint, 2.6);
+    disc(c, reach, tip, 1.8 + treble * 3, tint);
+  }
   star(c, 0, 0, r * (0.45 + attack * 0.92), 4, 0.11, "#fffddd", t * 0.4);
   c.restore();
   title(c, f, x, h * 0.169, w * 0.84, h * 0.125, "#ffd7ea");
@@ -299,84 +316,126 @@ export function archive(c, f) {
     rect(c, w * 0.067 + i * 9, h * 0.837, 3, 6 + noise(i) * 31 * (0.5 + mid), orange);
 }
 
+// Candy-glass cherries, chrome stems and a necklace of orbiting sugar pearls.
 export function candy(c, f) {
   const { w, h, t, bass, treble, mid, gesture, attack } = f;
-  const size = Math.min(w, h);
-  const x = w * 0.5;
-  const y = h * 0.47;
-  sky(c, f, ["#24164d", "#56368f", "#ed7da3", "#ffd6a0", "#5844a5"]);
-  for (let layer = 0; layer < 3; layer++) {
-    for (let i = 0; i < 12; i++) {
-      const u = ((i + t * (0.24 + layer * 0.68)) % 12) / 12;
-      const radius = size * (0.053 + noise(i + layer * 22) * 0.071);
-      const py = h * (0.25 + layer * 0.274) + sin(u * TAU * 2 + t * 2) * (11 + bass * 22);
-      const px = w * (-0.13 + 1.26 * u);
-      const fill = ["#945ca9bd", "#ffadc7da", "#f9e0abd4"][layer];
-      for (let j = -2; j <= 2; j++) {
-        const lift = radius * (0.46 - 0.07 * j * j + f.bandAt((i + layer) / 14) * 0.4);
-        oval(c, px + radius * j * 0.54, py - radius * 0.11 * j, radius * 0.54, lift, -0.13, fill);
-      }
-    }
-  }
-  for (let i = 0; i < 32; i++) {
-    const u = (noise(i) + t * (0.071 + noise(i + 72) * 0.13)) % 1;
-    const px = w * u;
-    const py = h * (0.071 + 0.81 * noise(i + 88));
-    const radius = 3 + noise(i + 6) * (9 + treble * 15);
-    if (i % 4 === 0)
-      segment(
-        c,
-        px,
-        py,
-        px - (29 + attack * 104) * (gesture * 1.8 + 0.1),
-        py + 0.7 * (16 + attack * 82) * (gesture * 1.8 + 0.1),
-        "#fcf1c7aa",
-        2,
-      );
-    star(c, px, py, radius, 4, 0.25, "#fff0b2", t * 0.26 + i);
-  }
-  const radius = Math.min(size * 0.369, h * 0.304);
-  for (let band = 0; band < 3; band++) {
-    const span = radius * (1.17 + band * 0.04 + mid * 0.09);
-    oval(
+  sky(c, f, ["#5c56c6", "#89c6fd", "#fbd6df", "#ffb2d2", "#8459c8"]);
+  const r = Math.min(w * 0.176, h * 0.122);
+  const x = w / 2,
+    y = h * 0.536;
+  for (let i = 0; i < 51; i++) {
+    const v = noise(i + 174);
+    const sparkle = Math.max(0, sin(t * 2.1 + i)) ** 5;
+    star(
       c,
-      x,
-      y,
-      span,
-      span * (0.39 + gesture * 0.17),
-      -0.23 - band * 0.17 + sin(t + band) * 0.064,
-      null,
-      "#d9b8ffb1",
-      1.8 + attack * 2,
+      ((noise(i) + t * 0.014) % 1) * w,
+      h * v,
+      2 + sparkle * (9 + treble * 21),
+      4,
+      0.17,
+      "#fff9de",
     );
   }
-  disc(
+  // The front and back cloud banks drift at different speeds.
+  for (let layer = 0; layer < 3; layer++) {
+    for (let i = 0; i < 16; i++) {
+      const u = ((i + t * (0.18 + layer * 0.12)) % 16) / 16;
+      const span = Math.min(w * 0.13, h * 0.12) * (0.68 + noise(i + 42) * 0.57);
+      const py =
+        h *
+        (0.65 +
+          layer * 0.096 +
+          0.083 * sin(u * Math.PI) -
+          0.052 * noise(i + 27 * layer) -
+          f.bandAt(u) * 0.035);
+      const px = w * (u * 1.42 - 0.21);
+      const cloud = gradient(c, px, py - span, px, py + span, [
+        [0, "#fffeea"],
+        [0.36, "#ffdbf6"],
+        [0.77, "#ed99dd"],
+        [1, "#9471d9"],
+      ]);
+      oval(c, px, py + span * 0.41, span, span * 0.85, 0.12, cloud);
+      oval(c, px, py, span, span * 0.74, -0.18, cloud);
+    }
+  }
+  c.save();
+  rect(
     c,
-    x,
-    y,
-    radius,
-    gradient(c, x - radius, y - radius, x + radius, y + radius, [
-      [0, "#6a40ae"],
-      [0.6, "#492182"],
-      [1, "#26124f"],
+    0,
+    h * 0.84,
+    w,
+    h * 0.16,
+    gradient(c, 0, h * 0.84, 0, h, [
+      [0, "#e3b2ed00"],
+      [1, "#8762bf"],
     ]),
-    "#ffddf7",
-    4,
   );
-  for (let i = 0; i < 64; i++) {
-    const a = (TAU * i) / 64 + t * 0.15,
-      energy = f.bandAt(Math.abs(i / 32 - 1));
-    const span = radius * (1.054 + energy * 0.23);
-    disc(c, x + cos(a) * span, y + sin(a) * span, 2 + energy * 5, i % 2 ? "#fff3b3" : "#f9adff");
+  c.translate(x, y + r * 0.093 * sin(t * 1.6));
+  c.rotate(-0.135 + 0.047 * sin(t * 1.2));
+  const orbit = (front) => {
+    for (let j = 0; j < 56; j++) {
+      const a = (TAU * j) / 56 + t * 0.69;
+      const foreground = sin(a) > 0;
+      if (foreground !== front) continue;
+      const d = r * (2.18 + 0.39 * gesture + 0.21 * f.bandAt(j / 56));
+      const px = cos(a) * d,
+        py = sin(a) * d * 0.296 - 0.21 * px;
+      const bead = (j % 7 === 0 ? 0.076 : 0.027) * r * (1 + treble * 0.71);
+      disc(c, px, py, bead, "#fffcd2", "#aa68aa", 1.2);
+      if (j % 7 === 0) star(c, px, py, bead * (1.91 + attack), 4, 0.19, "#ffffff");
+    }
+  };
+  orbit(false);
+  for (const side of [-1, 1]) {
+    const px = side * r * (0.91 + 0.105 * mid);
+    const py = side * r * 0.064;
+    const rad = r * (1 + (side === 1 ? f.snare : bass) * 0.115);
+    c.beginPath();
+    c.moveTo(px, py - 0.68 * r);
+    c.bezierCurveTo(px + r * 0.1, -r * 1.63, r * 0.43, -r * 1.18, r * 0.4, -r * 2.18);
+    for (const [ink, weight] of [
+      ["#563267", 0.112],
+      ["#b8f6ff", 0.076],
+      ["#fffbe1", 0.031],
+    ])
+      paint(c, null, ink, r * weight);
+    const candy = c.createRadialGradient(px - rad * 0.32, py - rad * 0.45, 0, px, py, rad);
+    for (const [stop, color] of [
+      [0, "#ffbaa2"],
+      [0.27, "#ff4267"],
+      [0.62, "#ed0344"],
+      [0.89, "#8e063f"],
+      [1, "#ff71a9"],
+    ])
+      candy.addColorStop(stop, color);
+    disc(c, px, py, rad, candy, "#fff7e9", 2.7);
+    oval(c, px - rad * 0.39, py - rad * 0.53, rad * 0.28, rad * 0.107, -0.57, "#fffaf4e6");
+    star(c, px - rad * 0.6, py - rad * 0.36, rad * (0.13 + 0.29 * treble), 4, 0.16, "#fffced", 0.16);
+    c.beginPath();
+    c.arc(px, py, rad * 0.82, 0.26, 1.42);
+    paint(c, null, "#ffaecc", rad * 0.039);
   }
-  for (let i = 0; i < 3; i++) {
-    const a = t * 0.97 + (i * TAU) / 3;
-    const sx = x + cos(a) * radius * 1.12,
-      sy = y + sin(a) * radius * 1.12;
-    star(c, sx, sy, 17 + treble * 27, 5, 0.47, "#ffec9d", a, "#f48580", 4);
-  }
-  title(c, f, x, y - radius * 0.12, radius * 1.58, radius * 0.79, "#fff2cf", "#d969aa", 4);
-  credits(c, f, x, y + radius * 0.407, radius * 1.41, "#ffddf5", 29, true);
+  oval(
+    c,
+    r * 0.89,
+    -r * 2.07,
+    r * 0.56,
+    r * 0.198,
+    -0.27,
+    gradient(c, 0, -r * 2.36, 0, -r * 1.83, [
+      [0, "#fdffeb"],
+      [0.47, "#9ff7d6"],
+      [0.5, "#347486"],
+      [1, "#95ebad"],
+    ]),
+    "#faffde",
+    2.4,
+  );
+  orbit(true);
+  c.restore();
+  title(c, f, x, h * 0.173, w * 0.8, h * 0.151, "#fff8d8", "#a32765", 6, -0.052);
+  credits(c, f, x, h * 0.79, w * 0.72, "#522055", 32, true);
 }
 
 export function carnival(c, f) {
@@ -403,6 +462,17 @@ export function carnival(c, f) {
     const size = (0.42 + gesture * 0.88) * (24 + 43 * bass + 51 * lamp);
     if (i % 2 === 0) glow(c, px, py, size, size, i % 4 ? "#ffa331" : "#ff1445", 0.4 + lamp * 0.58);
     disc(c, px, py, 3 + 7 * treble, "#fff7d6");
+    // Travelling bulb chases along the spokes, accelerating outward on the kick.
+    for (let bulb = 0; bulb < 3; bulb++) {
+      const u = 0.14 + 0.82 * ((t * 0.58 + (bulb + (i % 3)) / 3 + f.kick * 0.093) % 1);
+      disc(
+        c,
+        cx + (px - cx) * u,
+        cy + (py - cy) * u,
+        1.6 + lamp * 3.8,
+        bulb === 1 ? "#fff5a6" : "#ff754d",
+      );
+    }
   }
   c.globalAlpha = 1;
   glow(c, cx, cy, 52 + attack * 182, 61 + bass * 106, "#ffe78c", 0.61);
@@ -487,6 +557,7 @@ export function rodeo(c, f) {
       "#ffedac",
     );
   }
+  // A brass keeper on each side of the stitched banner.
   const band = h * 0.656;
   c.save();
   c.translate(w * 0.478, band);
@@ -504,6 +575,13 @@ export function rodeo(c, f) {
     "#eec483",
     5,
   );
+  for (const side of [-1, 1]) {
+    const x = w * 0.416 * side,
+      y = h * 0.005;
+    disc(c, x, y, 13, "#9b4d25", "#ffd58d", 2.5);
+    disc(c, x, y, 8, "#582925", "#efa652", 1.6);
+    star(c, x, y, 8 + f.snare * 14, 4, 0.28, "#ffe5a4", t * 0.36);
+  }
   c.setLineDash([6, 4]);
   segment(c, -w * 0.371, h * 0.051, w * 0.371, h * 0.051, "#dda96b", 3);
   c.restore();

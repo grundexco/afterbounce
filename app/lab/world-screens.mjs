@@ -94,6 +94,12 @@ export function meadow(c, f) {
       );
       disc(c, side * wing * 1.36, -10, 1.8 + power * 2, "#80361e");
     }
+    // Antennae and a sunlit vein open with each wing.
+    for (const side of [-1, 1]) {
+      segment(c, 0, -6, side * wing * 1.42, -13, "#fff5c4", 1.4 + treble);
+      segment(c, 0, -9, side * 5, -17, "#583e24", 1.4);
+      disc(c, side * 5, -17, 1.4, "#583e24");
+    }
     segment(c, 0, -10, 0, 9, "#453a20", 2.4);
     c.restore();
   }
@@ -161,6 +167,16 @@ export function savePoint(c, f) {
       (1 - u) * (0.27 + hit * 0.66),
     );
   }
+  // A firefly companion follows the jump with its wings on the snare.
+  const fairyX = px - tile * 4;
+  const fairyY = py + tile * (2 + Math.round(sin(t * 4)));
+  const flap = tile * (1 + Math.round(f.snare * 2));
+  glow(c, fairyX, fairyY, 42 + treble * 28, 42 + treble * 28, "#85ffff", 0.64);
+  for (const side of [-1, 1]) {
+    rect(c, fairyX + side * tile * 1.5 - tile / 2, fairyY - flap, tile, flap, "#baffff");
+  }
+  rect(c, fairyX - tile, fairyY - tile, 2 * tile, 2 * tile, "#344873");
+  rect(c, fairyX - tile / 2, fairyY - tile / 2, tile, tile, "#fffa90");
   for (const [row, str] of traveler.entries())
     for (let j = 0; j < str.length; j++) {
       if (str[j] === ".") continue;
@@ -313,6 +329,14 @@ export function terminal(c, f) {
   rect(c, 0, h * 0.096, w, h * 0.246, "#001209", 0.93);
   label(c, f.lettering, w * 0.081, h * 0.187, w * 0.761, h * 0.15, green, f.font, "left", 2);
   credits(c, f, w * 0.465, h * 0.286, w * 0.768, "#b7ffda", 39, true);
+  // The bright trace is the current waveform. The mesh below gives it depth.
+  c.beginPath();
+  for (let i = 0; i <= 128; i++) {
+    const u = i / 128;
+    c.lineTo(w * (0.085 + u * 0.815), h * (0.361 - 0.019 * Math.tanh(f.waveAt(u) * 2.9)));
+  }
+  paint(c, null, "#2af47640", 7 + 5 * attack);
+  paint(c, null, "#aaffbb", 1.5 + treble * 2);
   const rows = 23;
   for (let j = 0; j < rows; j++) {
     const u = (j + ((t * 4) % 1)) / rows;
@@ -364,42 +388,88 @@ export function terminal(c, f) {
 
 export function plaza(c, f) {
   const { w, h, t, bass, mid, gesture, attack } = f;
-  sky(c, f, ["#1b174a", "#b170b6", "#e1a4a1", "#853fb1", "#211244"]);
-  const end = h * (0.555 - 0.018 * attack),
-    x = w * 0.5;
-  glow(c, x, end, w * 0.56, h * 0.42, "#ffe5e6", 0.55);
-  rect(c, 0, end, w, h - end, "#572097");
-  for (let i = -12; i <= 12; i++) segment(c, x, end, x + w * i * 0.24, h, "#f3a1ee", 2);
-  for (let i = 0; i < 21; i++) {
-    const phase = ((i + t * 3) % 21) / 21;
-    segment(c, 0, end + (h - end) * phase ** 2, w, end + (h - end) * phase ** 2, "#e786ff", 2);
+  const end = h * 0.54,
+    x = w / 2;
+  const depth = 0.5 + gesture;
+  // Three planes. Far ridges move slowly, reflected light moves across the
+  // lagoon, and the terrace advances towards the viewer in perspective.
+  sky(c, f, ["#181448", "#743eac", "#ffa4b4", "#ffb688", "#301562"]);
+  glow(c, x, end, w * 0.65, h * 0.43, "#ffd1ac", 0.87);
+  for (let i = 0; i < 104; i++) {
+    const px = w * ((noise(i + 200) + t * 0.0028 * depth) % 1);
+    const py = h * (0.035 + noise(i + 388) * 0.45);
+    const shine = Math.max(0, cos(t * 2.5 + i * 4.1)) ** 6;
+    const span = 1.8 + shine * (10 + f.bandAt(i / 104) * 18 + f.snare * 12);
+    star(c, px, py, span, 4, 0.15, i % 3 ? "#fffdd6" : "#9cf8ff", 0.11);
   }
-  for (let j = 10; j >= 1; j--) {
-    const distance = ((11 - j + t * 0.79) % 10) / 10;
-    const q = 0.07 + distance ** 2;
-    for (const side of [-1, 1]) {
-      const px = x + side * w * (0.097 + q * (0.49 + gesture * 0.302)),
-        bw = q * w * 0.181;
-      const base = end + q * h * 0.456,
-        top = base - q * h * 1.021;
-      const marble = gradient(c, px - bw * 0.5, 0, px + bw * 0.5, 0, [
-        [0, "#851f99"],
-        [0.33, "#faf1ff"],
-        [0.65, "#f9c1ef"],
-        [1, "#6a3ccc"],
-      ]);
-      rect(c, px - bw * 0.5, top, bw, base - top, marble);
-      for (let k = 0; k < 7; k++)
-        rect(c, px + bw * (k / 7 - 0.5), top, bw * 0.046, base - top, "#762894", 0.44);
-      for (const py of [top, base])
-        for (let k = 0; k < 4; k++) {
-          const len = bw * (0.51 + k * 0.062);
-          rect(c, px - len, py + (py === top ? 1 : -1) * k * bw * 0.079, 2 * len, bw * 0.077, marble);
-        }
+  for (let j = 0; j < 3; j++) {
+    c.beginPath();
+    c.moveTo(0, end + 2);
+    for (let i = 0; i <= 100; i++) {
+      const u = i / 100;
+      const q = u * 9.6 + j * 8.3 + t * depth * (0.035 + j * 0.032);
+      const ridge = 0.13 - 0.037 * j + 0.041 * sin(q) + 0.024 * sin(3 * q) + 0.009 * cos(q * 9);
+      c.lineTo(w * u, end - h * (0.008 + ridge * (0.2 + 1.62 * Math.abs(u - 0.5))));
     }
+    c.lineTo(w, end + 2);
+    paint(c, ["#a067b1", "#674899", "#352472"][j], "#ffbedd", 1.8);
   }
-  const r = Math.min(w, h * 0.84) * (0.157 + bass * 0.062),
-    y = h * 0.466;
+  const shore = h * (0.666 + gesture * 0.051);
+  rect(
+    c,
+    0,
+    end,
+    w,
+    shore - end,
+    gradient(c, 0, end, 0, shore, [
+      [0, "#ffb0ae"],
+      [0.43, "#b454be"],
+      [1, "#432988"],
+    ]),
+  );
+  for (let i = 0; i < 88; i++) {
+    const v = noise(307 + i);
+    const y = end + v * (shore - end);
+    const light = f.bandAt(v);
+    const dx = w * (0.36 + v * 0.56) * sin(i * 4.19 + t * depth * (0.36 + v));
+    const length = w * (0.007 + 0.05 * noise(i) + 0.057 * light);
+    segment(
+      c,
+      x + dx - length,
+      y,
+      x + dx + length,
+      y,
+      Math.abs(dx) < w * 0.14 ? "#ffe7c8ad" : "#bceeff72",
+      1.2 + 2.8 * light,
+    );
+    if (i % 7 === 0) star(c, x + dx, y, 3 + 13 * light + 9 * attack, 4, 0.14, "#fffbe5");
+  }
+  rect(
+    c,
+    0,
+    shore,
+    w,
+    h - shore,
+    gradient(c, 0, shore, 0, h, [
+      [0, "#291350"],
+      [0.38, "#442577"],
+      [1, "#170c3e"],
+    ]),
+  );
+  segment(c, 0, shore, w, shore, "#fed7ff", 3);
+  for (let i = -12; i <= 12; i++) {
+    const d = w * i * 0.165;
+    segment(c, x + d * 0.19, shore, x + d, h, "#ec9affb8", 2);
+  }
+  for (let i = 0; i < 11; i++) {
+    const p = ((i + t * 1.78 * depth) % 11) / 11;
+    const row = shore + (h - shore) * p ** 2;
+    segment(c, 0, row, w, row, "#e695f1a1", 1.45 + p * 1.8);
+    const px = x + w * ((i % 7) - 3) * 0.165 * (0.19 + 0.81 * p ** 2);
+    star(c, px, row, (6 + mid * 20) * p, 4, 0.13, "#fffacf");
+  }
+  const r = Math.min(w, h * 0.82) * (0.154 + bass * 0.043),
+    y = h * 0.426;
   glow(c, x, y, r * 2.4, r * 2.4, "#52fdff", 0.52);
   disc(
     c,
@@ -458,38 +528,19 @@ export function plaza(c, f) {
       0.18,
     );
   }
-  for (let ring = 0; ring < 5; ring++) {
-    const u = (ring / 5 + t * 0.35) % 1;
-    const drift = Math.min(h * 0.212, r) * (1.03 + u * 0.72 + bass * 0.13);
-    oval(
-      c,
-      x,
-      y,
-      drift * 0.8,
-      drift,
-      -0.095 + sin(t * 0.8) * 0.095,
-      null,
-      "#9efff5" +
-        Math.round((1 - u) * 155)
-          .toString(16)
-          .padStart(2, "0"),
-      1.4 + attack * 4 * (1 - u),
-    );
-    oval(c, x, end + u * h * 0.33, drift, drift * 0.085, 0, null, "#ffacf272", 1.2 + mid * 2);
+  // Tiny mirror flashes stay attached to the rotating sphere.
+  for (let i = 0; i < 14; i++) {
+    const a = t * 0.62 + i * 2.21;
+    if (cos(a) < 0) continue;
+    const v = noise(i + 103) * 1.7 - 0.85;
+    const px = x + r * sin(a) * Math.sqrt(1 - v * v);
+    const py = y + r * v;
+    const size = (0.5 + 0.5 * sin(t * 4 + i)) ** 4 * (12 + f.snare * 46 + f.bandAt(i / 14) * 21);
+    star(c, px, py, size, 4, 0.14, "#fffde5", 0.18);
   }
-  for (let side of [-1, 1])
-    segment(
-      c,
-      x,
-      y + h * 0.19 * mid,
-      x + side * w * 0.57,
-      y + h * 0.165 * sin(t * 3),
-      "#65fff9",
-      3 + attack * 14,
-    );
-  title(c, f, w * 0.475, h * 0.177, w * 0.759, h * 0.149, "#fffafc", "#7024bb", 6);
-  rect(c, w * 0.102, h * 0.698, w * 0.756, h * 0.073, "#321265", 0.87);
-  credits(c, f, w * 0.48, h * 0.734, w * 0.69, "#8bfff4", 30);
+  title(c, f, x, h * 0.177, w * 0.759, h * 0.149, "#fffafc", "#7024bb", 6);
+  glow(c, x, h * 0.764, w * 0.52, h * 0.089, "#200c45", 0.98);
+  credits(c, f, x, h * 0.764, w * 0.69, "#bafff9", 30, true);
 }
 
 function icon(c, k, x, y, s, color) {
@@ -599,13 +650,57 @@ export function consoleMenu(c, f) {
 
 export function musicPlayer(c, f) {
   const { w, h, t, bass, mid, treble, gesture, attack } = f;
-  sky(c, f, ["#101523", "#24213c", "#3d3851", "#141625"]);
+  sky(c, f, ["#5059d0", "#abbff5", "#dfeafa", "#98c7f9", "#6975c8"]);
   const size = Math.min(w, h);
   const deviceH = Math.min(h * 0.52, size * 0.91);
   const deviceW = deviceH * 0.638;
   const x = (w - deviceW) / 2;
   const y = h * 0.367 - deviceH / 2 + sin(t * 1.4) * 3;
+  // A loose pair of wired earbuds frames the device like a portable-player ad.
   const rim = 8 + 28 * attack + gesture * 98;
+  for (const side of [-1, 1]) {
+    const ex = w * (0.5 + side * (0.384 + 0.026 * sin(t * 1.6 + side)));
+    const ey = h * (side === 1 ? 0.35 : 0.228) + (11 + mid * 24) * sin(t * 1.71 + side);
+    const offset = side * w * 0.55;
+    c.beginPath();
+    c.moveTo(x + deviceW * 0.76, y + 17);
+    c.bezierCurveTo(
+      w * 0.76,
+      -h * 0.048,
+      w * 0.5 + offset,
+      h * 0.031,
+      w * 0.5 + offset * 0.81,
+      h * 0.51,
+    );
+    c.bezierCurveTo(w * 0.5 + offset * 0.73, h * 0.811, w * 0.5 + offset * 0.37, h * 0.47, ex, ey);
+    paint(c, null, "#3a459e91", 12);
+    paint(c, null, "#eefbff", 8);
+    paint(c, null, "#fcf4ff", 3.6);
+    c.save();
+    c.translate(ex, ey);
+    c.rotate(side * 0.43 + sin(t * 1.32) * 0.11);
+    const s = Math.min(size * 0.05, deviceW * 0.14);
+    const shell = gradient(c, -s, 0, s, 0, [
+      [0, "#686f9e"],
+      [0.31, "#dce8fc"],
+      [0.54, "#ffffff"],
+      [1, "#a2b4df"],
+    ]);
+    rect(c, -s * 0.25, -s * 0.27, s * 0.5, s * 1.77, shell);
+    oval(c, 0, -s * 0.48, s * 0.86, s, 0, shell, "#6b82b7", 2);
+    oval(c, side * s * 0.27, -s * 0.58, s * 0.49, s * 0.72, 0, "#243167", "#fff", 3);
+    for (let j = -2; j <= 2; j++)
+      segment(
+        c,
+        side * s * 0.27 - s * 0.28,
+        -s * 0.58 + j * s * 0.18,
+        side * s * 0.27 + s * 0.28,
+        -s * 0.58 + j * s * 0.18,
+        "#aebcee",
+        1.4,
+      );
+    c.restore();
+  }
   glow(
     c,
     x + deviceW * 0.5,
@@ -687,20 +782,33 @@ export function musicPlayer(c, f) {
         [1, "#90678d"],
       ]),
     );
-    for (let i = 0; i < 8; i++) {
-      const radius = 7 + 6 * i + bass * 7;
-      oval(
-        c,
-        65,
-        49,
-        radius,
-        radius * 0.38,
-        (i * 0.31 + t * 0.49) % TAU,
-        null,
-        "#d6edff88",
-        0.7 + treble,
-      );
+    // A tiny color LCD with a low-resolution spectrum and peak markers.
+    for (let i = 0; i < 16; i++) {
+      const level = f.bandAt(i / 15);
+      const bars = Math.round(2 + level * 12);
+      for (let j = 0; j < bars; j++)
+        rect(
+          c,
+          6 + i * 7.54,
+          82 - j * 4.6,
+          5.65,
+          3.7,
+          j > 9 ? "#ff9ed1" : j > 6 ? "#fff2ac" : "#9ffff1",
+        );
+      rect(c, 6 + i * 7.54, 78 - bars * 4.6, 5.65, 1.9, "#ffffff");
     }
+    polygon(
+      c,
+      [
+        [7, 6],
+        [7, 15],
+        [15, 10.5],
+      ],
+      "#e6fdff",
+    );
+    rect(c, 108, 7, 15, 7, "#d9fbff");
+    rect(c, 109, 8, 13, 5, "#204271");
+    rect(c, 110, 9, 10, 3, "#a1ffbd");
   }
   for (let px = 0; px < 131; px += 3) rect(c, px, 0, 0.35, 105, "#141b28", 0.23);
   for (let py = 1; py < 105; py += 2) rect(c, 0, py, 131, 0.32, "#0b121d", 0.22);
@@ -708,8 +816,8 @@ export function musicPlayer(c, f) {
   rect(c, 6, 94, 118 * f.progress, 3, "#e6fdff");
   c.restore();
   c.restore();
-  title(c, f, w * 0.48, h * 0.703, w * 0.785, h * 0.117, "#f4f5ff", "#d190bf", 3);
-  credits(c, f, w * 0.48, h * 0.791, w * 0.7, "#d5ddff", 29, true);
+  title(c, f, w * 0.48, h * 0.703, w * 0.785, h * 0.117, "#192772", "#eeffff", 3);
+  credits(c, f, w * 0.48, h * 0.791, w * 0.7, "#192456", 29, true);
 }
 
 export function negative(c, f) {

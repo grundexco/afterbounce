@@ -116,6 +116,17 @@ test("each live poster responds to a hit, repeats at a paused frame and respects
   }
 });
 
+test("the CRT traces the live signal and the frog rests when motion is disabled", () => {
+  const wave = hit.wave;
+  assert.notEqual(draw(9, { wave }).sum, draw(9).sum);
+  assert.deepEqual(draw(9, { wave, intensity: 0 }), draw(9, { intensity: 0 }));
+  const travel = { footing: 1.5, jumpHeight: 0.7 };
+  assert.notEqual(draw(66, travel).sum, draw(66).sum);
+  for (const stop of [{ reducedMotion: true }, { intensity: 0 }]) {
+    assert.deepEqual(draw(66, { ...travel, ...stop }), draw(66, stop));
+  }
+});
+
 test("missing credits and an empty analyzer do not invent track details", () => {
   for (const look of posterIds) {
     const empty = { title: "", artist: "", bpm: null, key: "", wave: [], history: [], peaks: [] };

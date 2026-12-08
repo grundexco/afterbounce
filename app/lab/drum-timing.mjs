@@ -45,6 +45,8 @@ export function drumMotion(source, t, bandBass = 0) {
     impact: attack,
     kick,
     snare,
+    // Whole numbers are landings, the fraction is travel to the next pad.
+    footing: index + 1 + (1 - phase),
     landing: attack,
     jumpHeight: (span / 0.36) * 4 * phase * (1 - phase),
   };

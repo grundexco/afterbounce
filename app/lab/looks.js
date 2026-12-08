@@ -32,7 +32,7 @@ const directions = [
   [
     "Orbital light",
     "A thin shell wraps a bright, fast-moving core.",
-    "Turn the shell to change the angle of its internal rings.",
+    "Tilt the globe and its satellite paths together.",
     "Illustrated orbit with audio-driven contours.",
   ],
   [
@@ -55,14 +55,14 @@ const directions = [
   ],
   [
     "Type inside a CRT",
-    "Lettering bends across phosphor glass.",
+    "A live waveform runs beneath the lettering on phosphor glass.",
     "Try amber phosphor or change the screen curvature.",
     "Simulated glass and scan lines.",
   ],
   [
     "Two-ink print",
-    "Two inks fill the frame, and the title is set in the dots.",
-    "Move the ink boundary or try a high-contrast photo.",
+    "Two inks fold into a rippling tour poster.",
+    "Move the print center or try a high-contrast photo.",
     "A local image becomes a two-ink halftone.",
   ],
   [
@@ -119,7 +119,7 @@ const sliders = [
   "Camera position",
   "Light angle",
   "Glass curvature",
-  "Ink boundary",
+  "Print center",
   "Cell size",
   "Cutout position",
   "Backlight",

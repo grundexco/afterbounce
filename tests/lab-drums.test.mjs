@@ -97,6 +97,21 @@ test("the media clock drives a single pulse per hit through seeking, frame drops
   assert.equal(drumMotion("melody", kick), null);
 });
 
+test("Lily hour lands on one pad per distinct drum onset, even after scrubbing", () => {
+  for (const [source, map] of Object.entries(maps)) {
+    const hits = [...new Set([...map.kick, ...map.snare])].sort((a, b) => a - b);
+    assert.equal(drumMotion(source, 0).footing, 0);
+    assert.equal(drumMotion(source, 20).footing, hits.length);
+    for (const [index, t] of hits.entries()) {
+      const takeoff = drumMotion(source, t - 0.05);
+      assert.ok(takeoff.footing > index && takeoff.footing < index + 1);
+      assert.ok(takeoff.jumpHeight > 0);
+      assert.equal(drumMotion(source, t).footing, index + 1);
+      assert.equal(drumMotion(source, t + 0.064).footing, index + 1);
+    }
+  }
+});
+
 test("snap changes the shot times while preserving manual edits, order and quiet gaps", () => {
   const source = "revision";
   assert.deepEqual(shotCuts({ source }, 20), [5.148, 11.048]);
