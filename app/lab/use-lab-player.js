@@ -7,6 +7,7 @@ import { clamp, downloadFile, isSource, sampleURL, stereoWidth, savePNG } from "
 export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) {
   const audioRef = useRef(null),
     graph = useRef(null),
+    prepared = useRef(new Map()),
     capture = useRef(null),
     loaded = useRef(""),
     pending = useRef(null),
@@ -121,11 +122,32 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
     }
     setTime(t);
   }, []);
+  // The four public excerpts total less than 6 MB. Cache only the mixes
+  // requested for an edit so a network stall cannot become part of the recording.
+  const prepareSources = useCallback(
+    async (sources, signal) => {
+      await ensureGraph();
+      await Promise.all(
+        [...new Set(sources)].map(async (name) => {
+          if (!isSource(name) || prepared.current.has(name)) return;
+          const response = await fetch(sampleURL(name), { signal });
+          if (!response.ok) throw new Error("Could not prepare the mix.");
+          const audio = await response.blob();
+          if (!audio.size) throw new Error("Empty audio excerpt.");
+          if (signal.aborted || !alive.current || prepared.current.has(name)) return;
+          prepared.current.set(name, URL.createObjectURL(audio));
+        }),
+      );
+    },
+    [ensureGraph],
+  );
+
   const applySource = useCallback(
     (s, t, resume) => {
       const el = audioRef.current;
       if (!el) return;
-      if (loaded.current === s && el.readyState >= 1 && !el.error) {
+      const cached = prepared.current.get(s);
+      if (loaded.current === s && (!cached || el.src === cached) && el.readyState >= 1 && !el.error) {
         seek(t);
         if (resume) void play();
         else pause();
@@ -136,7 +158,7 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
       loaded.current = s;
       pending.current = { t: clamp(t, 0, 20), resume };
       setTime(t);
-      el.src = sampleURL(s);
+      el.src = cached || sampleURL(s);
       el.load();
     },
     [pause, play, seek],
@@ -191,7 +213,7 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
     if (c.rec && c.rec.state !== "inactive") c.rec.stop();
   }, []);
   const recordClip = useCallback(
-    async (seconds = 6, filename = "Afterbounce study") => {
+    async (seconds = 6, filename = "Afterbounce study", followEdit = false) => {
       const el = audioRef.current,
         can = canvasRef.current,
         format = recordingFormat();
@@ -200,7 +222,7 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
         setMessage("This browser cannot record this canvas. You can still save a PNG.");
         return false;
       }
-      const c = { timer: 0, rec: null, cancel: false };
+      const c = { timer: 0, rec: null, cancel: false, followEdit };
       capture.current = c;
       setRecording(true);
       setMessage("Preparing recording…");
@@ -246,7 +268,11 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
           return false;
         }
         const span = clamp(Number(seconds), 0.5, 20);
-        c.timer = setTimeout(() => finishRecording(), span * 1000);
+        // Sequences end on the final shot's media clock. The watchdog only
+        // cancels a stalled edit. Ordinary single-source clips use a fixed span.
+        c.timer = followEdit
+          ? setTimeout(() => finishRecording(true), (span + 10) * 1000)
+          : setTimeout(() => finishRecording(), span * 1000);
         setMessage("Recording the artwork and audio…");
         return true;
       } catch (err) {
@@ -283,6 +309,8 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
       el?.pause();
       graph.current?.ctx.close().catch(() => {});
       graph.current = null;
+      for (const url of prepared.current.values()) URL.revokeObjectURL(url);
+      prepared.current.clear();
     };
   }, []);
   const audioProps = {
@@ -305,7 +333,7 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
     onPause: () => setPlaying(false),
     onEnded: () => {
       setPlaying(false);
-      finishRecording();
+      if (!capture.current?.followEdit) finishRecording();
     },
     onError: () => {
       setPlaying(false);
@@ -330,6 +358,8 @@ export default function useLabPlayer(canvasRef, source, patch, initialTime = 0) 
     setTrim,
     exportStill,
     recordClip,
+    prepareSources,
+    finishRecording,
     recording,
     cancelRecording: () => finishRecording(true),
     readGraph,

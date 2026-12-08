@@ -72,6 +72,22 @@ async function check() {
     }
     await page.goBack();
     await page.getByRole("heading", { name: "Draw an instrument" }).waitFor();
+    // A slow public response used to leave silence in the middle of an edit.
+    // Both mixes must be local before playback, including after a failed load.
+    await page.goto(origin + "/lab?idea=31");
+    await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+    await page.route("**/demo/audio/original*", (route) => route.abort(), { times: 1 });
+    await button("Preview cut").click();
+    await page.getByText(/mixes couldn’t load/).waitFor();
+    await button("Preview cut").click();
+    await page.waitForFunction(() => {
+      const audio = document.querySelector("audio");
+      return audio.currentSrc.startsWith("blob:") && !audio.paused && audio.currentTime > 4;
+    });
+    await page.waitForFunction(() =>
+      document.querySelector(".lb-track span").textContent.includes("Final master"),
+    );
+    await button("Stop preview").click();
     assert.deepEqual(errors, []);
     console.log("44 studies, narrow layout, custom picker, audio, saved review and history passed");
   } finally {

@@ -55,6 +55,8 @@ function MatchLevels({ config, player }) {
 function Sequence({ config, patch, player, shots, film = false }) {
   const [run, setRun] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const request = useRef(null);
   const latest = useRef(null);
   const epoch = useRef(0);
   const active = useRef(false);
@@ -67,22 +69,50 @@ function Sequence({ config, patch, player, shots, film = false }) {
     return () => {
       active.current = false;
       epoch.current++;
+      request.current?.abort();
       stopCapture.current?.();
     };
   }, []);
   function stop(cancel = true) {
     epoch.current++;
+    request.current?.abort();
+    setPreparing(false);
     if (cancel) stopCapture.current?.();
     stopCapture.current = null;
     setBusy(false);
     setRun(null);
     player.pause();
   }
-  function start(index, one = false, record = false) {
+  async function start(index, one = false, record = false) {
     const token = ++epoch.current;
     const scene = shots[index],
       target = player.audioRef.current;
     if (!target) return;
+    if (!one) {
+      player.pause();
+      setRun(null);
+      setPreparing(true);
+      player.setMessage("");
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      try {
+        await player.prepareSources(
+          shots.map((shot) => shot.source),
+          controller.signal,
+        );
+      } catch {
+        if (active.current && token === epoch.current) {
+          controller.abort();
+          setPreparing(false);
+          player.setMessage("The mixes couldn’t load. Check your connection and try the edit again.");
+        }
+        return;
+      }
+      if (!active.current || token !== epoch.current) return;
+      setPreparing(false);
+      if (document.hidden) return;
+    }
     const show = (shot) => {
       patch({ look: shot.look || config.look, shotLabel: shot.label });
       player.switchSource(shot.source, shot.start, true);
@@ -117,6 +147,7 @@ function Sequence({ config, patch, player, shots, film = false }) {
           const started = await p.recordClip(
             edit.reduce((sum, item) => sum + item.length, 0),
             film ? "Melody to master" : "Revision teaser",
+            true,
           );
           if (epoch.current !== token || !active.current) return;
           run.waiting = false;
@@ -131,6 +162,7 @@ function Sequence({ config, patch, player, shots, film = false }) {
       }
       if (el.currentTime < shot.start + shot.length - 0.025 && !el.ended) return;
       if (one || index === edit.length - 1) {
+        if (record) p.finishRecording();
         stopCapture.current = null;
         setRun(null);
         setBusy(false);
@@ -161,7 +193,7 @@ function Sequence({ config, patch, player, shots, film = false }) {
             className="wf-wide"
             key={s.source}
             type="button"
-            disabled={busy || player.recording}
+            disabled={preparing || busy || player.recording}
             aria-pressed={run?.index === i}
             onClick={() => start(i, true)}
           >
@@ -180,9 +212,9 @@ function Sequence({ config, patch, player, shots, film = false }) {
         ))}
       </div>
       <div className="wf-row">
-        {run ? (
+        {run || preparing ? (
           <button type="button" className="wf-primary" onClick={() => stop()}>
-            {busy ? "Cancel edit" : "Stop preview"}
+            {preparing ? "Cancel loading" : busy ? "Cancel edit" : "Stop preview"}
           </button>
         ) : (
           <button
@@ -196,14 +228,14 @@ function Sequence({ config, patch, player, shots, film = false }) {
         )}
         <button
           type="button"
-          disabled={Boolean(run) || busy || player.recording}
+          disabled={preparing || Boolean(run) || busy || player.recording}
           onClick={() => start(0, false, true)}
         >
           Record {shots.reduce((sum, s) => sum + s.length, 0)}s edit
         </button>
       </div>
       <MatchLevels config={config} player={player} />
-      <small>Live cuts can pause briefly while the next mix loads.</small>
+      {preparing && <small role="status">Loading the mixes before the first cut…</small>}
     </>
   );
 }
