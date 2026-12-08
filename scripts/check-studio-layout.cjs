@@ -19,6 +19,31 @@ async function run(){
       await p.goto(origin+"/try/visualizer/demo?look=flyer");await p.getByLabel("Visual style").waitFor();
       assert.equal(await p.getByRole("tab").count(),4);assert.equal(await p.getByRole("tabpanel").count(),1);
       assert.equal(await p.getByRole("button",{name:/^Play /}).count(),1);
+      const play=button("Play hook"), glyph=play.locator('svg[aria-hidden="true"] path');
+      assert.equal((await play.innerText()).trim(),"");
+      const box=await play.boundingBox(), triangle=await glyph.getAttribute("d");
+      assert.ok(box.width>=44 && box.height>=44 && triangle);
+      if(phone)await play.tap();else{await play.focus();await play.press("Space");}
+      const pause=button("Pause hook");await pause.waitFor();
+      assert.notEqual(await pause.locator("svg path").getAttribute("d"),triangle);
+      await p.waitForFunction(()=>document.querySelector("audio").currentTime>.1);
+      if(phone)await pause.tap();else await pause.press("Enter");
+      assert.equal(await play.locator("svg path").getAttribute("d"),triangle);
+      assert.ok(await p.locator("audio").evaluate(el=>el.paused));
+      const palette=p.getByRole("group",{name:"Palette",exact:true});
+      await button("Mono palette").click();
+      const swatches=await palette.getByRole("button").evaluateAll(buttons=>buttons.map(b=>{
+        const box=el=>{const r=el.getBoundingClientRect();return {x:r.x,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+        return {target:box(b),ring:box(b.querySelector("span")),label:box(b.querySelector("small"))};
+      }));
+      assert.equal(swatches.length,5);
+      for(const [i,v] of swatches.entries()){
+        assert.ok(v.target.width>=44 && v.target.height>=44 && v.label.x>=v.target.x-1 && v.label.right<=v.target.right+1);
+        for(const other of swatches.slice(i+1)){
+          assert.ok(other.target.top>=v.target.bottom+7 || other.target.x>=v.target.right+7,"Swatch controls crowd each other");
+          assert.ok(other.ring.top>=v.ring.bottom+8 || other.ring.x>=v.ring.right+8,"Selected outlines touch");
+        }
+      }
       await button("Ember palette").click();await visiblePreview("color");await p.evaluate(()=>document.fonts.ready);await capture("After palette");
       await p.getByRole("radiogroup",{name:"Preview range"}).getByText("Highlight",{exact:true}).click();
       const scrub=p.getByLabel("Preview position"),start=Number(await scrub.getAttribute("min")),end=Number(await scrub.getAttribute("max"));

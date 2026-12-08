@@ -1051,12 +1051,18 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           <div className="preview-transport">
             <button
               ref={transport}
+              type="button"
               disabled={exporting || !revisedUrl}
-              className="button secondary"
+              className="play-button studio-play"
               onClick={play}
               aria-label={`${playing ? "Pause" : "Play"} ${previewLabel}`}
+              title={`${playing ? "Pause" : "Play"} ${previewLabel}`}
             >
-              {playing ? "Pause" : `Play ${previewLabel}`}
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                {playing
+                  ? <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+                  : <path d="M7 4.5a.8.8 0 0 1 1.2-.7l12 7.5a.8.8 0 0 1 0 1.4l-12 7.5A.8.8 0 0 1 7 19.5z"/>}
+              </svg>
             </button>
             <span className="preview-clock">
               {preciseTime(time)} <span>/ {preciseTime(previewEnd)}</span>
@@ -1110,9 +1116,9 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               </select></div>
               {previousLook && <button type="button" className="undo-look" onClick={()=>{appearance(previousLook);setPreviousLook(null);}}>Undo style change</button>}
             </div>
-            <div className="inspector-section">
-              <h2>Palette</h2>
-              <div className="palette-options">
+            <div className="inspector-section studio-palette-section">
+              <h2 id="palette-title">Palette</h2>
+              <div className="studio-swatches" role="group" aria-labelledby="palette-title">
                 {COLORS.map(([id, label, color]) => (
                   <button
                     key={id}
