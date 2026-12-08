@@ -24,14 +24,14 @@ import {
 } from "./lab-core.mjs";
 import "./lab.css";
 import "./world-fonts.css";
-import { worldFaces, worldFor, worlds } from "./worlds.mjs";
+import { worldFaces, worldFor, worlds, revisions } from "./worlds.mjs";
 
 const ideas = [...looks, ...motions, ...workflows, ...ambitions, ...worlds];
 const isArtwork = (id) => id <= 14 || Boolean(worldFor(id));
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (n) => Math.floor(n / 60) + ":" + pad(Math.floor(n % 60));
 const storageKey = "afterbounce:idea-review:v1";
-const href = (id) => "/lab?idea=" + id;
+const href = (id, remix = false) => "/lab?idea=" + id + (remix ? "&set=remix" : "");
 function Icon({ name, size = 20 }) {
   const paths = {
     play: <path d="m8 4 13 8-13 8z" fill="currentColor" stroke="none" />,
@@ -65,7 +65,8 @@ function Icon({ name, size = 20 }) {
     </svg>
   );
 }
-export default function Lab({ initialId, initialTime }) {
+export default function Lab({ initialId, initialTime, initialRemix }) {
+  const [remix, setRemix] = useState(initialRemix && revisions.includes(initialId));
   const [id, setId] = useState(initialId),
     [config, setConfig] = useState(() => initialConfig(initialId)),
     [rows, setRows] = useState({}),
@@ -125,19 +126,25 @@ export default function Lab({ initialId, initialTime }) {
   }, [expanded]);
   const current = ideas[id - 1],
     group = groupOf(id);
-  now.current = { id, config, player };
-  const selectIdea = useCallback((next, push = true, at = 0) => {
+  const position = remix ? revisions.indexOf(id) : id - 1;
+  const total = remix ? revisions.length : ideas.length;
+  const previous = remix ? revisions[position - 1] : id - 1;
+  const following = remix ? revisions[position + 1] : id + 1;
+  now.current = { id, config, player, remix };
+  const selectIdea = useCallback((next, push = true, at = 0, inSet = now.current.remix) => {
     next = validIdea(next);
+    const inRemix = inSet && revisions.includes(next);
+    setRemix(inRemix);
     const { id: prior, config: c, player: p } = now.current;
     if (dialog.current?.open) dialog.current.close();
     if (next !== prior) {
       cache.current[prior] = prior === 44 ? { ...c, ambitionShot: null } : c;
-      if (worldFor(prior)) {
+      if (worldFor(prior) || now.current.remix) {
         const { title, artist, bpm, key, aspect } = c;
         trackDetails.current = { title, artist, bpm, key, aspect };
       }
       const stored = cache.current[next] || initialConfig(next);
-      const cfg = worldFor(next) ? { ...stored, ...trackDetails.current } : stored;
+      const cfg = worldFor(next) || inRemix ? { ...stored, ...trackDetails.current } : stored;
       const continuous =
         push &&
         (isArtwork(next) || next <= 16) &&
@@ -156,7 +163,8 @@ export default function Lab({ initialId, initialTime }) {
       setId(next);
       if (panel.current) panel.current.scrollTop = 0;
     } else if (!push) p.seek(at);
-    if (push && next !== prior) window.history.pushState(null, "", href(next));
+    if (push && (next !== prior || inRemix !== now.current.remix))
+      window.history.pushState(null, "", href(next, inRemix));
   }, []);
   // Announce the new heading before the user can focus a control in that study.
   useLayoutEffect(() => {
@@ -167,7 +175,13 @@ export default function Lab({ initialId, initialTime }) {
   useEffect(() => {
     const pop = () => {
       const p = new URLSearchParams(location.search);
-      selectIdea(p.get("idea") ?? defaultIdea, false, Number(p.get("t")) || 0);
+      const inSet = p.get("set") === "remix";
+      selectIdea(
+        p.get("idea") ?? (inSet ? revisions[0] : defaultIdea),
+        false,
+        Number(p.get("t")) || 0,
+        inSet,
+      );
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -192,14 +206,14 @@ export default function Lab({ initialId, initialTime }) {
       )
         return;
       const offset = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-      if (offset && id + offset >= 1 && id + offset <= ideas.length) {
+      if (offset && position + offset >= 0 && position + offset < total) {
         event.preventDefault();
-        selectIdea(id + offset);
+        selectIdea(offset < 0 ? previous : following);
       }
     }
     window.addEventListener("keydown", step);
     return () => window.removeEventListener("keydown", step);
-  }, [id, selectIdea, expanded, player.recording]);
+  }, [position, total, previous, following, selectIdea, expanded, player.recording]);
   function updateReview(part) {
     function changed(old) {
       return cleanReviews({ ...old, [id]: { ...old[id], ...part } });
@@ -378,9 +392,9 @@ export default function Lab({ initialId, initialTime }) {
         <section className="lb-inspector" aria-label="Idea controls and review" inert={expanded}>
           <nav className="lb-nav" aria-label="Idea navigation">
             <span>
-              {group.short}{" "}
+              {remix ? "Revised · #" + pad(id) : group.short}{" "}
               <b>
-                {pad(id)} / {ideas.length}
+                {pad(position + 1)} / {total}
               </b>
             </span>
             <div>
@@ -388,8 +402,8 @@ export default function Lab({ initialId, initialTime }) {
                 aria-label="Previous idea"
                 aria-keyshortcuts="ArrowLeft"
                 title="Previous idea (←)"
-                disabled={id === 1}
-                onClick={() => selectIdea(id - 1)}
+                disabled={position === 0}
+                onClick={() => selectIdea(previous)}
               >
                 <Icon name="prev" size={18} />
               </button>
@@ -397,8 +411,8 @@ export default function Lab({ initialId, initialTime }) {
                 aria-label="Next idea"
                 aria-keyshortcuts="ArrowRight"
                 title="Next idea (→)"
-                disabled={id === ideas.length}
-                onClick={() => selectIdea(id + 1)}
+                disabled={position === total - 1}
+                onClick={() => selectIdea(following)}
               >
                 <Icon name="next" size={18} />
               </button>
@@ -412,7 +426,7 @@ export default function Lab({ initialId, initialTime }) {
               <p>{current.description}</p>
             </div>
             <div className="lb-tools">
-              {current.tryIt && <p className="lb-try">{current.tryIt}</p>}
+              {current.tryIt && !remix && <p className="lb-try">{current.tryIt}</p>}
               <Controls
                 key={id}
                 id={id}
@@ -445,8 +459,8 @@ export default function Lab({ initialId, initialTime }) {
                         </label>
                       </>
                     )}
-                    {!worldFor(id) && <ApplyKit patch={patch} />}
-                    {!worldFor(id) && <FaceChoice config={config} patch={patch} />}
+                    {!remix && !worldFor(id) && <ApplyKit patch={patch} />}
+                    {!remix && !worldFor(id) && <FaceChoice config={config} patch={patch} />}
                     <TempoStepper value={config.bpm} onChange={(bpm) => patch({ bpm })} />
                     <KeyPicker value={config.key} onChange={(key) => patch({ key })} />
                     <div className="wf-grid" role="group" aria-label="Frame shape">
@@ -484,7 +498,7 @@ export default function Lab({ initialId, initialTime }) {
                 {player.recording && <button onClick={player.cancelRecording}>Cancel recording</button>}
               </div>
             )}
-            {current.scope && <p className="lb-scope">{current.scope}</p>}
+            {current.scope && !remix && <p className="lb-scope">{current.scope}</p>}
             <div className="lb-review">
               <label htmlFor="lab-note">Your note</label>
               <textarea
@@ -560,6 +574,11 @@ export default function Lab({ initialId, initialTime }) {
             ))}
           </div>
           <div className="lb-catalog-list">
+            {filter === "All" && !query && (
+              <button className="lb-revisions" onClick={() => selectIdea(revisions[0], true, 0, true)}>
+                Review 20 revised looks <Icon name="next" size={16} />
+              </button>
+            )}
             {groups.map((g) => {
               const list = matches.filter((i) => groupOf(i.id) === g);
               return (
@@ -575,7 +594,7 @@ export default function Lab({ initialId, initialTime }) {
                           onClick={(e) => {
                             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                             e.preventDefault();
-                            selectIdea(i.id);
+                            selectIdea(i.id, true, 0, false);
                           }}
                         >
                           <small>{pad(i.id)}</small>

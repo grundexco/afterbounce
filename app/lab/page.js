@@ -1,4 +1,5 @@
 import Lab from "./lab";
+import { revisions } from "./worlds.mjs";
 import { validIdea, clamp, defaultIdea } from "./lab-core.mjs";
 
 export const metadata = {
@@ -9,6 +10,10 @@ export const metadata = {
 export default async function Page({ searchParams }) {
   const q = await searchParams;
   return (
-    <Lab initialId={validIdea(q?.idea ?? defaultIdea)} initialTime={clamp(Number(q?.t) || 0, 0, 20)} />
+    <Lab
+      initialId={validIdea(q?.idea ?? (q?.set === "remix" ? revisions[0] : defaultIdea))}
+      initialRemix={q?.set === "remix"}
+      initialTime={clamp(Number(q?.t) || 0, 0, 20)}
+    />
   );
 }

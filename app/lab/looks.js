@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import "./look-controls.css";
-import { worldFor } from "./worlds.mjs";
+import { revisions, worldFor } from "./worlds.mjs";
 
 const directions = [
   [
     "Stacked waveform",
     "A complete mix above a close-up of the live signal.",
-    "Switch the center trace from a line to a woven ribbon.",
+    "Follow the lights along the strands or isolate a single trace.",
     "The overview follows the selected audio peaks.",
   ],
   [
@@ -128,12 +128,7 @@ const sliders = [
 
 function PhotoControl({ config, patch, id }) {
   const request = useRef(0);
-  useEffect(
-    () => () => {
-      request.current++;
-    },
-    [],
-  );
+  const input = useRef(null);
   const [error, setError] = useState("");
   useEffect(
     () => () => {
@@ -167,21 +162,36 @@ function PhotoControl({ config, patch, id }) {
   }
   return (
     <>
-      <label className="look-upload">
-        {id === 8 ? "Record label image" : id === 83 ? "Player screen image" : "Photo or artwork"}
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} />
-      </label>
-      {config.materialImage && (
-        <button
-          type="button"
-          onClick={() => {
-            request.current++;
-            patch({ materialImage: null });
-          }}
-        >
-          Remove image
+      <div className="look-photo">
+        <input
+          ref={input}
+          type="file"
+          hidden
+          accept="image/png,image/jpeg,image/webp"
+          onChange={choose}
+        />
+        <button type="button" onClick={() => input.current?.click()}>
+          {config.materialImage
+            ? "Replace image"
+            : id === 8
+              ? "Add label artwork"
+              : id === 83
+                ? "Add screen image"
+                : "Add photo or artwork"}
         </button>
-      )}
+        {config.materialImage && (
+          <button
+            type="button"
+            onClick={() => {
+              request.current++;
+              setError("");
+              patch({ materialImage: null });
+            }}
+          >
+            Remove image
+          </button>
+        )}
+      </div>
       {error && <span role="alert">{error}</span>}
     </>
   );
@@ -220,7 +230,7 @@ export default function LookControls({ id, config, patch }) {
           onChange={(e) => patch({ gesture: Number(e.target.value) / 100 })}
         />
       </label>
-      {world && (
+      {(world || revisions.includes(id)) && (
         <label className="look-gesture">
           <span>Audio response</span>
           <output>{Math.round(config.intensity * 100)}%</output>
@@ -234,11 +244,14 @@ export default function LookControls({ id, config, patch }) {
           />
         </label>
       )}
-      {[8, 10, 12, 13, 83].includes(id) && <PhotoControl key={id} config={config} patch={patch} id={id} />}
+      {[8, 10, 12, 13, 83].includes(id) && (
+        <PhotoControl key={id} config={config} patch={patch} id={id} />
+      )}
       {id === 83 && (
         <small>
           <a href="https://commons.wikimedia.org/wiki/File:Black_Ipod_5g.jpg">iPod photo by Bbatsell</a>,{" "}
-          <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a>. Cut out and screen composited.
+          <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a>. Cut out and screen
+          composited.
         </small>
       )}
     </div>

@@ -136,6 +136,23 @@ async function check() {
       document.querySelector(".lb-track span").textContent.includes("Final master"),
     );
     await button("Stop preview").click();
+    await page.goto(origin + "/lab?set=remix");
+    await page.getByRole("heading", { name: "Type inside a CRT" }).waitFor();
+    assert.equal(await button("Previous idea").isDisabled(), true);
+    await button("Play artwork preview").click();
+    await page.waitForFunction(() => document.querySelector("audio")?.currentTime > 0.15);
+    await button("Next idea").click();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("heading", { name: "Pocket-size 3D scene" }).waitFor();
+    assert.match(page.url(), /idea=14&set=remix/);
+    assert.equal(await page.locator("audio").evaluate((a) => a.paused), false);
+    await page.goBack();
+    await page.getByRole("heading", { name: "Two-ink print" }).waitFor();
+    await button("Browse all 84").click();
+    await page.locator('.lb-items a[href$="idea=2"]').click();
+    await page.waitForFunction(() => document.querySelector("#lab-note")?.value.includes("Revisit"));
+    await button("Next idea").click();
+    await page.waitForURL("**/lab?idea=3");
     assert.deepEqual(errors, []);
     console.log("84 studies, narrow layout, custom picker, audio, saved review and history passed");
   } finally {

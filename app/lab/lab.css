@@ -512,6 +512,18 @@
   scrollbar-width: thin;
   padding: 2px 5px 9px 1px;
 }
+.lb-catalog-list .lb-revisions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: .9rem;
+  color: var(--mint);
+  background: #233027;
+  border: 1px solid #435c4c;
+}
 .lb-catalog-list section + section {
   margin-top: 18px;
 }

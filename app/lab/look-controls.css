@@ -35,12 +35,15 @@
   margin: 0;
   min-height: 28px;
 }
-.look-controls .look-upload {
-  display: grid;
+.look-controls .look-photo {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
 }
-.look-controls .look-upload input {
-  max-width: 100%;
-  min-width: 0;
+.look-controls .look-photo button {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 8px 10px;
+  font-size: .87rem;
 }
