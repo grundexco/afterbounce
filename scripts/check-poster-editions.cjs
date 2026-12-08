@@ -30,7 +30,10 @@ async function run(){
     await page.getByRole("button",{name:"Save visualizer",exact:true}).click();await page.waitForURL(/recipe=/);
     await page.reload();await page.locator('#studio-artwork[aria-label^="Tube type"]').waitFor();
     await tool(page,"Export");await page.getByRole("button",{name:"Export hook video"}).click();
+    await page.getByRole("progressbar",{name:"Video export"}).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Play hook preview",exact:true}).count(),0);
     const link=page.getByRole("link",{name:/^Download (MP4|WEBM)/i});await link.waitFor({timeout:25000});
+    await page.getByRole("button",{name:"Play hook preview",exact:true}).waitFor();
     if(out){const next=page.waitForEvent("download");await link.click();const dl=await next;
       await dl.saveAs(path.join(out,"Tube type."+dl.suggestedFilename().split(".").pop()));}
     assert.deepEqual(failures,[]);

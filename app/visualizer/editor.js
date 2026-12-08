@@ -28,6 +28,8 @@ import {
 } from "../../lib/hook-range";
 import "./visualizer.css";
 
+const PLAY_GLYPH = "M7 4.5a.8.8 0 0 1 1.2-.7l12 7.5a.8.8 0 0 1 0 1.4l-12 7.5A.8.8 0 0 1 7 19.5z";
+
 const COLORS = [
   ["fluoro", "Fluorescent", "#ff4879"],
   ["sage", "Sage", "#b2d8c6"],
@@ -1036,6 +1038,24 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                 draft.settings.title
               }
             />
+            {!playing && !exporting && revisedUrl && (
+              <button
+                className="studio-preview-start"
+                type="button"
+                aria-label={`Play ${previewLabel} preview`}
+                onClick={() => {
+                  // Keep keyboard focus on the transport when this overlay disappears.
+                  transport.current?.focus({ preventScroll: true });
+                  if (!playbackRequest.current && audio.current?.paused) play();
+                }}
+              >
+                <span aria-hidden="true">
+                  <svg focusable="false" viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+                    <path d={PLAY_GLYPH}/>
+                  </svg>
+                </span>
+              </button>
+            )}
           </div>
           <input
             className="preview-scrubber"
@@ -1061,7 +1081,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
                 {playing
                   ? <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
-                  : <path d="M7 4.5a.8.8 0 0 1 1.2-.7l12 7.5a.8.8 0 0 1 0 1.4l-12 7.5A.8.8 0 0 1 7 19.5z"/>}
+                  : <path d={PLAY_GLYPH}/>}
               </svg>
             </button>
             <span className="preview-clock">

@@ -18,13 +18,25 @@ async function run(){
       const capture=async name=>{if(out && [1280,390].includes(width)){await fs.mkdir(out,{recursive:true});await p.screenshot({path:path.join(out,name+" "+width+".png")});}};
       await p.goto(origin+"/try/visualizer/demo?look=flyer");await p.getByLabel("Visual style").waitFor();
       assert.equal(await p.getByRole("tab").count(),4);assert.equal(await p.getByRole("tabpanel").count(),1);
-      assert.equal(await p.getByRole("button",{name:/^Play /}).count(),1);
+      const overlay=button("Play hook preview"), pause=button("Pause hook");
+      await overlay.waitFor();
+      const surface=await overlay.boundingBox(),stage=await p.locator(".visualizer-stage").boundingBox(),circle=await overlay.locator("span").boundingBox();
+      assert.ok(Math.abs(stage.width-surface.width)<=2 && Math.abs(stage.height-surface.height)<=2);
+      assert.ok(Math.abs((circle.x+circle.width/2)-(stage.x+stage.width/2))<=1 && Math.abs((circle.y+circle.height/2)-(stage.y+stage.height/2))<=1);
+      await capture("Paused preview");
+      if(phone)await overlay.tap({position:{x:8,y:8}});
+      else if(width===790){await overlay.focus();await overlay.press("Enter");}
+      else await overlay.click();
+      await pause.and(p.locator(":focus")).waitFor();
+      assert.equal(await overlay.count(),0);
+      await p.waitForFunction(()=>!document.querySelector("audio").paused && document.querySelector("audio").currentTime>.1);
+      await pause.click(); await overlay.waitFor();
       const play=button("Play hook"), glyph=play.locator('svg[aria-hidden="true"] path');
       assert.equal((await play.innerText()).trim(),"");
       const box=await play.boundingBox(), triangle=await glyph.getAttribute("d");
       assert.ok(box.width>=44 && box.height>=44 && triangle);
       if(phone)await play.tap();else{await play.focus();await play.press("Space");}
-      const pause=button("Pause hook");await pause.waitFor();
+      await pause.waitFor();
       assert.notEqual(await pause.locator("svg path").getAttribute("d"),triangle);
       await p.waitForFunction(()=>document.querySelector("audio").currentTime>.1);
       if(phone)await pause.tap();else await pause.press("Enter");
@@ -47,7 +59,7 @@ async function run(){
       await button("Ember palette").click();await visiblePreview("color");await p.evaluate(()=>document.fonts.ready);await capture("After palette");
       await p.getByRole("radiogroup",{name:"Preview range"}).getByText("Highlight",{exact:true}).click();
       const scrub=p.getByLabel("Preview position"),start=Number(await scrub.getAttribute("min")),end=Number(await scrub.getAttribute("max"));
-      assert.ok(end>start && end-start<=4.001);await button("Play highlight").click();
+      assert.ok(end>start && end-start<=4.001);await button("Play highlight preview").click();
       await look(p,"Tube type");await button("Pause highlight").waitFor();assert.equal(Number(await scrub.getAttribute("min")),start);
       await button("Undo style change").click();assert.equal(await p.getByLabel("Visual style").inputValue(),"flyer");
       assert.equal(await button("Ember palette").getAttribute("aria-pressed"),"true");await button("Pause highlight").click();
