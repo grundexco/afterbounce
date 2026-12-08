@@ -38,7 +38,7 @@ async function run(){
       }));
       assert.equal(swatches.length,5);
       for(const [i,v] of swatches.entries()){
-        assert.ok(v.target.width>=44 && v.target.height>=44 && v.label.x>=v.target.x-1 && v.label.right<=v.target.right+1);
+        assert.ok(v.target.width>=44 && v.target.height>=44 && v.label.x>=v.target.x-1 && v.label.right<=v.target.right+1, "Palette target or label bounds at "+width+"×"+height+" "+JSON.stringify(v));
         for(const other of swatches.slice(i+1)){
           assert.ok(other.target.top>=v.target.bottom+7 || other.target.x>=v.target.right+7,"Swatch controls crowd each other");
           assert.ok(other.ring.top>=v.ring.bottom+8 || other.ring.x>=v.ring.right+8,"Selected outlines touch");

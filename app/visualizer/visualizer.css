@@ -628,8 +628,11 @@
 }
 .studio-swatches button[aria-pressed="true"] > span { outline: 2px solid var(--mint); }
 .studio-swatches small { font-size: 11px; line-height: 1.25; color: var(--muted); }
-@container studio-palette (max-width: 20rem) {
+@container studio-palette (max-width: 22rem) {
   .studio-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container studio-palette (max-width: 14rem) {
+  .studio-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .aspect-options {
   display: grid;
