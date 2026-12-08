@@ -162,7 +162,9 @@ async function check(browser, origin, mobile) {
       assert.equal(await page.evaluate(() => window.noteReturnPlayCount), departure.plays, "Opening a note started source playback");
       if (!mobile && !playing) {
         await activate(page.getByRole("button", { name: "Play", exact: true }));
-        await page.waitForFunction(() => !document.querySelector("audio").paused);
+        // The paused flag changes before the queued play event reaches the counter.
+        // Include this requested playback in the baseline for the library return.
+        await page.waitForFunction(before => !document.querySelector("audio").paused && window.noteReturnPlayCount === before + 1, departure.plays);
       }
       const playsBeforeReturn = await audio.evaluate(el => {
         window.sourceNotePlayer = el;
