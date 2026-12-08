@@ -197,3 +197,10 @@ test("each short-form look has its own safe portrait anchor and selected face", 
   }
   assert.equal(positions.size,Object.keys(visualizerStyles).length);
 });
+
+test("musical details render independently from titles using the same ink and position in exported frames",()=>{
+  const meta={showBpm:true,bpm:92,showKey:true,key:"G minor"};
+  const labels=options=>frame("dyefront",true,[360,640],{...options,edgeToEdge:true,font:"syne",musicInfo:meta}).filter(c=>c[0]==="fillText").map(c=>c[1]);
+  assert.deepEqual(labels({showTitle:false}),["92 BPM   /   G minor"]);
+  assert.ok(labels({}).includes("92 BPM   /   G minor"));
+});

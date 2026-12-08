@@ -21,6 +21,12 @@ async function run(){
       const animate=page.getByLabel("Animate preview");
       assert.equal(await animate.isChecked(),!mobile);
       await page.getByLabel("Credit or subtitle").fill("Michael Grund");
+      const tempo=page.getByLabel("Tempo (BPM)",{exact:true}), key=page.getByLabel("Musical key",{exact:true});
+      assert.equal(await tempo.inputValue(),"61");
+      assert.equal(await page.getByLabel("Show key",{exact:true}).isChecked(),false);
+      await page.getByLabel("Show key",{exact:true}).check();
+      await key.fill("D minor"); // A disposable producer override, not a claim about the recording.
+      await tempo.fill("120");
       const image=()=>canvas.evaluate(el=>el.toDataURL("image/png").split(",")[1]);
       if(mobile){
         await face.focus(); await face.press("m"); await page.waitForFunction(()=>document.querySelector(".title-face select").value==="manrope");
@@ -50,13 +56,24 @@ async function run(){
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       }
       if(!mobile)await page.getByRole("button",{name:"Pause hook",exact:true}).click();
-      await face.selectOption("newsreader");
+      if (!mobile) {
+        await page.getByRole("button",{name:/^Dye front /}).click();
+        for(const [id,name] of [["syne","Syne ExtraBold"],["bodoni","Bodoni Moda Italic"],["bungee","Bungee"]]){
+          await page.getByRole("button",{name:"Use "+name,exact:true}).click();
+          assert.equal(await face.inputValue(),id);
+          await page.evaluate(()=>document.fonts.ready);
+          if(out) await fs.writeFile(path.join(out,"Type - "+name+".png"),Buffer.from(await image(),"base64"));
+        }
+      }
+      await page.getByRole("button",{name:"Use Bodoni Moda Italic",exact:true}).click();
+
       await page.getByRole("button",{name:/^Phosphor echo /}).click();
       const end=page.getByLabel("Hook end seconds");await end.fill("2.5");await end.press("Enter");
       await page.getByRole("button",{name:"Save visualizer",exact:true}).click();
       await page.waitForURL(/recipe=/); await page.reload();
       await page.getByRole("heading",{name:"Melody to master",exact:true}).waitFor();
-      assert.equal(await face.inputValue(),"newsreader");
+      assert.equal(await face.inputValue(),"bodoni");
+      assert.equal(await tempo.inputValue(),"120"); assert.equal(await key.inputValue(),"D minor");
       assert.equal(await page.getByLabel("Credit or subtitle").inputValue(),"Michael Grund");
       assert.equal(await page.getByRole("button",{name:/^Phosphor echo /}).getAttribute("aria-pressed"),"true");
       if(!mobile){
@@ -69,7 +86,7 @@ async function run(){
       }else if(out){
         await face.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,"Mobile title controls.png")});
       }
-      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"12 live looks, 4 faces, playback, persistence and video export passed");
+      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"12 live looks, 7 faces, BPM and key, persistence and video export passed");
       await ctx.close();
     }
   }finally{await browser.close();}

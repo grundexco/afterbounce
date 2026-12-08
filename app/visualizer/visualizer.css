@@ -1531,3 +1531,11 @@ html[data-mode="light"] {
 
 /* Leave the composition visible when playback is parked. */
 .visualizer-stage .stage-play { left:auto; top:auto; right:12px; bottom:12px; transform:none; }
+.display-face-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.display-face-choices button { background:var(--surface); color:var(--text); border:1px solid var(--control-line); border-radius:5px; padding:6px 3px; font-size:11px; }
+.display-face-choices button[aria-pressed=true] { border-color:var(--mint); }
+.display-face-choices span { display:block; font-size:24px; line-height:1.25; }
+.studio-inspector fieldset.visualizer-music { margin:16px 0 0; border:0; padding:0; }
+.visualizer-music legend { font-weight:650; font-size:.9rem; }
+.visualizer-music p { margin:2px 0; font-size:.8rem; color:var(--studio-muted); }
+.visualizer-music .studio-field { margin:4px 0 8px; }

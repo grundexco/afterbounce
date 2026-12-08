@@ -9,7 +9,8 @@ import { openDemoMaster } from "../../lib/guest-library.mjs";
 import ExportPanel from "./export-panel";
 import HookComparison from "./hook-comparison";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
-import { titleFaces, compositions, readyTitleFont } from "../../lib/visualizer-titles.mjs";
+import { mixMusic } from "../../lib/visualizer-music.mjs";
+import { displayFaces, titleFaces, compositions, readyTitleFont } from "../../lib/visualizer-titles.mjs";
 import LookAudition from "./look-audition";
 import {auditionLooks, auditionPassage, auditionSettings} from "../../lib/look-audition.mjs";
 import StyleSample from "./style-sample";
@@ -406,6 +407,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           };
           if ((noteId || tileId) && !scope.has("returnMix")) scope.set("returnMix", source.id);
           initial = { ...recipeDraft(recipe), ...proposed };
+          if (recipe.settings.musicInfo) initial.settings={...initial.settings,
+            musicInfo:mixMusic(mix,recipe.settings.musicInfo)};
         } else {
           let range;
           if (noteId !== null) {
@@ -430,6 +433,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
             settings: {
               style: "dyefront",
               font: "bricolage",
+              ...(guest && mix.id===demoMasterId ? { musicInfo:mixMusic({...mix,bpm:mix.bpm||61},{showBpm:true}) } : {}),
               edgeToEdge: true,
               palette: "sage",
               aspect: "9:16",
@@ -840,6 +844,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
   const transferQuery = new URLSearchParams(contextQuery);
   if (saved) transferQuery.set("fromRecipe", saved.id);
   const adjusted = transfer && (transfer.previous.start !== transfer.proposed.start || transfer.previous.end !== transfer.proposed.end);
+  const music = draft.settings.musicInfo ?? mixMusic(version);
+  const setMusic = patch => appearance({ font:draft.settings.font || "bricolage", musicInfo:{...music,...patch} });
   const barLengths = barPresets(version.bpm, version.duration);
   const previewLabel = auditionMix ? "full mix" : "hook";
   const lookSettings = lookSession ? auditionSettings(draft.settings, lookChoice) : null;
@@ -1291,6 +1297,15 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   {Object.entries(titleFaces).map(([id,face])=><option key={id} value={id}>{face.name}</option>)}
                 </select>
               </label>
+              <div className="display-face-choices" role="group" aria-label="Audition display fonts">
+                {displayFaces.map(id=>{
+                  const face=titleFaces[id];
+                  return <button type="button" key={id} aria-label={"Use "+face.name}
+                    aria-pressed={draft.settings.font===id} onClick={()=>appearance({font:id})}>
+                    <span aria-hidden="true" style={{fontFamily:'"'+face.family+'"',fontWeight:face.weight,fontStyle:face.italic?"italic":"normal"}}>Aa</span>{face.name}
+                  </button>;
+                })}
+              </div>
               <a className="studio-jump" href="#studio-artwork">View artwork ↑</a>
               <p className="title-placement">{draft.settings.font ? compositions[draft.settings.style]?.[6] : "Choose a font to fit the titles to this style."}</p>
               <label className="title-toggle">
@@ -1318,6 +1333,20 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   onChange={(e) => appearance({ subtitle: e.target.value })}
                 />
               </label>
+              <fieldset className="visualizer-music">
+                <legend>BPM &amp; key</legend>
+                <p>Use the mix details or change them for this video.</p>
+                <label className="title-toggle"><input type="checkbox" checked={music.showBpm}
+                  onChange={e=>setMusic({showBpm:e.target.checked})}/>Show BPM</label>
+                {music.showBpm && <label className="studio-field">Tempo (BPM)
+                  <input type="number" min="20" max="300" step="any" value={music.bpm ?? ""} placeholder="Enter tempo"
+                    onChange={e=>setMusic({bpm:e.target.value===""?null:Number(e.target.value)})}/></label>}
+                <label className="title-toggle"><input type="checkbox" checked={music.showKey}
+                  onChange={e=>setMusic({showKey:e.target.checked})}/>Show key</label>
+                {music.showKey && <label className="studio-field">Musical key
+                  <input type="text" maxLength={16} value={music.key} placeholder="e.g. F♯ minor"
+                    onChange={e=>setMusic({key:e.target.value})}/></label>}
+              </fieldset>
             </details>
             <div className="inspector-section">
               <h3>Motion style</h3>

@@ -11,3 +11,18 @@ test("font choices survive validation and untouched posters keep their old setti
   assert.throws(()=>save({...settings,font:"constructor"}),/supported title font/);
   assert.deepEqual(Object.keys(compositions).sort(),Object.keys(visualizerStyles).sort());
 });
+
+import { mixMusic,musicLine } from "../lib/visualizer-music.mjs";
+test("tempo and key follow the selected recording and never invent a missing value",()=>{
+  const flags={showBpm:true,showKey:true};
+  const m=mixMusic({bpm:122.5,musical_key:"E♭ minor"},flags);
+  assert.equal(musicLine(m),"122.5 BPM   /   E♭ minor");
+  assert.equal(musicLine(mixMusic({bpm:61},flags)),"61 BPM");
+  assert.equal(musicLine(mixMusic({},flags)),"");
+  const save=musicInfo=>validateVisualizer({duration:10},{name:"Test",start:0,end:5,settings:{
+    style:"bars",palette:"sage",aspect:"9:16",intensity:.6,showTitle:false,font:"bodoni",title:"",subtitle:"",musicInfo}}).settings;
+  assert.deepEqual(save(m).musicInfo,m);
+  assert.throws(()=>save({...m,bpm:0}),/tempo/);
+  assert.throws(()=>save({...m,key:""}),/key/i);
+  assert.equal(save({...m,showBpm:false,bpm:400}).musicInfo.bpm,null);
+});

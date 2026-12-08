@@ -2,7 +2,7 @@
 
 [Open the visualizer with the artist’s final master](https://afterbounce.vercel.app/try/visualizer/demo). It opens a 20-second passage in the guest library on this device. The [four-mix listening room](https://afterbounce.vercel.app/demo/studio) stays listen-only.
 
-New visualizers use a type composition matched to the selected style. **Titles & credits** lets you choose Bricolage Grotesque, Manrope, Newsreader or Barlow Semi Condensed. Earlier saved posters keep their original layout until a font is chosen. Portrait compositions reserve space for social-app overlays. Preview and export use the same browser renderer. No rendering service or external font request is needed.
+New visualizers use a type composition matched to the selected style. **Titles & credits** includes three display faces to audition (Syne ExtraBold, Bodoni Moda Italic and Bungee) alongside Bricolage Grotesque, Manrope, Newsreader and Barlow Semi Condensed. BPM and musical key can appear separately, even with the title switched off. Their values are saved with the video and can be edited without changing the recording. Earlier saved posters keep their original layout until a font is chosen. Portrait compositions reserve space for social-app overlays. Preview and export use the same browser renderer. No rendering service or external font request is needed.
 
 The two public audio excerpts in `samples/` are the 0:16–0:36 passage of Michael Grund’s drum arrangement and final master. The complete recordings and project file are excluded. The added font licenses are beside their font files in `app/fonts/titles/`.
 
