@@ -90,6 +90,16 @@
   background: transparent;
   padding: 8px 12px;
 }
+.lb-loading-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #131916;
+  color: #d7e5d9;
+  font-size: .8rem;
+  text-align: center;
+}
 .lb-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(340px, 34%, 500px);
@@ -657,6 +667,38 @@ html[data-mode] .idea-lab dialog:is(.lb-dialog, .wf-dialog) {
   width: 48px;
   border-radius: 3px;
   flex: none;
+}
+.lb-catalog .lb-posters {
+  grid-template-columns: repeat(auto-fill, minmax(min(110px, 45%), 1fr));
+  gap: 10px;
+}
+.lb-posters a {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 4px 8px;
+  font-size: .8rem;
+}
+.lb-posters a:is(:hover, :focus-visible) {
+  border-color: var(--mint);
+  background: #233027;
+}
+.lb-posters a .wf-thumb {
+  grid-area: 1 / 1 / 2 / 3;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+}
+.lb-posters em {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  background: #0e1814;
+  padding: 4px 7px;
+  border-radius: 3px;
 }
 .lb-filters {
   display: grid;

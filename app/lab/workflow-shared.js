@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import overviews from "./sample-overviews.json";
 import { drawLabLook } from "./look-renderer.mjs";
 import { looks } from "./looks";
+import { useWorldArt } from "./use-world-art";
 import { formats, swatches, typefaces } from "./workflow-model.mjs";
 
 // Settings and review notes are deliberately isolated from both demo and hosted projects.
@@ -72,6 +73,7 @@ export function printFrame(canvas, config, aspect, scale = 1, energy = {}) {
 }
 
 export function Thumb({ config, look = config.look, aspect = "1:1", time = 6.4 }) {
+  const { image: artwork } = useWorldArt(look);
   const canvas = useRef(null);
   const {
     title,
@@ -107,6 +109,7 @@ export function Thumb({ config, look = config.look, aspect = "1:1", time = 6.4 }
             lookMode,
             source,
             look,
+            artwork,
           },
           aspect,
           0.19,
@@ -132,6 +135,7 @@ export function Thumb({ config, look = config.look, aspect = "1:1", time = 6.4 }
     lookMode,
     source,
     look,
+    artwork,
     aspect,
     time,
   ]);

@@ -23,12 +23,13 @@ import {
 } from "../app/lab/workflow-model.mjs";
 
 test("lab deep links use bounded ideas, stage compositions and public excerpts", () => {
-  for (const input of [0, -1, 45, 1.2, undefined, "oops"]) assert.equal(validIdea(input), 1);
-  for (let i = 1; i <= 44; i++) {
+  for (const input of [0, -1, 85, 1.2, undefined, "oops"]) assert.equal(validIdea(input), 1);
+  for (let i = 1; i <= 84; i++) {
     const config = initialConfig(i);
     assert.equal(validIdea(String(i)), i);
     assert.ok(groupOf(i).first <= i && groupOf(i).last >= i);
-    assert.ok(config.look >= 1 && config.look <= 14);
+    if (i >= 45) assert.equal(config.look, i);
+    else assert.ok(config.look >= 1 && config.look <= 14);
     assert.equal(config.source, "revision");
   }
   assert.equal(new Set(Object.keys(sampleLabels).map(sampleURL)).size, 4);
@@ -39,17 +40,23 @@ test("review export keeps undecided notes and drops unexpected fields, empty row
     1: { vote: "Keep", note: "Love the trace", privateFile: "voice.wav" },
     2: { vote: "unknown", note: "a".repeat(1800) },
     3: { vote: "", note: "" },
-    45: { vote: "Maybe" },
+    45: { vote: "Maybe", note: "Eye" },
+    64: { vote: "Keep", note: "Light" },
+    84: { vote: "Pass" },
+    85: { vote: "Pass" },
   };
   const kept = cleanReviews(drafts);
-  assert.deepEqual(Object.keys(kept), ["1", "2"]);
+  assert.deepEqual(Object.keys(kept), ["1", "2", "45", "64", "84"]);
   assert.equal(kept[2].note.length, 1200);
   const md = reviewText(kept, [
     { id: 1, name: "Trace" },
     { id: 2, name: "Paper" },
+    { id: 45, name: "Velvet melt" },
+    { id: 64, name: "Monolith" },
   ]);
   assert.match(md, /Keep[\s\S]*idea=1[\s\S]*Love the trace/);
   assert.match(md, /Notes without a decision[\s\S]*Paper/);
+  assert.match(md, /Keep[\s\S]*idea=64.*Light[\s\S]*Maybe[\s\S]*idea=45.*Eye/);
   assert.doesNotMatch(md, /voice\.wav|unknown/);
 });
 

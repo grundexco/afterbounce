@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import "./look-controls.css";
+import { worldFor } from "./worlds.mjs";
 
 const directions = [
   [
@@ -187,6 +188,8 @@ function PhotoControl({ config, patch, id }) {
 }
 
 export default function LookControls({ id, config, patch }) {
+  const world = worldFor(id);
+  const slider = world?.slider ?? sliders[id];
   const choices = variations[id];
   const amount = Math.round((config.gesture ?? 0.5) * 100);
   return (
@@ -206,17 +209,31 @@ export default function LookControls({ id, config, patch }) {
         </div>
       )}
       <label className="look-gesture">
-        <span>{sliders[id]}</span>
+        <span>{slider}</span>
         <output>{amount}%</output>
         <input
           type="range"
           min="0"
           max="100"
           value={amount}
-          aria-label={sliders[id]}
+          aria-label={slider}
           onChange={(e) => patch({ gesture: Number(e.target.value) / 100 })}
         />
       </label>
+      {world && (
+        <label className="look-gesture">
+          <span>Audio response</span>
+          <output>{Math.round(config.intensity * 100)}%</output>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            aria-label="Audio response"
+            value={Math.round(config.intensity * 100)}
+            onChange={(e) => patch({ intensity: Number(e.target.value) / 100 })}
+          />
+        </label>
+      )}
       {[8, 10, 12, 13].includes(id) && <PhotoControl key={id} config={config} patch={patch} id={id} />}
     </div>
   );

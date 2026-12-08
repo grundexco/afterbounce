@@ -2,6 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { drawLabLook } from "../app/lab/look-renderer.mjs";
 import { material } from "../app/lab/look-tools.mjs";
+import { worlds } from "../app/lab/worlds.mjs";
+
+const posterIds = [
+  ...Array.from({ length: 14 }, (_, index) => index + 1),
+  ...worlds.map((world) => world.id),
+];
 
 const sizes = [
   [450, 800],
@@ -32,7 +38,11 @@ function draw(look, options = {}, [width, height] = sizes[0]) {
   let sum = 0;
   function record(...args) {
     for (const arg of args) {
-      if (typeof arg === "number") sum += arg;
+      // Keep the order of the vertices. Symmetric motion can preserve their sum.
+      if (typeof arg === "number") {
+        assert.ok(Number.isFinite(arg), "Invalid coordinate on look " + look);
+        sum = (Math.imul(sum, 31) + Math.round(arg * 1000)) | 0;
+      }
     }
   }
   const target = {
@@ -76,8 +86,8 @@ function draw(look, options = {}, [width, height] = sizes[0]) {
   return { text, sum };
 }
 
-test("all 14 posters preserve complete credits and type settings across three aspect ratios", () => {
-  for (let look = 1; look <= 14; look++) {
+test("all posters preserve complete credits and type settings across three aspect ratios", () => {
+  for (const look of posterIds) {
     for (const size of sizes) {
       const { text } = draw(look, { ...hit, font: "barlow", accent: "#fc5", paper: "#036" }, size);
       assert.ok(text.every((row) => row.font.includes("AB Barlow")));
@@ -96,7 +106,7 @@ test("all 14 posters preserve complete credits and type settings across three as
 });
 
 test("each live poster responds to a hit, repeats at a paused frame and respects zero intensity", () => {
-  for (let look = 1; look <= 14; look++) {
+  for (const look of posterIds) {
     const quiet = draw(look);
     const loud = draw(look, hit);
     assert.notEqual(loud.sum, quiet.sum, "No audio response for look " + look);
@@ -107,7 +117,7 @@ test("each live poster responds to a hit, repeats at a paused frame and respects
 });
 
 test("missing credits and an empty analyzer do not invent track details", () => {
-  for (let look = 1; look <= 14; look++) {
+  for (const look of posterIds) {
     const empty = { title: "", artist: "", bpm: null, key: "", wave: [], history: [], peaks: [] };
     assert.deepEqual(draw(look, empty).text, []);
   }

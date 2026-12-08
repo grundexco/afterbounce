@@ -21,9 +21,10 @@ async function check() {
     await page.getByLabel("Your note", { exact: true }).fill("Revisit the ink treatment");
     await page.reload();
     await page.waitForFunction(() => document.querySelector("#lab-note")?.value.includes("Revisit"));
-    await button("Browse all 44").click();
+    await button("Browse all 84").click();
     const catalog = page.locator(".lb-catalog");
-    assert.equal(await catalog.locator(".lb-items a").count(), 44);
+    assert.equal(await catalog.locator(".lb-items a").count(), 84);
+    assert.equal(await catalog.locator('.lb-items a[href*="idea=45"] canvas').count(), 1);
     await catalog.getByRole("button", { name: "Keep", exact: true }).click();
     assert.equal(await catalog.locator(".lb-items a").count(), 1);
     const [download] = await Promise.all([
@@ -34,7 +35,7 @@ async function check() {
     await page.keyboard.press("Escape");
     await catalog.waitFor({ state: "hidden" });
     await button("Previous idea").press("ArrowLeft");
-    for (let i = 1; i <= 44; i++) {
+    for (let i = 1; i <= 84; i++) {
       if (i !== 1) await button("Next idea").click();
       if (i === 39) {
         const light = button(/^Move the record light/);
@@ -85,8 +86,15 @@ async function check() {
         await button(/^Visual style Pocket/).waitFor();
       }
     }
+    await button("Keep").click();
     await page.goBack();
-    await page.getByRole("heading", { name: "Draw an instrument" }).waitFor();
+    await page.getByRole("heading", { name: "Flash memory" }).waitFor();
+    await button("Play artwork preview").click();
+    await page.waitForFunction(() => document.querySelector("audio").currentTime > 0.2);
+    await button("Next idea").click();
+    assert.equal(await page.locator("audio").evaluate((el) => el.paused), false);
+    assert.equal(await button("Keep").getAttribute("aria-pressed"), "true");
+    await button("Pause preview").click();
     await page.setViewportSize({ width: 568, height: 320 });
     const voteBounds = await page.locator(".lb-vote").boundingBox();
     assert.ok(voteBounds.y + voteBounds.height <= 321, "Landscape review bar must fit");
@@ -107,7 +115,7 @@ async function check() {
     );
     await button("Stop preview").click();
     assert.deepEqual(errors, []);
-    console.log("44 studies, narrow layout, custom picker, audio, saved review and history passed");
+    console.log("84 studies, narrow layout, custom picker, audio, saved review and history passed");
   } finally {
     await browser.close();
   }

@@ -170,18 +170,18 @@ export function renderLabFrame(ctx, f, id, c) {
       ctx.fillText(String(c.shotLabel), w * 0.065, h * 0.858, w * 0.84);
       ctx.restore();
     }
-    if (id >= 37) drawAmbitionOverlay(ctx, f, c, id);
+    if (id >= 37 && id <= 44) drawAmbitionOverlay(ctx, f, c, id);
   } finally {
     ctx.restore();
   }
 }
-export function useLabCanvas(id, config, player) {
+export function useLabCanvas(id, config, player, artwork) {
   const latest = useRef({ id, config, player }),
     draw = useRef(null);
   useEffect(() => {
-    latest.current = { id, config, player };
+    latest.current = { id, config, player, artwork };
     draw.current?.();
-  }, [id, config, player.playing, player.time, player.duration]);
+  }, [id, config, player.playing, player.time, player.duration, artwork]);
   useEffect(() => {
     const canvas = latest.current.player.canvasRef.current;
     if (!canvas) return;
@@ -261,6 +261,7 @@ export function useLabCanvas(id, config, player) {
       const f = {
         ...c,
         ...a,
+        artwork: latest.current.artwork,
         width: w,
         height: h,
         look: c.look,

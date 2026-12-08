@@ -1,4 +1,5 @@
 import { artistSampleUrl } from "../../lib/demo-master.mjs";
+import { firstWorld, lastIdea, worldFor } from "./worlds.mjs";
 
 export const sampleLabels = {
   melody: "Melody",
@@ -9,37 +10,45 @@ export const sampleLabels = {
 export const isSource = (s) => Object.hasOwn(sampleLabels, s);
 export const sampleURL = (s) =>
   s === "melody" || s === "percussion" ? "/lab-audio/" + s + ".mp3" : artistSampleUrl(s !== "original");
+export const defaultIdea = 65;
 export const groups = [
+  { name: "Painting & record sleeves", short: "Presets", first: defaultIdea, last: 77 },
+  { name: "Games, screens & cameras", short: "Presets", first: 78, last: lastIdea },
+  { name: "Posters, materials & motion", short: "Presets", first: firstWorld, last: 64 },
   { name: "Visual directions", short: "Looks", first: 1, last: 14 },
   { name: "Music and motion", short: "Motion", first: 15, last: 22 },
   { name: "Editor ideas", short: "Editor", first: 23, last: 29 },
   { name: "From mix to release", short: "Release", first: 30, last: 36 },
   { name: "Bigger experiments", short: "Explore", first: 37, last: 44 },
 ];
-export const groupOf = (id) => groups.find((g) => g.first <= id && id <= g.last) || groups[0];
+export const groupOf = (id) =>
+  groups.find((g) => g.first <= id && id <= g.last) || groups.find((g) => g.first === 1);
 export const validIdea = (n) =>
-  Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 44 ? Number(n) : 1;
+  Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= lastIdea ? Number(n) : 1;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, Number.isFinite(v) ? v : min));
 const initialLooks = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 5, 4, 6, 7, 8, 10, 3, 5, 1, 4, 8, 3, 6, 7, 12, 1, 2, 8,
   3, 5, 1, 8, 6, 5, 8, 4, 14, 3, 6, 1,
 ];
 export function initialConfig(id) {
+  const world = worldFor(id);
   return {
-    look: initialLooks[validIdea(id) - 1],
+    look: world?.id ?? initialLooks[validIdea(id) - 1],
     title: "Melody to master",
     artist: "Michelangelo",
     bpm: 61,
     key: "",
-    intensity: 0.82,
+    intensity: world ? 1 : 0.82,
     gesture: 0.5,
-    font: [2, 6, 7, 9, 12, 14].includes(initialLooks[id - 1])
-      ? "barlow"
-      : [4, 13].includes(initialLooks[id - 1])
-        ? "bodoni"
-        : [5, 8].includes(initialLooks[id - 1])
-          ? "manrope"
-          : "bricolage",
+    font: world
+      ? ""
+      : [2, 6, 7, 9, 12, 14].includes(initialLooks[id - 1])
+        ? "barlow"
+        : [4, 13].includes(initialLooks[id - 1])
+          ? "bodoni"
+          : [5, 8].includes(initialLooks[id - 1])
+            ? "manrope"
+            : "bricolage",
     source: "revision",
     aspect: "9:16",
     safeGuides: false,
@@ -51,7 +60,7 @@ export const decisions = ["Keep", "Maybe", "Pass"];
 export function cleanReviews(raw) {
   const out = {};
   if (!raw || typeof raw !== "object") return out;
-  for (let i = 1; i <= 44; i++) {
+  for (let i = 1; i <= lastIdea; i++) {
     const r = raw[i];
     if (!r || typeof r !== "object") continue;
     const vote = decisions.includes(r.vote) ? r.vote : "",

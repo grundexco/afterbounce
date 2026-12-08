@@ -9,8 +9,10 @@ import { FaceChoice, Thumb } from "./workflow-shared";
 import { KeyPicker, TempoStepper } from "../visualizer/music-controls";
 import { useLabCanvas } from "./lab-canvas";
 import useLabPlayer from "./use-lab-player";
+import { useWorldArt } from "./use-world-art";
 import {
   groups,
+  defaultIdea,
   groupOf,
   initialConfig,
   decisions,
@@ -21,8 +23,11 @@ import {
   validIdea,
 } from "./lab-core.mjs";
 import "./lab.css";
+import "./world-fonts.css";
+import { worldFaces, worldFor, worlds } from "./worlds.mjs";
 
-const ideas = [...looks, ...motions, ...workflows, ...ambitions];
+const ideas = [...looks, ...motions, ...workflows, ...ambitions, ...worlds];
+const isArtwork = (id) => id <= 14 || Boolean(worldFor(id));
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (n) => Math.floor(n / 60) + ":" + pad(Math.floor(n % 60));
 const storageKey = "afterbounce:idea-review:v1";
@@ -70,6 +75,7 @@ export default function Lab({ initialId, initialTime }) {
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("All");
   const cache = useRef({}),
+    trackDetails = useRef({}),
     canvasRef = useRef(null),
     dialog = useRef(null),
     panel = useRef(null),
@@ -81,7 +87,8 @@ export default function Lab({ initialId, initialTime }) {
     [],
   );
   const player = useLabPlayer(canvasRef, config.source, patch, initialTime);
-  useLabCanvas(id, config, player);
+  const art = useWorldArt(id);
+  useLabCanvas(id, config, player, art.image);
   useEffect(() => {
     player.setMono(id === 22 && config.monitorMono);
   }, [id, config.monitorMono, player.setMono]);
@@ -91,6 +98,7 @@ export default function Lab({ initialId, initialTime }) {
       '700 20px "AB Barlow"',
       '600 20px "AB Manrope"',
       'italic 600 20px "AB Bodoni"',
+      ...worldFaces.map(([slug, , weight]) => weight + ' 20px "AB ' + slug + '"'),
     ])
       document.fonts?.load(f).catch(() => {});
   }, []);
@@ -124,9 +132,19 @@ export default function Lab({ initialId, initialTime }) {
     if (dialog.current?.open) dialog.current.close();
     if (next !== prior) {
       cache.current[prior] = prior === 44 ? { ...c, ambitionShot: null } : c;
-      const cfg = cache.current[next] || initialConfig(next);
+      if (worldFor(prior)) {
+        const { title, artist, bpm, key, aspect } = c;
+        trackDetails.current = { title, artist, bpm, key, aspect };
+      }
+      const stored = cache.current[next] || initialConfig(next);
+      const cfg = worldFor(next) ? { ...stored, ...trackDetails.current } : stored;
       const continuous =
-        push && next <= 16 && prior <= 16 && !p.recording && p.playing && c.source === cfg.source;
+        push &&
+        (isArtwork(next) || next <= 16) &&
+        (isArtwork(prior) || prior <= 16) &&
+        !p.recording &&
+        p.playing &&
+        c.source === cfg.source;
       if (!continuous) {
         p.cancelRecording();
         p.pause();
@@ -149,7 +167,7 @@ export default function Lab({ initialId, initialTime }) {
   useEffect(() => {
     const pop = () => {
       const p = new URLSearchParams(location.search);
-      selectIdea(p.get("idea"), false, Number(p.get("t")) || 0);
+      selectIdea(p.get("idea") ?? defaultIdea, false, Number(p.get("t")) || 0);
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -223,8 +241,13 @@ export default function Lab({ initialId, initialTime }) {
           .toLowerCase()
           .includes(query.toLowerCase().trim())),
   );
-  const Controls =
-    id <= 14 ? LookControls : id <= 22 ? MotionControls : id <= 36 ? WorkflowControls : AmbitionControls;
+  const Controls = isArtwork(id)
+    ? LookControls
+    : id <= 22
+      ? MotionControls
+      : id <= 36
+        ? WorkflowControls
+        : AmbitionControls;
   function recordStudy() {
     const from = player.time > player.duration - 1 ? 0 : player.time;
     if (from === 0) player.seek(0);
@@ -245,7 +268,7 @@ export default function Lab({ initialId, initialTime }) {
         <span>Idea lab</span>
         <button className="lb-index" onClick={openIndex}>
           <Icon name="index" size={16} />
-          Browse all 44
+          Browse all {ideas.length}
         </button>
       </header>
       <div className="lb-workspace">
@@ -283,13 +306,18 @@ export default function Lab({ initialId, initialTime }) {
               }}
             >
               <canvas ref={canvasRef} aria-label={current.name + " artwork"} width="450" height="800" />
+              {art.loading && (
+                <div className="lb-loading-art" role="status">
+                  {art.error ? <button onClick={art.retry}>Retry artwork</button> : "Loading artwork…"}
+                </div>
+              )}
               {config.safeGuides && (
                 <div className="lb-safe" aria-hidden="true">
                   <i>Right rail</i>
                   <b>Captions</b>
                 </div>
               )}
-              {!player.recording && (
+              {!player.recording && !art.loading && (
                 <button
                   className="lb-cover-play"
                   aria-label={player.playing ? "Pause artwork preview" : "Play artwork preview"}
@@ -350,7 +378,10 @@ export default function Lab({ initialId, initialTime }) {
         <section className="lb-inspector" aria-label="Idea controls and review" inert={expanded}>
           <nav className="lb-nav" aria-label="Idea navigation">
             <span>
-              {group.short} <b>{pad(id)} / 44</b>
+              {group.short}{" "}
+              <b>
+                {pad(id)} / {ideas.length}
+              </b>
             </span>
             <div>
               <button
@@ -366,7 +397,7 @@ export default function Lab({ initialId, initialTime }) {
                 aria-label="Next idea"
                 aria-keyshortcuts="ArrowRight"
                 title="Next idea (→)"
-                disabled={id === 44}
+                disabled={id === ideas.length}
                 onClick={() => selectIdea(id + 1)}
               >
                 <Icon name="next" size={18} />
@@ -381,7 +412,7 @@ export default function Lab({ initialId, initialTime }) {
               <p>{current.description}</p>
             </div>
             <div className="lb-tools">
-              <p className="lb-try">{current.tryIt}</p>
+              {current.tryIt && <p className="lb-try">{current.tryIt}</p>}
               <Controls
                 key={id}
                 id={id}
@@ -390,7 +421,7 @@ export default function Lab({ initialId, initialTime }) {
                 player={player}
                 selectIdea={selectIdea}
               />
-              {(id <= 14 || id === 18) && (
+              {(isArtwork(id) || id === 18) && (
                 <details key={id + "-format"} className="lb-design">
                   <summary>{id === 18 ? "Typeface, tempo and format" : "Credits and format"}</summary>
                   <div className="ab-workflow">
@@ -414,8 +445,8 @@ export default function Lab({ initialId, initialTime }) {
                         </label>
                       </>
                     )}
-                    <ApplyKit patch={patch} />
-                    <FaceChoice config={config} patch={patch} />
+                    {!worldFor(id) && <ApplyKit patch={patch} />}
+                    {!worldFor(id) && <FaceChoice config={config} patch={patch} />}
                     <TempoStepper value={config.bpm} onChange={(bpm) => patch({ bpm })} />
                     <KeyPicker value={config.key} onChange={(key) => patch({ key })} />
                     <div className="wf-grid" role="group" aria-label="Frame shape">
@@ -437,12 +468,12 @@ export default function Lab({ initialId, initialTime }) {
             {![30, 31, 35, 36, 41, 42].includes(id) && (
               <div className="lb-save">
                 <button
-                  disabled={player.recording}
+                  disabled={player.recording || art.loading}
                   onClick={() => player.exportStill(pad(id) + " " + current.name + ".png")}
                 >
                   Save still
                 </button>
-                <button disabled={player.recording} onClick={recordStudy}>
+                <button disabled={player.recording || art.loading} onClick={recordStudy}>
                   Record up to 8s
                 </button>
               </div>
@@ -453,7 +484,7 @@ export default function Lab({ initialId, initialTime }) {
                 {player.recording && <button onClick={player.cancelRecording}>Cancel recording</button>}
               </div>
             )}
-            <p className="lb-scope">{current.scope}</p>
+            {current.scope && <p className="lb-scope">{current.scope}</p>}
             <div className="lb-review">
               <label htmlFor="lab-note">Your note</label>
               <textarea
@@ -475,7 +506,9 @@ export default function Lab({ initialId, initialTime }) {
             </div>
           </div>
           <div className="lb-vote" role="group" aria-label="Your decision">
-            <span aria-live="polite">{count} / 44 reviewed</span>
+            <span aria-live="polite">
+              {count} / {ideas.length} reviewed
+            </span>
             <div>
               {decisions.map((v) => (
                 <button
@@ -503,7 +536,7 @@ export default function Lab({ initialId, initialTime }) {
           <div className="lb-dialog-head">
             <div>
               <small>Afterbounce / Idea lab</small>
-              <h2 id="lb-catalog-heading">Browse the studies</h2>
+              <h2 id="lb-catalog-heading">Presets and studies</h2>
             </div>
             <button aria-label="Close idea index" onClick={() => dialog.current.close()}>
               <Icon name="close" />
@@ -513,7 +546,7 @@ export default function Lab({ initialId, initialTime }) {
             <input
               type="search"
               aria-label="Search ideas"
-              placeholder="Search 44 ideas"
+              placeholder="Search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -533,7 +566,7 @@ export default function Lab({ initialId, initialTime }) {
                 list.length > 0 && (
                   <section key={g.name}>
                     <h3>{g.name}</h3>
-                    <div className="lb-items">
+                    <div className={worldFor(g.first) ? "lb-items lb-posters" : "lb-items"}>
                       {list.map((i) => (
                         <a
                           key={i.id}
@@ -546,7 +579,12 @@ export default function Lab({ initialId, initialTime }) {
                           }}
                         >
                           <small>{pad(i.id)}</small>
-                          {i.id <= 14 && browsing && <Thumb config={initialConfig(i.id)} />}
+                          {isArtwork(i.id) && browsing && (
+                            <Thumb
+                              config={initialConfig(i.id)}
+                              aspect={worldFor(i.id) ? "9:16" : "1:1"}
+                            />
+                          )}
                           <span>{i.name}</span>
                           {rows[i.id]?.vote && <em>{rows[i.id].vote}</em>}
                         </a>
