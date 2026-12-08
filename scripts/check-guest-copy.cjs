@@ -49,7 +49,8 @@ async function seedGuest(page, origin) {
   const first = await checkedBody(page, origin + "/demo/audio/original");
   const second = await checkedBody(page, origin + "/demo/audio/revision");
   const third = Buffer.from(second);
-  for (let n = 44; n + 1 < third.length; n += 2)
+  const {offset,size}=require("./qa-pcm.cjs").dataChunk(third);
+  for (let n = offset; n + 1 < offset+size; n += 2)
     third.writeInt16LE(Math.round(third.readInt16LE(n) * 0.7), n);
   const hashes = [first, second, third].map(digest);
   assert.equal(new Set(hashes).size, 3);

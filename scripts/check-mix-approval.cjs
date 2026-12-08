@@ -83,7 +83,7 @@ async function check(page, origin) {
   await button(approval, "Remove approval").waitFor();
   assert.equal(new URL(page.url()).searchParams.get("mix"), first);
 
-  await page.locator(".version-strip").getByRole("button").first().click();
+  await page.getByRole("group", {name:"Mix history"}).getByRole("button",{name:/Latest/}).click();
   assert.equal(new URL(page.url()).searchParams.get("mix"), second);
   await button(approval, "Approve this mix instead").click();
   await button(approval, "Remove approval").waitFor();
@@ -92,9 +92,10 @@ async function check(page, origin) {
   assert.equal(new URL(page.url()).searchParams.get("mix"), second);
 
   // A one-second print cannot audition an older note at 0:02.
-  const shortPrint = Buffer.from(revisedAudio.subarray(0, 44 + revisedAudio.readUInt32LE(28)));
+  const {offset}=require("./qa-pcm.cjs").dataChunk(revisedAudio);
+  const shortPrint = Buffer.from(revisedAudio.subarray(0, offset + revisedAudio.readUInt32LE(28)));
   shortPrint.writeUInt32LE(shortPrint.length - 8, 4);
-  shortPrint.writeUInt32LE(shortPrint.length - 44, 40);
+  shortPrint.writeUInt32LE(shortPrint.length - offset, offset - 4);
   const third = await upload(page, shortPrint, true);
   assert.notEqual(third, second);
   const history = page.getByRole("group", { name: "Mix history" });
