@@ -557,3 +557,12 @@
   .producer-track-sheet[data-layout="list"] .sheet-note-actions { column-gap: 6px; }
   .producer-track-sheet[data-layout="list"] .sheet-audition { padding-inline-end: 0; }
 }
+
+@media (max-width: 420px) {
+  .producer-track-sheet .sheet-note-actions:has(.sheet-audition) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; column-gap: 3px;
+  }
+  .producer-track-sheet .sheet-note-actions .sheet-audition {
+    min-width: 0; white-space: normal; gap: 3px; padding-inline: 0;
+  }
+}
