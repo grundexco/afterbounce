@@ -20,6 +20,10 @@ import {
   unit,
 } from "./look-tools.mjs";
 
+// Review keys are permanent, even when the scene behind a key evolves.
+const refinedLooks = new Set([1, 5, 8, 9, 10, 14, 66, 67, 68, 69, 71, 73, 74, 76, 77, 78, 79, 80, 81, 83]);
+const subduedEdges = new Set([8, 66, 67, 68, 73]);
+
 const editions = [
   [stacked, "#162994", "#ff6948"],
   [needle, "#eee7d7", "#13704e"],
@@ -68,6 +72,7 @@ export function drawLabLook(ctx, frame) {
     attack: unit(frame.attack) * intensity,
     gesture: unit(frame.gesture ?? 0.5),
     intensity,
+    motionTime: frame.reducedMotion ? 0 : frame.time || 0,
     waveAt: (t) => ((sample(frame.wave, t, 128) - 128) / 128) * intensity,
   };
   ctx.save();
@@ -76,49 +81,105 @@ export function drawLabLook(ctx, frame) {
     rect(ctx, 0, 0, f.w, f.h, paper);
     if (worldFor(frame.look)) drawWorld(ctx, f);
     else draw(ctx, f);
-    grain(ctx, f.w, f.h, [2, 4, 10, 12].includes(frame.look) ? 0.092 : 0.045);
+    const refined = refinedLooks.has(frame.look);
+    if (refined) lensEdges(ctx, f, subduedEdges.has(frame.look));
+    grain(
+      ctx,
+      f.w,
+      f.h,
+      refined ? 0.064 + f.treble * 0.04 : [2, 4, 12].includes(frame.look) ? 0.092 : 0.045,
+      refined ? Math.floor(f.motionTime * 14) : 0,
+    );
   } finally {
     ctx.restore();
   }
 }
 
-function stacked(c, f) {
-  const { w, h, fg, accent, paper, bass, attack, mid } = f;
-  const x = 0.09 * w,
-    width = 0.76 * w;
-  segment(c, x, 0.11 * h, x + width, 0.11 * h, fg, 2);
-  for (let i = 0; i < 156; i++) {
-    const t = i / 155,
-      level = sample(f.peaks, t);
-    const height = Math.max(2, h * 0.075 * level * level);
-    rect(c, x + width * t, 0.175 * h - height / 2, width / 210, height, t < f.progress ? accent : fg);
-  }
-  segment(c, x + f.progress * width, 0.125 * h, x + f.progress * width, 0.226 * h, accent, 3);
-  headline(c, f, x, 0.32 * h, width, Math.min(195, 0.16 * h), fg);
-  byline(c, f, x, 0.44 * h, width, fg);
-  for (let i = 0; i <= 12; i++) {
-    const y = h * (0.489 + i * 0.025);
-    segment(c, 0, y, w, y, mix(paper, fg, 0.23), 0.8);
-  }
-  const y = 0.64 * h;
-  const half = h * 0.12 * (0.35 + f.gesture * 0.88);
-  const woven = f.lookMode === "woven";
-  for (let n = 0; n < (woven ? 17 : 5); n++) {
-    const v = n / (woven ? 16 : 4) - 0.5;
-    c.strokeStyle = Math.abs(v) < 0.02 ? fg : mix(paper, accent, 0.94 - Math.abs(v) * 0.45);
-    c.lineWidth = Math.abs(v) < 0.02 ? 5 : 2;
+function lensEdges(c, f, subtle) {
+  const { w, h, accent, bass, treble, attack, motionTime } = f;
+  const exposure = subtle ? 0.55 : 1;
+  glow(c, w * 0.22, h * 0.08, w * 0.47, h * 0.16, accent, exposure * (0.035 + treble * 0.09));
+  glow(c, w * 0.98, h * 0.85, w * 0.23, h * 0.38, accent, exposure * (0.06 + bass * 0.08));
+  const bend = w * (0.025 + bass * 0.019);
+  const offset = 1 + treble * 5;
+  const colors = ["#f3768b", "#8fe6f6"];
+  c.save();
+  c.globalAlpha = exposure * (0.09 + treble * 0.083 + attack * 0.067);
+  c.lineWidth = 1.25;
+  for (const [i, ink] of colors.entries()) {
     c.beginPath();
-    for (let j = 0; j <= 204; j++) {
-      const t = j / 204,
-        u = (t - 0.5) * 2;
-      const env = Math.exp(-u * u * (6 - 3 * bass));
-      const shape = Math.sin(u * 13 + v * (woven ? 7 : 0.6) + bass * 0.7);
-      const value = shape * (0.34 + 0.77 * bass + attack * 0.33) + f.waveAt(t) * 0.54 + v * mid;
-      c.lineTo(t * w, y + half * env * value);
-    }
+    const left = (i === 0 ? -offset : offset) + Math.sin(motionTime * 1.3) * treble * 3;
+    c.moveTo(left, -h * 0.11);
+    c.bezierCurveTo(left + bend, h * 0.22, left + bend, h * 0.72, left, h * 1.1);
+    c.moveTo(w - left, -h * 0.11);
+    c.bezierCurveTo(w - left - bend, h * 0.22, w - left - bend, h * 0.72, w - left, h * 1.1);
+    c.strokeStyle = ink;
     c.stroke();
   }
-  disc(c, 0.5 * w, y, 6 + attack * 18, accent, fg, 1.5);
+  c.restore();
+}
+
+function stacked(c, f) {
+  const { w, h, fg, accent, paper, bass, attack, mid, treble, motionTime } = f;
+  const left = w * 0.085;
+  const width = w * 0.83;
+  const center = h * 0.59;
+  const woven = f.lookMode !== "single";
+  const count = woven ? 11 : 1;
+  const height = h * (0.14 + f.gesture * 0.095);
+  const positions = Array.from({ length: count }, (_, strand) => {
+    const phase = ((strand + 0.5) / count) * TAU;
+    return Array.from({ length: 100 }, (_, column) => {
+      const u = column / 99;
+      const angle = phase + u * (5.5 + f.gesture * 3.8) + motionTime * 0.85;
+      const envelope = 0.3 + Math.sin(Math.PI * u) * (0.53 + bass * 0.34);
+      const twist = Math.sin(angle + Math.sin(u * 13 - motionTime) * mid * 0.66);
+      return {
+        y: center + height * envelope * twist + height * f.waveAt(u) * 0.28,
+        depth: Math.cos(angle),
+      };
+    });
+  });
+  glow(c, w / 2, center, w * 0.63, height * 1.9, accent, 0.14 + bass * 0.13);
+  // Group short fiber segments by depth. Rear fibers are painted first at crossings.
+  const steps = 10;
+  const paths = typeof Path2D === "function" ? Array.from({ length: steps }, () => new Path2D()) : null;
+  const inks = Array.from({ length: steps }, (_, i) => {
+    const light = i / (steps - 1);
+    return mix(mix(paper, accent, 0.55 + light * 0.43), fg, light * 0.14);
+  });
+  for (const strand of positions) {
+    for (let column = 1; column < strand.length; column++) {
+      const point = strand[column];
+      const depth = Math.round(((point.depth + 1) / 2) * (steps - 1));
+      const x = left + (width * column) / 99;
+      const previousY = strand[column - 1].y;
+      if (paths) {
+        paths[depth].moveTo(x - width / 99, previousY);
+        paths[depth].lineTo(x + 0.5, point.y);
+      } else {
+        segment(c, x - width / 99, previousY, x + 0.5, point.y, inks[depth], 2 + depth * 0.55);
+      }
+    }
+  }
+  if (paths) {
+    for (const [i, path] of paths.entries()) {
+      c.strokeStyle = inks[i];
+      c.lineWidth = 2 + i * (0.54 + treble * 0.08);
+      c.stroke(path);
+    }
+  }
+  const marker = left + width * f.progress;
+  segment(c, marker, center - height * 1.23, marker, center + height * 1.23, fg, 1.5);
+  disc(c, marker, center, 4 + attack * 9, accent, fg, 1.3);
+  for (let i = 0; i < 104; i++) {
+    const u = i / 103;
+    const level = sample(f.peaks, u);
+    const bar = 2 + h * 0.048 * level;
+    rect(c, left + width * u, h * 0.86 - bar / 2, width / 183, bar, u <= f.progress ? accent : fg);
+  }
+  headline(c, f, left, h * 0.18, width, h * 0.15, fg);
+  byline(c, f, left, h * 0.302, width, fg);
 }
 
 function needle(c, f) {
@@ -231,36 +292,59 @@ function threads(c, f) {
 }
 
 function orbit(c, f) {
-  const { w, h, fg, accent, bass, mid, treble, attack } = f;
-  const x = 0.505 * w,
-    y = 0.466 * h,
-    radius = Math.min(0.344 * w, 0.21 * h) * (0.83 + 0.25 * bass);
-  glow(c, x, y, radius * 1.52, radius * 1.46, accent, 0.14 + 0.14 * bass);
-  const tilt = (f.gesture - 0.5) * 1.7 + 0.14 * mid;
+  const { w, h, fg, accent, bass, mid, treble, attack, motionTime: t } = f;
+  const x = w * 0.5;
+  const y = h * 0.49;
+  const radius = Math.min(w * 0.335, h * 0.235);
+  glow(c, x, y, radius * 2, radius * 1.8, accent, 0.17 + bass * 0.22);
   c.save();
   c.translate(x, y);
-  c.rotate(tilt);
-  for (let i = 0; i < 44; i++) {
-    const t = i / 44,
-      angle = t * TAU;
-    const width = radius * (0.05 + 0.87 * Math.abs(Math.sin(angle * 0.5)));
+  disc(c, 0, 0, radius, "#0c0d19", accent, 1.8);
+  c.save();
+  c.clip();
+  for (let i = -9; i <= 9; i++) {
+    const lat = i / 10;
+    const rx = radius * Math.sqrt(1 - lat * lat);
+    const py = radius * lat;
+    const twist = Math.sin(i * 0.3 + t * 0.9) * (17 + mid * 41);
     c.beginPath();
-    c.ellipse(0, 0, width, radius, 0.13 * Math.sin(angle * 4 + mid) + treble * 0.24, 0, TAU);
-    c.strokeStyle = accent;
-    c.globalAlpha = 0.23 + 0.56 * t;
-    c.lineWidth = 0.8 + attack * 1.4;
+    c.moveTo(-rx, py);
+    c.bezierCurveTo(-rx * 0.34, py + twist, rx * 0.34, py - twist * 0.8, rx, py);
+    c.strokeStyle = mix(accent, fg, 0.17 + treble * 0.26);
+    c.globalAlpha = 0.43 + mid * 0.26;
+    c.lineWidth = 1.8;
     c.stroke();
   }
   c.globalAlpha = 1;
-  disc(c, 0, 0, radius, null, accent, 2);
-  segment(c, -w, 0, w, 0, accent, 1);
-  glow(c, 0, 0, radius * (0.54 + attack), radius * (0.06 + 0.4 * attack), accent, 0.96);
-  glow(c, 0, 0, radius * (0.26 + attack), radius * 0.03, fg, 0.97);
-  disc(c, 0, 0, 4 + 14 * attack, fg);
-  disc(c, -radius * 1.16, 0, radius * 0.12, null, accent, 2);
+  for (let j = 0; j < 9; j++) {
+    const phase = t * 0.98 + j * Math.PI / 9;
+    c.beginPath();
+    c.ellipse(0, 0, Math.max(2, radius * Math.abs(Math.cos(phase))), radius, f.gesture - 0.2, 0, TAU);
+    c.strokeStyle = accent + "99";
+    c.lineWidth = 1.7 + bass;
+    c.stroke();
+  }
+  glow(c, radius * 0.14 * Math.sin(t), 0, radius * (0.35 + bass), radius * 0.16, accent, 0.84);
   c.restore();
-  headline(c, f, 0.47 * w, 0.175 * h, 0.74 * w, 0.111 * h, fg, "center", "manrope");
-  byline(c, f, 0.09 * w, 0.76 * h, 0.76 * w, fg);
+  for (let j = 0; j < 3; j++) {
+    const angle = t * (j + 1) * 0.43 + j * 0.68;
+    const span = radius * (1.24 + j * 0.18 + bass * 0.16);
+    c.beginPath();
+    c.ellipse(0, 0, span, span * 0.29, angle, 0, TAU);
+    c.strokeStyle = j === 1 ? fg + "99" : accent + "b0";
+    c.lineWidth = 1.8 + attack * 1.5;
+    c.stroke();
+    const pos = angle * 2.3 + j;
+    const px = Math.cos(pos) * span;
+    const py = Math.sin(pos) * span * 0.29;
+    const qx = px * Math.cos(angle) - py * Math.sin(angle);
+    const qy = px * Math.sin(angle) + py * Math.cos(angle);
+    glow(c, qx, qy, 23 + 27 * attack, 23 + 27 * attack, accent, 0.79);
+    disc(c, qx, qy, 4 + attack * 4, fg);
+  }
+  c.restore();
+  headline(c, f, w * 0.5, h * 0.165, w * 0.81, h * 0.11, fg, "center", "audiowide");
+  byline(c, f, w * 0.095, h * 0.819, w * 0.81, fg);
 }
 
 function seam(c, f) {
@@ -358,64 +442,43 @@ function consoleDesk(c, f) {
 }
 
 function sleeve(c, f) {
-  const { w, h, fg, accent, bass, mid, attack } = f;
-  const x = w * 0.47,
-    y = h * 0.494;
-  const radius = Math.min(0.437 * w, 0.24 * h);
-  const angle = (f.gesture - 0.5) * TAU + mid * 0.34;
-  glow(c, x + 22, y + 28, radius * 1.25, radius * 1.24, "#17151b", 0.62);
-  disc(c, x, y, radius, "#17161b", "#15151a", 3);
+  const { w, h, fg, accent, bass, treble, motionTime } = f;
+  const x = w * 0.5;
+  const y = h * 0.49;
+  const radius = Math.min(w * 0.427, h * 0.286);
+  const rotation = motionTime * (TAU * 33.33 / 60);
+  glow(c, x + 12, y + 19, radius * 1.27, radius * 1.27, "#17151b", 0.48);
+  disc(c, x, y, radius, "#141318", "#070608", 3);
   c.save();
   c.clip();
-  for (let i = 0; i < 4; i++) {
-    const a = angle + (i * TAU) / 4;
-    c.save();
-    c.translate(x, y);
-    c.rotate(a);
-    const beam = gradient(c, 0, -radius * 0.5, 0, radius * 0.5, [
-      [0, "#fffdf100"],
-      [0.37, accent + "66"],
-      [0.49, "#d2f7ebbb"],
-      [0.6, "#ac95fd99"],
-      [1, "#ffffff00"],
-    ]);
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(radius, -radius * 0.53);
-    c.lineTo(radius, radius * 0.53);
-    c.closePath();
-    c.globalAlpha = (i % 2 === 0 ? 0.88 : 0.33) + attack * 0.11;
-    c.fillStyle = beam;
-    c.fill();
-    c.restore();
-  }
-  for (let i = 0; i < 65; i++) {
-    disc(c, x, y, radius * (0.382 + 0.0094 * i), null, i % 7 === 0 ? "#fcfff64a" : "#00000052", 1.2);
+  c.translate(x, y);
+  c.rotate((f.gesture - 0.5) * Math.PI);
+  const beam = gradient(c, 0, -radius, 0, radius, [
+    [0, "#ffffff00"], [0.4, "#ffffff00"], [0.5, "#fff1d467"], [0.6, "#ffffff00"], [1, "#ffffff00"],
+  ]);
+  rect(c, -radius, -radius, radius * 2, radius * 2, beam, 0.72 + treble * 0.25);
+  for (let i = 0; i < 58; i++) {
+    const groove = radius * (0.397 + 0.0103 * i);
+    disc(c, 0, 0, groove, null, i % 9 === 0 ? "#fff9ee42" : "#00000072", 1);
   }
   c.restore();
-  disc(c, x, y, radius * 0.356, accent, "#fff5cb", 2);
   c.save();
+  c.translate(x, y);
+  c.rotate(rotation);
+  const r = radius * 0.355;
+  disc(c, 0, 0, r, accent, "#fff5cb", 2);
   c.clip();
-  const labelSize = 0.72 * radius;
-  if (!material(c, f.materialImage, x - labelSize / 2, y - labelSize / 2, labelSize, labelSize)) {
-    for (let i = 0; i < 12; i++) {
-      const a = (i * TAU) / 12,
-        r = radius * (0.22 + bass * 0.052);
-      segment(
-        c,
-        x + Math.cos(a) * 0.09 * radius,
-        y + Math.sin(a) * 0.09 * radius,
-        x + Math.cos(a) * r,
-        y + Math.sin(a) * r,
-        contrast(accent),
-        4,
-      );
-    }
+  if (!material(c, f.materialImage, -r, -r, 2 * r, 2 * r)) {
+    rect(c, -r, -r * 0.23, 2 * r, r * 0.46, "#1a161d");
+    segment(c, -r, -r * 0.27, r, -r * 0.27, "#f8dfbc", 2);
+    segment(c, -r, r * 0.27, r, r * 0.27, "#f8dfbc", 2);
+    disc(c, -r * 0.39, -r * 0.55, r * 0.13, "#f8dfbc");
   }
   c.restore();
-  disc(c, x, y, radius * 0.04, "#141415", "#eee5ce", 1.4);
-  headline(c, f, 0.086 * w, 0.172 * h, 0.77 * w, 0.105 * h, fg, "left", "manrope");
-  byline(c, f, 0.086 * w, 0.774 * h, 0.77 * w, fg);
+  disc(c, x, y, radius * 0.036, "#151216", "#a29a8d", 1.2);
+  glow(c, x, y - radius * 0.8, radius * 0.29, radius * 0.047, "#fff5ca", 0.38 + bass * 0.25);
+  headline(c, f, w * 0.095, h * 0.134, w * 0.81, h * 0.098, fg, "left", "manrope");
+  byline(c, f, w * 0.095, h * 0.857, w * 0.81, fg);
 }
 
 // Shape the entire line before bending the glass. Slicing the finished lettering
@@ -441,11 +504,13 @@ function phosphor(block, width, accent) {
 }
 
 function tube(c, f) {
-  const { w, h, paper, bass, attack } = f;
+  const { w, h, paper, bass, attack, mid, treble, motionTime } = f;
   const accent = f.lookMode === "amber" ? "#ffbf5f" : f.accent;
   const x = w * 0.47,
     y = h * 0.437;
-  const bend = (f.gesture - 0.4) * 0.15 + 0.03 * bass;
+  const bend = (f.gesture - 0.36) * 0.062 + 0.017 * bass;
+  const sweep = (motionTime * 0.25 + 0.08) % 1;
+  const tear = Math.floor(motionTime * 7);
   const face = f.font || "barlow";
   const title = face === "bodoni" ? f.title : f.title.toUpperCase();
   const block = typeset(c, title, w * 0.736, Math.min(0.31 * h, 320), face, 2);
@@ -463,8 +528,9 @@ function tube(c, f) {
       const dx = ((i + pitch / 2) / type.width) * 2 - 1;
       const width = Math.min(pitch, type.width - i);
       const height = type.height * (1 + 0.2 * dx * dx * f.gesture);
-      const left = x - type.width / 2 + i;
-      const top = y - height / 2 + dx * dx * bend * h;
+      const twitch = Math.sin(dx * 18 + motionTime * 3) * mid * 9;
+      const left = x - type.width / 2 + i + twitch;
+      const top = y - height / 2 + dx * dx * bend * h + Math.sin(dx * 9 - motionTime * 2) * bass * 13;
       c.globalAlpha = 0.26;
       c.drawImage(type, i, 0, width, type.height, left + 4 + attack * 12, top + 2, width + 0.3, height);
       c.globalAlpha = 1;
@@ -473,7 +539,17 @@ function tube(c, f) {
   } else {
     headline(c, f, x, y, w * 0.736, Math.min(0.31 * h, 320), accent, "center", face);
   }
+  if (type && attack > 0.13) {
+    for (let band = 0; band < 7; band++) {
+      const py = Math.floor(noise(tear * 31 + band) * (type.height - 4));
+      const shift = (noise(tear + band * 83) - 0.5) * (30 + 142 * attack);
+      c.globalAlpha = 0.45 + attack * 0.45;
+      c.drawImage(type, 0, py, type.width, 4, x - type.width / 2 + shift, y - type.height / 2 + py, type.width, 4);
+    }
+    c.globalAlpha = 1;
+  }
   byline(c, f, 0.113 * w, 0.718 * h, 0.734 * w, accent);
+  rect(c, 0, h * sweep, w, h * 0.016, accent, 0.11 + treble * 0.24);
   for (let i = 0; i < w; i += 4) rect(c, i, 0, 1, h, "#0e1226", 0.42);
   for (let i = 0; i < h; i += 6) rect(c, 0, i, w, 1.4, "#0b1013", 0.39);
   glow(c, 0.29 * w, 0.09 * h, 0.41 * w, 0.09 * h, "#d9ffff", 0.15);
@@ -501,37 +577,70 @@ function dotsFor(image, columns, rows) {
   return values;
 }
 
+let printLettering;
+function printMask(c, f, columns, rows, pitch) {
+  if (typeof document === "undefined" || !f.title) return null;
+  const spec = typeset(c, f.title.toUpperCase(), f.w * 0.84, f.h * 0.31, f.font || "anton", 2);
+  if (printLettering?.spec === spec && printLettering.columns === columns && printLettering.rows === rows) {
+    return printLettering.mask;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = columns;
+  canvas.height = rows;
+  const ink = canvas.getContext("2d", { willReadFrequently: true });
+  ink.scale(1 / pitch, 1 / pitch);
+  ink.font = spec.font;
+  ink.fillStyle = "#000";
+  ink.textAlign = "center";
+  ink.textBaseline = "middle";
+  for (const [i, line] of spec.lines.entries()) {
+    ink.fillText(line, f.w * 0.5, f.h * 0.49 + (i - (spec.lines.length - 1) / 2) * spec.size);
+  }
+  const mask = ink.getImageData(0, 0, columns, rows).data;
+  printLettering = { spec, columns, rows, mask };
+  return mask;
+}
+
 function duotone(c, f) {
-  const { w, h, paper, accent, fg, mid, attack } = f;
-  const top = h * 0.27,
-    height = h * 0.418;
-  const edge = w * (0.14 + 0.67 * f.gesture + 0.08 * attack);
-  const pitch = Math.max(w, height) / 64;
-  const horizontal = Math.ceil(w / pitch);
-  const vertical = Math.ceil(height / pitch);
-  const map = dotsFor(f.materialImage, horizontal, vertical);
-  c.save();
-  c.beginPath();
-  c.rect(0, top, w, height);
-  c.clip();
-  for (let row = 0; row < vertical; row++) {
-    const y = top + row * pitch;
-    const cut = edge + pitch * (noise(row) * 2.6 + Math.sin(0.25 * row + mid) * 2);
-    rect(c, 0, y, cut, pitch + 1, accent);
-    for (let col = 0; col < horizontal; col++) {
+  const { w, h, paper, accent, fg, mid, bass, attack, motionTime: t } = f;
+  const pitch = Math.max(w / 74, h / 103);
+  const columns = Math.ceil(w / pitch);
+  const rows = Math.ceil(h / pitch);
+  const map = dotsFor(f.materialImage, columns, rows);
+  const mask = printMask(c, f, columns, rows, pitch);
+  const edge = w * (0.2 + 0.61 * f.gesture);
+  // Print overlapping circles in two passes rather than flushing a fill for every dot.
+  const plates = typeof Path2D === "function" ? [new Path2D(), new Path2D(), new Path2D()] : null;
+  const inks = [paper, accent, fg];
+  for (let row = 0; row < rows; row++) {
+    const y = (row + 0.5) * pitch;
+    const v = y / h;
+    const cut = edge + pitch * (noise(row) * 2.4 + Math.sin(v * 19 - t * 1.8) * (3 + mid * 7));
+    rect(c, 0, y - pitch / 2, cut, pitch + 0.5, accent);
+    for (let col = 0; col < columns; col++) {
       const x = (col + 0.5) * pitch;
-      const u = col / horizontal - 0.5,
-        v = row / vertical - 0.5;
-      const intensity = map
-        ? map[row * horizontal + col]
-        : 0.5 + 0.49 * Math.sin(53 * Math.hypot(u, v) + Math.sin(9 * u + mid) * 4);
-      const radius = pitch * (0.04 + 0.63 * intensity);
-      if (radius > 1) disc(c, x, y + pitch / 2, radius, x > cut ? accent : paper);
+      const u = x / w;
+      const index = row * columns + col;
+      const letter = mask && mask[index * 4 + 3] > 72;
+      const tone = map
+        ? map[index]
+        : 0.48 + 0.42 * Math.sin(34 * Math.hypot(u - 0.44, v - 0.46) - t * 2.4 + Math.cos(u * 10 + v * 6) * (1.4 + mid * 3));
+      const r = pitch * (letter ? 0.49 : 0.07 + tone * 0.39 + bass * 0.07);
+      const px = x + (letter ? 0 : Math.sin(v * 31 - t * 3) * pitch * attack * 0.86);
+      const ink = letter ? (x > cut ? 2 : 0) : x > cut ? 1 : 0;
+      if (plates) {
+        plates[ink].moveTo(px + r, y);
+        plates[ink].arc(px, y, r, 0, TAU);
+      } else disc(c, px, y, r, inks[ink]);
     }
   }
-  c.restore();
-  headline(c, f, 0.081 * w, 0.175 * h, 0.771 * w, 0.13 * h, fg);
-  byline(c, f, 0.081 * w, 0.745 * h, 0.771 * w, fg, "right");
+  if (plates) for (const [i, color] of inks.entries()) {
+    c.fillStyle = color;
+    c.fill(plates[i]);
+  }
+  if (!mask) headline(c, f, w / 2, h * 0.49, w * 0.82, h * 0.28, fg, "center");
+  rect(c, w * 0.069, h * 0.804, w * 0.862, h * 0.095, paper);
+  byline(c, f, w * 0.095, h * 0.849, w * 0.81, fg);
 }
 
 function cells(c, f) {
@@ -704,9 +813,10 @@ function pixelSea(c, f) {
     y = horizon - 0.82 * r;
   glow(c, x, y, r * 1.8, r * 1.6, accent, 0.56);
   for (let j = 0; j < 44; j++) {
-    const px = w * noise(j),
-      py = horizon * noise(j + 118);
-    rect(c, px, py, step, step, fg, 0.32 + noise(j + 80) * 0.54);
+    const px = ((w * noise(j) + f.motionTime * (6 + j / 8)) % w);
+    const py = horizon * noise(j + 118);
+    const light = 0.38 + 0.3 * Math.sin(j + f.motionTime * 2) + f.treble * 0.3;
+    rect(c, Math.floor(px / step) * step, Math.floor(py / step) * step, step, step, fg, light);
   }
   // Quantized vertical bands suggest a curved chrome surface.
   const colors = [
@@ -731,12 +841,22 @@ function pixelSea(c, f) {
       rect(c, x + i * step, y + j * step, step + 0.4, step + 0.4, shine ? "#fffedd" : colors[index]);
     }
   }
+  for (let layer = 0; layer < 2; layer++) {
+    const tile = step * (4 + 2 * layer);
+    const scroll = Math.floor(f.motionTime * (2 + layer));
+    const ink = layer ? "#1e204b" : "#49467c";
+    for (let i = 0; i * tile < w; i++) {
+      const peak = (Math.sin((i + scroll) * 0.21) + 1) * 3;
+      const height = tile * Math.floor(1 + peak + noise(i + scroll + layer * 51) * 4 + bass * 3);
+      rect(c, i * tile, horizon - height, tile + 1, height, ink);
+    }
+  }
   rect(c, 0, horizon, w, h - horizon, paper);
   for (let i = 0; i < 70; i++) {
     const v = i / 70,
       py = horizon + Math.floor((v * v * (h - horizon)) / step) * step;
     const broken = f.lookMode === "broken";
-    const center = x + step * Math.floor((noise(i) - 0.5) * (broken ? 24 : 7) + f.waveAt(v) * 10);
+    const center = x + step * Math.floor((noise(i) - 0.5) * (broken ? 24 : 7) + f.waveAt(v) * 10 + Math.sin(f.motionTime * 3 - i * 0.25) * (1 + mid * 6));
     const length = step * Math.round((r / step) * (1.7 - 0.87 * v) * (0.31 + 0.69 * noise(i + 21)));
     rect(
       c,
@@ -749,7 +869,7 @@ function pixelSea(c, f) {
     );
     rect(c, noise(i + 184) * w, py, step * (2 + noise(i + 71) * 11), step, "#5c67bd", 0.4);
   }
-  headline(c, f, 0.47 * w, 0.178 * h, 0.744 * w, 0.125 * h, fg, "center", "barlow");
+  headline(c, f, 0.47 * w, 0.178 * h, 0.744 * w, 0.125 * h, fg, "center", "silkscreen");
   rect(
     c,
     0,

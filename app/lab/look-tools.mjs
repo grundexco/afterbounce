@@ -162,7 +162,8 @@ export function byline(ctx, f, x, y, width, color, align = "left") {
 // Grain is generated once at a small fixed size. Do not read back or process
 // the live poster's pixels, even when a motion photo is present.
 let texture;
-export function grain(ctx, w, h, opacity) {
+const grainPatterns = new WeakMap();
+export function grain(ctx, w, h, opacity, frame = 0) {
   if (!ctx.createPattern || typeof document === "undefined") return;
   if (!texture) {
     texture = document.createElement("canvas");
@@ -176,5 +177,13 @@ export function grain(ctx, w, h, opacity) {
     }
     context.putImageData(pixels, 0, 0);
   }
-  rect(ctx, 0, 0, w, h, ctx.createPattern(texture, "repeat"), opacity);
+  if (!grainPatterns.has(ctx)) grainPatterns.set(ctx, ctx.createPattern(texture, "repeat"));
+  const pattern = grainPatterns.get(ctx);
+  if (!pattern) return;
+  const x = (frame * 37) % 160;
+  const y = (frame * 59) % 160;
+  ctx.save();
+  ctx.translate(x, y);
+  rect(ctx, -x, -y, w, h, pattern, opacity);
+  ctx.restore();
 }

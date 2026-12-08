@@ -65,8 +65,21 @@ export function title(c, f, x, y, width, height, ink, shadow, depth = 0, angle =
   label(c, f.lettering, 0, 0, width, height, ink, f.font, "center", 2);
   c.restore();
 }
-export function credits(c, f, x, y, width, ink, size = 32) {
+export function credits(c, f, x, y, width, ink, size = 32, compact = false) {
   const split = f.artist && f.metadata;
+  if (compact && split) {
+    const face = typeset(c, f.artist, width * 0.62, size, f.font, 1);
+    const meta = typeset(c, f.metadata, width * 0.35, size, f.font, 1);
+    c.font = face.font;
+    const artistWidth = Math.min(width * 0.62, c.measureText(f.artist).width);
+    c.font = meta.font;
+    const metaWidth = Math.min(width * 0.35, c.measureText(f.metadata).width);
+    const gap = Math.min(width * 0.07, size * 1.55);
+    const left = x - (artistWidth + gap + metaWidth) / 2;
+    label(c, f.artist, left + artistWidth / 2, y, width * 0.62, size, ink, f.font);
+    label(c, f.metadata, left + artistWidth + gap + metaWidth / 2, y, width * 0.35, size, ink, f.font);
+    return;
+  }
   label(
     c,
     f.artist,

@@ -1,7 +1,7 @@
 // Four panels per sheet. Camera scenes follow the game on the final sheet.
 export function artIndexFor(id) {
-  if (id >= 65 && id <= 78) return id - 65;
-  if (id === 83 || id === 84) return 14 + id - 83;
+  if ([65, 69, 70, 72, 74, 75, 76, 77, 78].includes(id)) return id - 65;
+  if (id === 84) return 15;
   return -1;
 }
 
@@ -154,19 +154,19 @@ export const worlds = [
     "Lily hour",
     "bodoni",
     "Ripple size",
-    "An Impressionist pond. Green and lilac reflections break around each note.",
+    "Light breaks across an estuary as reeds bend and reflections ripple with the mix.",
   ],
   [
     "Wheat & stars",
     "caveat",
     "Wind",
-    "Oil-painted night. The treble scatters stars and bass sends gusts through the wheat.",
+    "Amber dunes drift beneath a meteor shower. Bass shifts the ridges and high notes sharpen the trails.",
   ],
   [
     "Broken chords",
     "bricolage",
     "Facet spread",
-    "A Cubist still life. The strings vibrate across planes of cut paper.",
+    "Hand-cut paper pieces drift apart and realign as the mix opens up.",
   ],
   [
     "Infrared",
@@ -184,7 +184,7 @@ export const worlds = [
     "Split light",
     "manrope",
     "Prism spread",
-    "A glass doorway on the sea. The spectrum fans out into the dusk.",
+    "Spectral halos circle a beveled glass tile, refracting on each hit.",
   ],
   [
     "Family archive",
@@ -196,7 +196,7 @@ export const worlds = [
     "Sky candy",
     "shrikhand",
     "Star trail",
-    "A pop fantasy above the clouds. Comets draw long tails across the sky.",
+    "A candy-colored planet and its title sit inside a field of drifting clouds and comets.",
   ],
   [
     "Dust carnival",
@@ -226,7 +226,7 @@ export const worlds = [
     "Save point",
     "silkscreen",
     "Jump height",
-    "A 16-bit forest stage. The beat sends a tiny traveler leaping over the ruins.",
+    "A grounded pixel traveler hops on transients while the waterfall and landing particles respond.",
   ],
   [
     "Channel zero",
@@ -256,7 +256,7 @@ export const worlds = [
     "Flash memory",
     "silkscreen",
     "Flash bloom",
-    "A Y2K pocket digicam. Silver discs catch the flash through a low-resolution viewfinder.",
+    "A photographed click-wheel player puts your artwork on its tiny LCD.",
   ],
   [
     "Last exposure",

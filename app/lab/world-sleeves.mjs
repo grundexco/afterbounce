@@ -1,11 +1,17 @@
-import { TAU, disc, segment, glow, rect, noise } from "./look-tools.mjs";
-import { oval, star, polygon, paint, title, credits, waveTitle } from "./world-tools.mjs";
+import { TAU, disc, segment, glow, rect, noise, gradient } from "./look-tools.mjs";
+import { oval, star, polygon, paint, title, credits, waveTitle, sky } from "./world-tools.mjs";
 import { plate, shade } from "./world-paintings.mjs";
 const { sin, cos } = Math;
 
 export function infrared(c, f) {
   const { w, h, t, bass, treble, mid, gesture, attack } = f;
+  const zoom = 1 + attack * 0.026;
+  c.save();
+  c.translate(w / 2, h / 2);
+  c.scale(zoom, zoom);
+  c.translate(-w / 2, -h / 2);
   plate(c, f, 0.446);
+  c.restore();
   const x = w * 0.482,
     y = h * 0.445,
     size = Math.min(w, h);
@@ -37,6 +43,16 @@ export function infrared(c, f) {
       "#ff7ca8",
       1 + 3 * noise(i),
     );
+  }
+  for (let lane = 0; lane < 5; lane++) {
+    c.beginPath();
+    const height = h * (0.14 + lane * 0.15);
+    for (let i = 0; i <= 38; i++) {
+      const u = i / 38;
+      const ripple = sin(u * 15 - t * (1.4 + lane * 0.4)) * (14 + bass * 22) + f.waveAt(u) * 29;
+      c.lineTo(w * u, height + ripple);
+    }
+    paint(c, null, lane % 2 ? "#fa6c7888" : "#c574ff73", 1.8 + attack * 3.5);
   }
   c.restore();
   const curve = (u) => -cos(Math.PI * 2 * u) * (9 + mid * 17);
@@ -91,48 +107,35 @@ export function fever(c, f) {
 }
 
 export function prism(c, f) {
-  const { w, h, t, mid, bass, attack, gesture } = f;
-  const { X, Y } = plate(c, f, 0.45);
-  const x = X(282),
-    y = Y(313),
-    sea = Y(515);
-  const colors = ["#ff314d", "#ff803f", "#ffe266", "#89fba0", "#22d6ff", "#315fff", "#b06bf8"];
+  const { w, h, t, bass, mid, treble, attack, gesture } = f;
+  const size = Math.min(w, h);
+  const x = w * 0.5;
+  const y = h * 0.483;
+  sky(c, f, ["#131932", "#24274c", "#351d45", "#131329"]);
+  const colors = ["#fb6988", "#f5ba78", "#bfecaa", "#7fe5ef", "#a9a8f7"];
   c.save();
   c.globalCompositeOperation = "screen";
-  const beam = y + sin(t * 0.82) * h * 0.036;
-  segment(c, 0, beam + h * 0.084, x, beam, "#ffe6c4", 3 + bass * 10);
-  for (let j = 0; j < 7; j++) {
-    const fan = (j - 3) * (0.012 + 0.055 * gesture + 0.037 * mid);
-    const end = beam + h * (fan - 0.07);
-    const band = 5 + 13 * bass + 7 * attack;
-    polygon(
-      c,
-      [
-        [x, beam],
-        [w, end - band],
-        [w, end + band],
-      ],
-      colors[j] + "bb",
-    );
-    for (let i = 0; i < 22; i++) {
-      const u = noise(i + 33 * j);
-      const px = x + (w - x) * u + sin(i + t * 2) * 15;
-      rect(
-        c,
-        px,
-        sea + (h - sea) * noise(j * 55 + i),
-        5 + (1 - u) * 27,
-        1 + 4 * mid,
-        colors[j],
-        0.35 + 0.35 * sin(i + t),
-      );
+  for (let band = 0; band < 5; band++) {
+    const skew = (band - 2) * size * (0.018 + gesture * 0.034);
+    const orbit = size * (0.07 + band * 0.047 + bass * 0.047);
+    for (const side of [-1, 1]) {
+      const angle = side * (0.14 + (band + 1) * 0.052) + sin(t * 0.7 + band) * 0.09;
+      oval(c, x + side * size * 0.095, y + skew, orbit * 1.18, orbit * 0.57, angle, null, colors[band] + "9d", 2 + mid * 4);
+      const ray = size * (0.28 + band * 0.024);
+      segment(c, x + side * orbit, y + skew, x + side * ray * 1.51, y + 1.9 * skew + f.waveAt((band + 1) / 6) * 24, colors[band] + "67", 1.4 + attack * 6);
     }
   }
-  glow(c, x, beam, 91 + 189 * bass, 115 + 142 * attack, "#fff0cf", 0.38 + 0.53 * bass);
+  glow(c, x, y, size * (0.2 + attack * 0.18), size * (0.15 + treble * 0.24), "#e2b8fd", 0.34 + attack * 0.34);
   c.restore();
-  shade(c, f, 0.48, 1, "#070a1af1");
-  title(c, f, w * 0.474, h * 0.677, w * 0.784, h * 0.125, "#fff3d8");
-  credits(c, f, w * 0.474, h * 0.782, w * 0.71, "#fff1dd", 26);
+  c.save();
+  c.translate(x, y);
+  c.rotate(0.42 + sin(t * 0.45) * 0.24);
+  const r = size * (0.067 + bass * 0.029);
+  polygon(c, [[-r, -r], [r * 0.52, -r], [r, -r * 0.52], [r, r], [-r * 0.52, r], [-r, r * 0.52]], "#7e96bba3", "#fbdeff", 3);
+  segment(c, -r, -r * 0.21, r, -r * 0.21, "#ffe2fd", 3 + treble * 6);
+  c.restore();
+  title(c, f, x, h * 0.169, w * 0.84, h * 0.125, "#ffd7ea");
+  credits(c, f, x, h * 0.791, w * 0.69, "#b5caf6", 29);
 }
 
 export function archive(c, f) {
@@ -188,54 +191,77 @@ export function archive(c, f) {
 }
 
 export function candy(c, f) {
-  const { w, h, bass, t, treble, gesture, attack } = f;
-  const { X, Y } = plate(c, f, 0.42);
-  const x = X(177),
-    y = Y(302);
-  glow(c, x, y, w * (0.29 + bass * 0.33), h * 0.326, "#ff7045", 0.18 + 0.45 * bass);
-  for (let i = 0; i < 48; i++) {
-    const u = (noise(i) + t * (0.09 + 0.17 * noise(i + 41))) % 1;
-    const px = w * (1.24 - u * 1.48),
-      py = h * (noise(i + 701) * 0.814 - 0.18 + u * 0.582);
-    const len = (18 + gesture * 197) * noise(i + 13) * (0.49 + attack + treble);
-    const color = ["#fff583", "#ffeced", "#94ffff"][i % 3];
-    if (i % 3 === 0) segment(c, px, py, px + len, py - len * 0.66, color, 3 + gesture * 3);
-    star(c, px, py, (5 + 18 * noise(96 + i)) * (0.64 + treble + attack), 4, 0.169, color, i % 2 ? 0 : t);
+  const { w, h, t, bass, treble, mid, gesture, attack } = f;
+  const size = Math.min(w, h);
+  const x = w * 0.5;
+  const y = h * 0.47;
+  sky(c, f, ["#24164d", "#56368f", "#ed7da3", "#ffd6a0", "#5844a5"]);
+  for (let layer = 0; layer < 3; layer++) {
+    for (let i = 0; i < 12; i++) {
+      const u = ((i + t * (0.24 + layer * 0.68)) % 12) / 12;
+      const radius = size * (0.053 + noise(i + layer * 22) * 0.071);
+      const py = h * (0.25 + layer * 0.274) + sin(u * TAU * 2 + t * 2) * (11 + bass * 22);
+      const px = w * (-0.13 + 1.26 * u);
+      oval(c, px, py, radius * 1.42, radius * 0.34, -0.28, ["#945ca9bd", "#ffadc7a4", "#f9e0ab94"][layer]);
+    }
   }
-  const y0 = h * 0.611;
-  const bend = (u) => sin(u * Math.PI) * (-25 - 24 * bass);
-  for (const [shift, ink] of [
-    [18, "#450f74"],
-    [10, "#ff1968"],
-    [5, "#4d1b69"],
-    [0, "#fff18b"],
-  ])
-    waveTitle(c, f, w * 0.472, y0 + shift, w * 0.838, h * 0.229, ink, bend);
-  oval(c, w * 0.48, h * 0.751, w * 0.38, h * 0.041, 0, "#561067", "#ffc2fa", 5);
-  credits(c, f, w * 0.48, h * 0.751, w * 0.641, "#fffbcc", 30);
+  for (let i = 0; i < 32; i++) {
+    const u = (noise(i) + t * (0.071 + noise(i + 72) * 0.13)) % 1;
+    const px = w * u;
+    const py = h * (0.071 + 0.81 * noise(i + 88));
+    const radius = 3 + noise(i + 6) * (9 + treble * 15);
+    if (i % 4 === 0) segment(c, px, py, px - (29 + attack * 104), py + 0.7 * (16 + attack * 82), "#fcf1c7aa", 2);
+    star(c, px, py, radius, 4, 0.25, "#fff0b2", t * 0.26 + i);
+  }
+  const radius = Math.min(size * 0.386, h * 0.324);
+  for (let band = 0; band < 3; band++) {
+    const span = radius * (1.17 + band * 0.04 + mid * 0.09);
+    oval(c, x, y, span, span * (0.39 + gesture * 0.17), -0.23 - band * 0.17 + sin(t + band) * 0.064, null, "#d9b8ffb1", 1.8 + attack * 2);
+  }
+  disc(c, x, y, radius, gradient(c, x - radius, y - radius, x + radius, y + radius, [[0, "#6a40ae"], [0.6, "#492182"], [1, "#26124f"]]), "#ffddf7", 4);
+  title(c, f, x, y - radius * 0.083, radius * 1.53, radius * 0.86, "#fff2cf", "#d969aa", 3);
+  credits(c, f, x, y + radius * 0.46, radius * 1.46, "#ffddf5", 29);
 }
 
 export function carnival(c, f) {
   const { w, h, t, bass, treble, gesture, mid, attack } = f;
+  c.save();
+  const bump = 1 + attack * 0.024;
+  c.translate(w / 2, h * 0.49);
+  c.scale(bump, bump);
+  c.rotate(sin(t * 1.65) * attack * 0.016);
+  c.translate(-w / 2, -h * 0.49);
   const { X, Y, scale } = plate(c, f, 0.387);
   const cx = X(289),
     cy = Y(291);
   c.save();
   c.globalCompositeOperation = "screen";
   for (let i = 0; i < 20; i++) {
-    const a = (i * TAU) / 20;
+    const a = (i * TAU) / 20 + t * (0.36 + gesture * 0.18);
     const px = cx + scale * (166 * cos(a) - 43 + 24 * sin(a)),
       py = cy + scale * (209 * sin(a) + 28 * cos(a));
     const on = 0.5 + 0.5 * cos(4 * a - t * 6.4);
     c.globalAlpha = 0.18 + 0.79 * on;
     segment(c, cx, cy, px, py, "#fc2353", 1.4 + mid * 5);
     const size = (0.42 + gesture * 0.88) * (24 + 56 * bass);
-    glow(c, px, py, size, size, "#ff1445", 0.86);
+    if (i % 4 === 0) glow(c, px, py, size, size, "#ff1445", 0.86);
     disc(c, px, py, 3 + 7 * treble, "#fff7d6");
   }
   c.globalAlpha = 1;
   glow(c, cx, cy, 52 + attack * 182, 61 + bass * 106, "#ffe78c", 0.61);
   glow(c, X(331), Y(82), 157 + 98 * bass, 180, "#55fa50", 0.17 + 0.28 * mid);
+  if (attack > 0.18) {
+    const seed = Math.floor(t * 6);
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const x = cx + side * w * (0.16 + i * 0.043 + noise(seed + i + side * 12) * 0.069);
+        c.lineTo(x, cy + h * (-0.34 + i * 0.051));
+      }
+      paint(c, null, "#ffd6f5", 2 + attack * 5);
+    }
+  }
+  c.restore();
   c.restore();
   shade(c, f, 0.504, 1, "#0f0311f7");
   title(c, f, w * 0.48, h * 0.676, w * 0.797, h * 0.169, "#ffe7b5", "#60172a", 5, -0.036);
@@ -268,8 +294,14 @@ export function windshield(c, f) {
 }
 
 export function rodeo(c, f) {
-  const { w, h, bass, t, gesture, mid, attack } = f;
+  const { w, h, bass, treble, t, gesture, mid, attack } = f;
   plate(c, f, 0.474);
+  for (let i = 0; i < 32; i++) {
+    const u = (noise(i + 154) + t * (0.035 + noise(i) * 0.055)) % 1;
+    const x = u * w;
+    const y = h * (0.09 + noise(i + 41) * 0.8) + sin(t * 2 + i) * 10;
+    rect(c, x, y, 2 + treble * 4, 1 + attack * 3, "#fff4c9", 0.21 + treble * 0.43);
+  }
   c.save();
   c.lineCap = "round";
   for (let j = 0; j < 2; j++) {
@@ -278,8 +310,9 @@ export function rodeo(c, f) {
     c.beginPath();
     for (let i = 0; i <= 170; i++) {
       const a = (i * TAU) / 170;
-      const r = 1 + 0.042 * sin(a * 9 + t * 2) + 0.069 * bass + 0.086 * gesture;
-      c.lineTo(w * (0.49 + cos(a) * (0.373 + 0.011 * j) * r), h * (0.461 + sin(a) * 0.304 * r));
+      const r = 1 + (0.032 + treble * 0.035) * sin(a * 9 + t * 2) + 0.069 * bass + 0.086 * gesture;
+      const slip = sin(t * 2.2 + a * 3) * mid * 16;
+      c.lineTo(w * (0.49 + cos(a) * (0.373 + 0.011 * j) * r), h * (0.461 + sin(a) * 0.304 * r) + slip);
     }
     paint(c, null, j ? "#ffedb7" : "#c6503a", j ? 4 : 7);
   }
@@ -326,5 +359,5 @@ export function rodeo(c, f) {
     "#ffe3b4",
     (u) => -sin(Math.PI * u) * (0.018 * h + mid * 8),
   );
-  credits(c, f, w * 0.478, h * 0.773, w * 0.65, "#ffd197", 28);
+  credits(c, f, w * 0.478, h * 0.773, w * 0.65, "#ffd197", 28, true);
 }

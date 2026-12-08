@@ -1,11 +1,17 @@
-import { TAU, disc, segment, gradient, glow, rect, noise, mix, label, typeset } from "./look-tools.mjs";
+import { TAU, disc, segment, gradient, glow, rect, noise, mix, label, typeset, material } from "./look-tools.mjs";
 import { sky, star, oval, polygon, paint, title, credits, waveTitle } from "./world-tools.mjs";
 import { plate, shade } from "./world-paintings.mjs";
 const { sin, cos } = Math;
 
 export function meadow(c, f) {
   const { w, h, t, bass, treble, mid, gesture, attack } = f;
-  plate(c, f, 0.41);
+  const shift = 0.021 * sin(t * 0.38) + f.waveAt(0.34) * 0.012;
+  plate(c, f, 0.41, [-w * (0.035 + shift), -h * 0.031, 1.07 * w, 1.062 * h]);
+  for (let layer = 0; layer < 6; layer++) {
+    const x = w * (0.19 + layer * 0.126 + sin(t * 0.29 + layer) * 0.041);
+    const shade = 0.07 + treble * 0.12 + sin(t * 0.25 + layer) * 0.034;
+    oval(c, x, h * 0.37, w * 0.028, h * 0.59, 0.47 + attack * 0.035, "#fff0ca" + Math.round(shade * 255).toString(16).padStart(2, "0"));
+  }
   glow(c, w * 0.687, h * 0.127, w * (0.322 + bass * 0.446), h * 0.462, "#fffeca", 0.28 + 0.54 * bass);
   for (let i = 0; i < 85; i++) {
     const x = ((noise(i) + t * (0.009 + 0.025 * noise(i + 402))) % 1) * w;
@@ -17,7 +23,8 @@ export function meadow(c, f) {
     const x = noise(i + 80) * w,
       alt = noise(42 + i);
     const y = h * (1 - 0.14 * alt - gesture * 0.18 * noise(27 + i));
-    const lean = w * (0.08 * sin(t * 1.6 + i * 0.23) + 0.044 * mid + 0.007 * treble);
+    const ripple = sin(t * 1.7 - x / w * 14);
+    const lean = w * (0.061 * ripple + ripple * bass * 0.047 + 0.03 * mid + 0.007 * treble);
     c.beginPath();
     c.moveTo(x, h);
     c.quadraticCurveTo(x, h * 0.91, x + lean, y);
@@ -72,9 +79,9 @@ export function savePoint(c, f) {
     rect(c, Math.round(x / 6) * 6, Math.round(y / 6) * 6, 6, 6, "#d3fcff", 0.24 + 0.72 * treble);
   }
   for (let i = 0; i < 60; i++) {
-    const x = X(182 + noise(i) * 46),
-      y = Y(293 + ((i * 73 + t * 290) % 236));
-    rect(c, x, y, 4, 7 + treble * 22, "#c5ffffa0");
+    const x = X(182 + noise(i) * 46) + Math.round(f.waveAt((i % 20) / 19) * 3) * 3;
+    const y = Y(293 + ((i * 73 + t * (170 + bass * 138)) % 236));
+    rect(c, x, y, 4, 7 + treble * 22, i % 3 ? "#c5ffffa0" : "#85f1ffca");
   }
   for (let j = 0; j < Math.ceil(w / 32); j++) {
     rect(c, j * 32, ground, 32, 68, "#293342");
@@ -83,15 +90,22 @@ export function savePoint(c, f) {
     rect(c, j * 32, ground + 10, 24, 11, "#30853f");
     rect(c, j * 32 + 7, ground + 24, 16, 9, "#938a7b");
   }
-  const px = Math.round((w * 0.33 + w * 0.102 * sin(t * 1.83)) / tile) * tile;
-  const py = Math.max(
-    0.35 * h,
-    ground - traveler.length * tile - 3 - tile * Math.round((3 + gesture * 21) * (bass + 0.46 * attack)),
-  );
+  const px = Math.round((w * 0.335 + w * 0.112 * sin(t * 1.49)) / tile) * tile;
+  const hit = Math.max(0, attack - 0.09);
+  const jump = Math.round((4 + gesture * 8) * hit ** 1.12);
+  const py = ground - traveler.length * tile - tile * jump;
+  oval(c, px + tile * 5, ground + 2, tile * (5 - Math.min(2.5, jump * 0.18)), 5, 0, "#151f28bb");
+  for (let i = 0; i < 14; i++) {
+    const u = (noise(i + 9) + t * (0.25 + bass * 0.11)) % 1;
+    const direction = i % 2 ? -1 : 1;
+    const x = px + tile * 5 + direction * u * (48 + hit * 139);
+    const y = ground - sin(u * Math.PI) * (14 + hit * 68);
+    rect(c, Math.round(x / 5) * 5, Math.round(y / 5) * 5, 5, 5, "#e2fb97", (1 - u) * (0.27 + hit * 0.66));
+  }
   for (const [row, str] of traveler.entries())
     for (let j = 0; j < str.length; j++) {
       if (str[j] === ".") continue;
-      const x = px + j * tile + (row === 11 ? (j < 5 ? -1 : 1) * tile * Math.round(sin(t * 14)) : 0);
+      const x = px + j * tile + (row >= 10 && jump === 0 ? (j < 5 ? -1 : 1) * tile * Math.round(sin(t * 13)) : 0);
       rect(
         c,
         x,
@@ -115,22 +129,29 @@ export function savePoint(c, f) {
 }
 
 export function channel(c, f) {
-  const { w, h, t, attack, bass, mid, gesture } = f;
+  const { w, h, t, attack, bass, mid, treble, gesture } = f;
   const inks = ["#e9e6d4", "#ffe72b", "#1ec3dc", "#44bb68", "#c7339d", "#dd3736", "#334caf"];
   rect(c, 0, 0, w, h, "#090a11");
   c.save();
   c.beginPath();
   c.roundRect(w * 0.032, h * 0.04, w * 0.936, h * 0.92, 67);
   c.clip();
-  const roll = (t * 0.32 + 0.1) % 1;
+  const roll = (t * 0.135 + 0.1) % 1;
+  const interference = attack ** 2;
+  const tick = Math.floor(t * 11);
+  const tearCount = 4;
+  const tears = Array.from({ length: tearCount }, (_, i) => ({
+    row: (noise(tick * 37 + i) * 0.86 + 0.07),
+    push: (noise(tick + i * 341) - 0.5) * w * 0.25 * interference,
+  }));
   for (let i = 0; i < 87; i++) {
     const v = i / 86,
       dist = Math.abs(v - roll);
     const dx =
       (v - 0.5) ** 2 * 56 +
-      sin(v * 41 + t * 4) * 4 +
-      noise(i + Math.floor(t * 9)) * attack * 44 +
-      Math.exp(-dist * 49) * gesture * 144;
+      sin(v * 28 + t * 1.07) * (1.4 + mid * 2) +
+      tears.reduce((shift, tear) => shift + (Math.abs(v - tear.row) < 0.024 ? tear.push : 0), 0) +
+      Math.exp(-dist * 46) * gesture * (12 + 103 * interference);
     const y = (i * h) / 86;
     for (let j = -1; j < 8; j++) rect(c, (w * j) / 7 + dx, y, w / 7 + 1, h / 86 + 1, inks[(j + 7) % 7]);
   }
@@ -138,10 +159,10 @@ export function channel(c, f) {
     rect(c, (w * j) / 9, h * 0.691, w / 9 + 1, h * 0.285, mix("#04070e", "#ecebd6", j / 8));
   rect(c, 0, h * 0.326, w, h * 0.327, "#090913");
   c.save();
-  c.translate(0, Math.sin(t * 5) * bass * 16);
+  c.translate((noise(tick) - 0.5) * 25 * interference, sin(t * 1.11) * bass * 4);
   for (const [offset, color] of [
-    [-4 - attack * 24, "#4bfffa"],
-    [5 + attack * 32, "#f01768"],
+    [-3 - interference * 30, "#4bfffa"],
+    [4 + interference * 37, "#f01768"],
     [0, "#f6ffe3"],
   ]) {
     waveTitle(
@@ -152,13 +173,13 @@ export function channel(c, f) {
       w * 0.764,
       h * 0.224,
       color,
-      (u) => 13 * cos(u * TAU) + gesture * sin(t * 4 + u * 11) * mid * 19,
+      (u) => 8 * cos(u * TAU) + gesture * sin(t * 1.38 + u * 10) * mid * 7 + (u > 0.4 && u < 0.61 ? interference * 16 : 0),
     );
   }
   credits(c, f, w * 0.474, h * 0.594, w * 0.722, "#dbfef4", 40);
   c.restore();
-  for (let j = 0; j < 80; j++) {
-    const phase = noise(j + Math.floor(t * 21));
+  for (let j = 0; j < 38; j++) {
+    const phase = noise(j + tick);
     rect(
       c,
       w * noise(j),
@@ -166,17 +187,20 @@ export function channel(c, f) {
       24 + phase * w * 0.33,
       1 + phase * 5,
       "#fcfff7",
-      0.16 + 0.43 * attack,
+      0.08 + 0.32 * treble + 0.42 * interference,
     );
   }
   for (let y = 0; y < h; y += 6) rect(c, 0, y, w, 2, "#030919", 0.44);
-  glow(c, w * 0.25, h * 0.086, w * 0.387, h * 0.105, "#ffffff", 0.28);
+  glow(c, w * 0.25, h * 0.086, w * 0.387, h * 0.105, "#ffffff", 0.17 + treble * 0.13);
+  for (const tear of tears) {
+    rect(c, Math.min(0, tear.push), tear.row * h, w + Math.abs(tear.push), 2 + 12 * interference, "#fff4d5", interference * 0.7);
+  }
   c.restore();
 }
 
 const alphabet = "0123456789ABCDEF:./*+=_-";
 export function terminal(c, f) {
-  const { w, h, t, bass, treble, gesture, attack } = f;
+  const { w, h, t, bass, mid, treble, gesture, attack } = f;
   rect(c, 0, 0, w, h, "#010e0a");
   glow(c, w * 0.463, h * 0.59, w * 0.771, h * 0.57, "#096936", 0.21 + 0.42 * bass);
   const green = "#79ffa4";
@@ -185,11 +209,11 @@ export function terminal(c, f) {
   c.textAlign = "left";
   for (let i = 0; i < 38; i++) {
     if (!f.lettering) break;
-    const y = (i * 29 + t * 48) % h;
+    const y = (i * 29 + t * (23 + mid * 19)) % h;
     let text = "";
     for (let j = 0; j < 62; j++)
       text += alphabet[Math.floor(noise(i * 102 + j + Math.floor(t * 5)) * alphabet.length)];
-    c.fillStyle = i % 5 ? "#0d4929" : "#116634";
+    c.fillStyle = i % 5 ? "#0d4929" : mix("#116634", green, treble * 0.46);
     c.fillText(text, w * 0.04, y, w * 0.916);
   }
   rect(c, 0, h * 0.096, w, h * 0.246, "#001209", 0.93);
@@ -210,15 +234,23 @@ export function terminal(c, f) {
     }
     paint(c, null, mix("#095b31", green, u), 1.4 + attack * 3);
   }
-  for (let i = 0; i < 24; i++)
-    rect(c, w * 0.892, h * (0.104 + i * 0.009), w * 0.042, 4, i / 24 < bass ? green : "#234735");
+  for (const [channel, level] of [bass, mid, treble, attack].entries()) {
+    const x = w * (0.085 + channel * 0.214);
+    const energy = Math.round(level * 12);
+    for (let bar = 0; bar < 12; bar++) {
+      rect(c, x + w * bar * 0.014, h * 0.39, w * 0.009, 6, bar < energy ? green : "#1b472f");
+    }
+    rect(c, x + (t * (0.1 + channel * 0.03) % 1) * w * 0.175, h * 0.411, 7, 5, "#d7ffad", 0.45 + attack * 0.55);
+  }
+  const cursor = Math.floor(t * 2) % 2;
+  if (cursor) rect(c, w * 0.885, h * 0.276, 9, 15, green, 0.45 + treble * 0.55);
   for (let j = 0; j < h; j += 5) rect(c, 0, j, w, 1, "#001609", 0.48);
 }
 
 export function plaza(c, f) {
   const { w, h, t, bass, mid, gesture, attack } = f;
-  sky(c, f, ["#4723a2", "#fc7adb", "#ffac9b", "#b766cd", "#220c65"]);
-  const end = h * 0.56,
+  sky(c, f, ["#1b174a", "#b170b6", "#e1a4a1", "#853fb1", "#211244"]);
+  const end = h * (0.555 - 0.018 * attack),
     x = w * 0.5;
   glow(c, x, end, w * 0.56, h * 0.42, "#ffe5e6", 0.55);
   rect(c, 0, end, w, h - end, "#572097");
@@ -228,7 +260,7 @@ export function plaza(c, f) {
     segment(c, 0, end + (h - end) * phase ** 2, w, end + (h - end) * phase ** 2, "#e786ff", 2);
   }
   for (let j = 10; j >= 1; j--) {
-    const distance = ((11 - j + t * 0.66) % 10) / 10;
+    const distance = ((11 - j + t * 0.79) % 10) / 10;
     const q = 0.07 + distance ** 2;
     for (const side of [-1, 1]) {
       const px = x + side * w * (0.097 + q * (0.49 + gesture * 0.302)),
@@ -267,6 +299,12 @@ export function plaza(c, f) {
       [1, "#ffc7db"],
     ]),
   );
+  for (let ring = 0; ring < 5; ring++) {
+    const u = (ring / 5 + t * 0.35) % 1;
+    const drift = r * (1.23 + u * 1.86 + bass * 0.42);
+    oval(c, x, y, drift * 0.8, drift, -0.095 + sin(t * 0.8) * 0.095, null, "#9efff5" + Math.round((1 - u) * 155).toString(16).padStart(2, "0"), 1.4 + attack * 4 * (1 - u));
+    oval(c, x, end + u * h * 0.33, drift, drift * 0.085, 0, null, "#ffacf272", 1.2 + mid * 2);
+  }
   for (let side of [-1, 1])
     segment(
       c,
@@ -387,70 +425,62 @@ export function consoleMenu(c, f) {
   disc(c, w * (0.102 + 0.714 * f.progress), h * 0.703, 7 + attack * 6, "#ffffff");
 }
 
-export function digicam(c, f) {
-  const { w, h, t, mid, bass, gesture, attack } = f;
-  const silver = gradient(c, 0, 0, w, 0, [
-    [0, "#686e76"],
-    [0.072, "#fafbfa"],
-    [0.26, "#b1b9c9"],
-    [0.764, "#e7ebf5"],
-    [1, "#7d7d90"],
-  ]);
-  rect(c, 0, 0, w, h, silver);
-  const x = w * 0.048,
-    y = h * 0.105,
-    width = w * 0.904,
-    height = h * 0.712;
-  c.beginPath();
-  c.roundRect(x - 12, y - 12, width + 24, height + 24, 19);
-  paint(c, "#121316", "#565c66", 7);
-  const { X, Y } = plate(c, f, 0.49, [x, y, width, height]);
-  c.save();
-  c.beginPath();
-  c.rect(x, y, width, height);
-  c.clip();
-  for (const [px, py] of [
-    [73, 114],
-    [452, 670],
-    [75, 532],
-    [232, 289],
-  ]) {
-    const r = 26 + gesture * 35 + attack * 120;
-    glow(c, X(px), Y(py), r * 1.9, r * 1.9, "#fff3d9", 0.14 + 0.78 * bass);
-    star(c, X(px), Y(py), r, 4, 0.083, "#fffeea", t * 0.41);
+export function musicPlayer(c, f) {
+  const { w, h, t, bass, mid, treble, gesture, attack } = f;
+  sky(c, f, ["#101523", "#24213c", "#3d3851", "#141625"]);
+  const size = Math.min(w, h);
+  const deviceH = Math.min(h * 0.60, size * 0.93);
+  const deviceW = deviceH * 0.638;
+  const x = (w - deviceW) / 2;
+  const y = h * 0.435 - deviceH / 2 + sin(t * 1.4) * 3;
+  const rim = 8 + 28 * attack + gesture * 12;
+  glow(c, x + deviceW * 0.5, y + deviceH * 0.55, deviceW * 0.89 + rim, deviceH * 0.61, "#8ce3fd", 0.31 + bass * 0.33);
+  for (let bar = 0; bar < 42; bar++) {
+    const u = bar / 41;
+    const height = (12 + f.waveAt(u) ** 2 * 118 + mid * (23 + 29 * noise(bar))) * (0.69 + 0.31 * sin(t * 3 + bar * 0.25));
+    rect(c, w * (0.11 + 0.78 * u), h * 0.655 - height / 2, w * 0.008, height, bar % 4 ? "#7e91efaa" : "#ffb2dcac", 0.31 + treble * 0.64);
   }
-  rect(c, x, y, width, height, "#ffeeff", attack * 0.29);
-  const size = 48 + mid * 68,
-    cx = w * 0.48,
-    cy = h * 0.413;
-  for (const a of [-1, 1])
-    for (const b of [-1, 1]) {
-      const sx = cx + size * a,
-        sy = cy + size * b;
-      segment(c, sx, sy, sx - 21 * a, sy, "#fff", 4);
-      segment(c, sx, sy, sx, sy - 21 * b, "#fff", 4);
+  c.save();
+  c.translate(x, y);
+  c.scale(deviceW / 171, deviceH / 285);
+  // Outline, and LCD corner positions, measured against the resized photograph.
+  c.beginPath();
+  c.moveTo(14, 0);
+  c.quadraticCurveTo(26, -2, 38, 2);
+  c.lineTo(158, 14);
+  c.quadraticCurveTo(170, 17, 170, 32);
+  c.lineTo(160, 266);
+  c.quadraticCurveTo(158, 284, 147, 284);
+  c.lineTo(16, 283);
+  c.quadraticCurveTo(-2, 283, 0, 265);
+  c.lineTo(10, 20);
+  c.quadraticCurveTo(11, 6, 14, 0);
+  c.clip();
+  if (f.artwork) c.drawImage(f.artwork, 42, 98, 171, 285, 0, 0, 171, 285);
+  else {
+    rect(c, 0, 0, 171, 285, "#151819");
+    disc(c, 86, 201, 49, "#b0b9c5");
+    disc(c, 86, 201, 17, "#22252a");
+  }
+  c.save();
+  polygon(c, [[26, 13], [155, 30], [151, 132], [21, 117]], "#141e29");
+  c.clip();
+  c.transform(1, 0.121, -0.037, 1, 26, 13);
+  if (!material(c, f.materialImage, 0, 0, 131, 105)) {
+    rect(c, 0, 0, 131, 105, gradient(c, 0, 0, 131, 105, [[0, "#0f2538"], [0.5, "#3f6684"], [1, "#90678d"]]));
+    for (let i = 0; i < 8; i++) {
+      const radius = 7 + 6 * i + bass * 7;
+      oval(c, 65, 49, radius, radius * 0.38, (i * 0.31 + t * 0.49) % TAU, null, "#d6edff88", 0.7 + treble);
     }
-  c.strokeStyle = "#fff";
-  c.lineWidth = 3;
-  c.strokeRect(x + 23, y + 26, 58, 23);
-  for (let i = 0; i < 4; i++) rect(c, x + 27 + 13 * i, y + 30, 10, 15, "#c4ff62");
-  for (let i = 0; i < height; i += 4) rect(c, x, y + i, width, 1, "#150925", 0.19);
-  rect(c, x, y + 0.707 * height, width, 0.293 * height, "#16071db0");
-  title(c, f, w * 0.481, y + height * 0.811, width * 0.881, height * 0.15, "#fffaff", "#241329", 3);
-  credits(c, f, w * 0.478, y + height * 0.938, width * 0.851, "#ffcd5a", 23);
+  }
+  for (let px = 0; px < 131; px += 3) rect(c, px, 0, 0.35, 105, "#141b28", 0.23);
+  for (let py = 1; py < 105; py += 2) rect(c, 0, py, 131, 0.32, "#0b121d", 0.22);
+  rect(c, 6, 94, 118, 3, "#d6eef970");
+  rect(c, 6, 94, 118 * f.progress, 3, "#e6fdff");
   c.restore();
-  for (let i = 0; i < 5; i++) disc(c, w * 0.093 + 15 * i, h * 0.91, 4, "#3d4252");
-  disc(c, w * 0.802, h * 0.906, 41, "#7c818a", "#f7f8fd", 3);
-  disc(c, w * 0.802, h * 0.906, 32, silver, "#2a2d33", 2);
-  polygon(
-    c,
-    [
-      [w * 0.802 - 9, h * 0.906 - 14],
-      [w * 0.802 + 13, h * 0.906],
-      [w * 0.802 - 9, h * 0.906 + 14],
-    ],
-    "#343440",
-  );
+  c.restore();
+  title(c, f, w / 2, h * 0.823, w * 0.84, h * 0.133, "#f4f5ff", "#d190bf", 3);
+  credits(c, f, w / 2, h * 0.929, w * 0.70, "#d5ddff", 26);
 }
 
 export function negative(c, f) {

@@ -49,8 +49,8 @@ const directions = [
   ],
   [
     "Reflective record sleeve",
-    "A reflection sweeps across the grooves of a record.",
-    "Move the light or choose an image for the center label.",
+    "A record spins beneath a fixed light.",
+    "Move the light or choose an image for the spinning center label.",
     "An original illustrated record with a replaceable label.",
   ],
   [
@@ -61,8 +61,8 @@ const directions = [
   ],
   [
     "Two-ink print",
-    "A torn edge moves across a two-color print.",
-    "Slide the edge, then try a high-contrast photo.",
+    "Two inks fill the frame, and the title is set in the dots.",
+    "Move the ink boundary or try a high-contrast photo.",
     "A local image becomes a two-ink halftone.",
   ],
   [
@@ -100,7 +100,7 @@ export const looks = directions.map(([name, description, tryIt, scope], index) =
 }));
 
 const variations = {
-  1: ["Single trace", "Woven ribbon", "woven"],
+  1: ["Woven ribbon", "Single trace", "single"],
   3: ["Expose as it plays", "Whole print", "proof"],
   6: ["Single beam", "Light fan", "fan"],
   9: ["Green phosphor", "Amber phosphor", "amber"],
@@ -168,7 +168,7 @@ function PhotoControl({ config, patch, id }) {
   return (
     <>
       <label className="look-upload">
-        {id === 8 ? "Record label image" : "Photo or artwork"}
+        {id === 8 ? "Record label image" : id === 83 ? "Player screen image" : "Photo or artwork"}
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} />
       </label>
       {config.materialImage && (
@@ -234,7 +234,13 @@ export default function LookControls({ id, config, patch }) {
           />
         </label>
       )}
-      {[8, 10, 12, 13].includes(id) && <PhotoControl key={id} config={config} patch={patch} id={id} />}
+      {[8, 10, 12, 13, 83].includes(id) && <PhotoControl key={id} config={config} patch={patch} id={id} />}
+      {id === 83 && (
+        <small>
+          <a href="https://commons.wikimedia.org/wiki/File:Black_Ipod_5g.jpg">iPod photo by Bbatsell</a>,{" "}
+          <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a>. Cut out and screen composited.
+        </small>
+      )}
     </div>
   );
 }

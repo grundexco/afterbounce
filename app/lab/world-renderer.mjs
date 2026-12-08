@@ -6,7 +6,7 @@ import {
   terminal,
   plaza,
   consoleMenu,
-  digicam,
+  musicPlayer,
   negative,
 } from "./world-screens.mjs";
 import {
@@ -64,7 +64,7 @@ const scenes = {
   80: terminal,
   81: plaza,
   82: consoleMenu,
-  83: digicam,
+  83: musicPlayer,
   84: negative,
 };
 

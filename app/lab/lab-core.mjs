@@ -42,7 +42,9 @@ export function initialConfig(id) {
     gesture: 0.5,
     font: world
       ? ""
-      : [2, 6, 7, 9, 12, 14].includes(initialLooks[id - 1])
+      : id === 14
+        ? "silkscreen"
+        : [2, 6, 7, 9, 12, 14].includes(initialLooks[id - 1])
         ? "barlow"
         : [4, 13].includes(initialLooks[id - 1])
           ? "bodoni"

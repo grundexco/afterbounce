@@ -5,10 +5,10 @@ import { artIndexFor } from "./worlds.mjs";
 // Four neighboring presets share a download and one decoded image, including index previews.
 const sheets = ["paint", "sleeves", "night", "places"];
 const downloads = new Map();
-function fetchSheet(name) {
+function fetchArtwork(name) {
   if (!downloads.has(name)) {
     const image = new Image();
-    image.src = "/lab-art/" + name + ".webp";
+    image.src = "/lab-art/" + name;
     downloads.set(
       name,
       image
@@ -25,13 +25,14 @@ function fetchSheet(name) {
 
 export function useWorldArt(id) {
   const index = artIndexFor(id);
-  const name = sheets[Math.floor(index / 4)];
+  const sheet = sheets[Math.floor(index / 4)];
+  const name = id === 83 ? "ipod-black.jpg" : sheet && sheet + ".webp";
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!name) return;
     let active = true;
-    fetchSheet(name).then(
+    fetchArtwork(name).then(
       (image) => {
         if (active) setResult({ name, image });
       },
