@@ -1,3 +1,4 @@
+import { snapDrum } from "./drum-timing.mjs";
 export const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 export const pads = [
   { name: "Wire", look: 6, accent: "#8cdee1" },
@@ -7,12 +8,16 @@ export const pads = [
 ];
 export const openingScore = [0, 0.25, 0.5, 0.8].map((at, i) => ({ at, pad: [0, 1, 3, 2][i] }));
 export const signalNames = { bass: "Bass", attack: "Attack", treble: "Highs" };
-// Pick three well-separated attacks from the artist's local peak overview.
-// Treat them as suggestions, since a loud rise is not necessarily a downbeat.
-export function suggestScore(peaks) {
+// Prefer actual drum attacks for the published excerpts. For other sources,
+// use separated rises in the waveform overview as suggestions.
+export function suggestScore(peaks, source, duration) {
   if (!Array.isArray(peaks) || peaks.length < 40 || !peaks.every(Number.isFinite)) return openingScore;
   return openingScore.map((cue, index) => {
     if (!index) return cue;
+    if (duration > 0 && (source === "revision" || source === "original")) {
+      const target = cue.at * duration;
+      return { ...cue, at: snapDrum(source, target) / duration };
+    }
     let best = 0,
       at = cue.at;
     for (let i = 3; i < peaks.length; i++) {

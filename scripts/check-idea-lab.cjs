@@ -93,6 +93,23 @@ async function check() {
         result.visible && result.controls > 0 && result.overflow <= 1,
         "Study " + i + " " + JSON.stringify(result),
       );
+      if (i === 20) {
+        const cut = page.locator(".lb-cut span").first();
+        await button("Kick").click();
+        assert.match(await cut.textContent(), /5\.39 s/);
+        await button("Snare").press("Space");
+        assert.match(await cut.textContent(), /5\.15 s/);
+        await button("Move cut 1 later").click();
+        assert.match(await cut.textContent(), /5\.25 s/);
+        assert.equal(await button("Free").getAttribute("aria-pressed"), "true");
+        await button("Both").click();
+        await button("Hear cut 1").click();
+        await page.waitForFunction(() => {
+          const audio = document.querySelector("audio");
+          return !audio.paused && audio.currentTime > 5.15;
+        });
+        await button("Pause preview").click();
+      }
       if (i === 23) {
         await button(/^Visual style/).click();
         assert.ok(

@@ -332,14 +332,25 @@
   gap: 8px;
 }
 .lb-cut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  gap: 6px;
+}
+.lb-cut button {
+  padding-inline: clamp(6px, 1vw, 10px);
+  font-variant-numeric: tabular-nums;
+}
+.lb-cut .lb-hear-cut {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  flex-wrap: wrap;
+  background: transparent;
+  color: var(--mint);
+  font-size: 0.85rem;
 }
-.lb-cut span {
-  flex: 1;
-  min-width: 77px;
+.lb-hear-cut svg {
+  flex-shrink: 0;
 }
 .lb-gesture {
   display: grid;

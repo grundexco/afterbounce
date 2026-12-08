@@ -72,6 +72,8 @@ export function drawLabLook(ctx, frame) {
     mid: unit(frame.mid) * intensity,
     treble: unit(frame.treble) * intensity,
     attack: Math.max(unit(frame.attack), refined ? unit(frame.impact) : 0) * intensity,
+    kick: frame.reducedMotion ? 0 : unit(frame.kick ?? frame.attack) * intensity,
+    snare: frame.reducedMotion ? 0 : unit(frame.snare ?? frame.attack) * intensity,
     jumpHeight: frame.reducedMotion ? 0 : unit(frame.jumpHeight) * intensity,
     landing: frame.reducedMotion ? 0 : unit(frame.landing) * intensity,
     bandAt: (u) =>

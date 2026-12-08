@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { clamp, nearestRise, seamLevels } from "./lab-core.mjs";
+import { clamp, seamLevels } from "./lab-core.mjs";
+import { shotCuts } from "./drum-timing.mjs";
 import samples from "./sample-overviews.json";
 export const motions = [
   [
@@ -41,9 +42,8 @@ export const motions = [
   [
     20,
     "Cut on impact",
-    "Build a sequence from three shots and place the cuts by ear.",
-    "Play and tap Cut here. Nudge a cut or replace the artwork with a still.",
-    "Use three original illustrations or add your own stills.",
+    "Cut three shots to the kicks and snares in the mix.",
+    "Play a cut to check the timing. Nudging switches to free timing.",
   ],
   [
     21,
@@ -86,7 +86,7 @@ export default function MotionControls({ id, config: c, patch, player: p }) {
     live = useRef(true);
   const now = () => p.audioRef.current?.currentTime ?? p.time;
   const t = now(),
-    cuts = c.cutTimes || [5, 11],
+    cuts = id === 20 ? shotCuts(c, p.duration) : null,
     cue = c.sceneCue ?? 7.5,
     g = c.motionTake || [],
     a = c.loopIn ?? 2,
@@ -168,7 +168,7 @@ export default function MotionControls({ id, config: c, patch, player: p }) {
     const r = e.currentTarget.getBoundingClientRect();
     move((e.clientX - r.left) / r.width);
   }
-  function cut(i, value) {
+  function cut(i, value, nudge = false) {
     if (i !== 0 && i !== 1) return;
     const copy = [...cuts];
     copy[i] = clamp(
@@ -176,7 +176,7 @@ export default function MotionControls({ id, config: c, patch, player: p }) {
       i === 0 ? 0.15 : copy[0] + 0.15,
       i === 0 ? copy[1] - 0.15 : p.duration - 0.15,
     );
-    patch({ cutTimes: copy });
+    patch({ cutTimes: copy, snapTo: nudge ? "free" : c.snapTo });
   }
   switch (id) {
     case 15:
@@ -370,6 +370,17 @@ export default function MotionControls({ id, config: c, patch, player: p }) {
       return (
         <>
           <Choices
+            label="Snap cuts to"
+            items={[
+              ["kick", "Kick"],
+              ["snare", "Snare"],
+              ["both", "Both"],
+              ["free", "Free"],
+            ]}
+            value={c.snapTo ?? "both"}
+            onChange={(snapTo) => patch({ snapTo, ...(snapTo === "free" ? { cutTimes: cuts } : {}) })}
+          />
+          <Choices
             label="Edit shot"
             items={[
               [0, "Shot 1"],
@@ -389,30 +400,36 @@ export default function MotionControls({ id, config: c, patch, player: p }) {
           </label>
           {[0, 1].map((i) => (
             <div className="lb-cut" key={i}>
-              <span>
-                Cut {i + 1} · {fmt(cuts[i])}
-              </span>
+              <button
+                className="lb-hear-cut"
+                aria-label={"Hear cut " + (i + 1)}
+                aria-description={fmt(cuts[i])}
+                onClick={() => {
+                  p.seek(Math.max(0, cuts[i] - 0.8));
+                  void p.play();
+                }}
+              >
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">
+                  <path d="M2 1 13 7 2 13Z" fill="currentColor" />
+                </svg>
+                <span>
+                  Cut {i + 1} · {fmt(cuts[i])}
+                </span>
+              </button>
               <button
                 aria-label={"Move cut " + (i + 1) + " earlier"}
-                onClick={() => cut(i, cuts[i] - 0.1)}
+                onClick={() => cut(i, cuts[i] - 0.1, true)}
               >
                 −0.1
               </button>
-              <button onClick={() => cut(i, now())}>Cut here</button>
-              <button
-                aria-label={"Move cut " + (i + 1) + " later"}
-                onClick={() => cut(i, cuts[i] + 0.1)}
-              >
-                +0.1
+              <button aria-label={"Set cut " + (i + 1) + " here"} onClick={() => cut(i, now())}>
+                Cut here
               </button>
               <button
-                onClick={() => {
-                  const at = nearestRise(samples[c.source].peaks, cuts[i], p.duration);
-                  cut(i, at);
-                  setStatus("Moved cut " + (i + 1) + " to a nearby rise in level.");
-                }}
+                aria-label={"Move cut " + (i + 1) + " later"}
+                onClick={() => cut(i, cuts[i] + 0.1, true)}
               >
-                Near hit
+                +0.1
               </button>
             </div>
           ))}

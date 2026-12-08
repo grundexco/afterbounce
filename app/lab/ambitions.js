@@ -266,7 +266,7 @@ function Director({ patch, player, config }) {
               setBackup(null);
             } else {
               setBackup(score);
-              setScore(suggestScore(samples[config.source]?.peaks));
+              setScore(suggestScore(samples[config.source]?.peaks, config.source, duration));
             }
           }}
         >

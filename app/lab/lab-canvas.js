@@ -5,6 +5,7 @@ import { drawLabLook } from "./look-renderer.mjs";
 import { drawAmbitionOverlay } from "./ambition-render.mjs";
 import samples from "./sample-overviews.json";
 import { clamp, gestureAt } from "./lab-core.mjs";
+import { drumMotion, shotCuts } from "./drum-timing.mjs";
 let restFrame;
 const rest = new Uint8Array(256).fill(128);
 function cover(ctx, img, w, h) {
@@ -97,6 +98,10 @@ function stereoLayer(ctx, f) {
   ctx.restore();
 }
 export function renderLabFrame(ctx, f, id, c) {
+  if (id <= 14 || id >= 45 || id === 17 || id === 20 || id === 37) {
+    const drums = drumMotion(c.source, f.time, f.bass);
+    if (drums) f = { ...f, ...drums };
+  }
   if (id === 15) {
     const energy = f[c.motionBand || "bass"] || 0;
     f = { ...f, bass: energy, gesture: 0.15 + 0.8 * energy };
@@ -105,9 +110,12 @@ export function renderLabFrame(ctx, f, id, c) {
   if (id === 18)
     f = { ...f, look: { record: 8, scan: 3, tape: 7 }[c.typeScene || "tape"], title: "", artist: "" };
   if (id === 19 && c.gesturePlayback) f = { ...f, gesture: gestureAt(c.motionTake, f.time, f.gesture) };
-  const cuts = c.cutTimes || [5, 11],
+  let shot;
+  if (id === 20) {
+    const cuts = shotCuts(c, f.duration);
     shot = f.time < cuts[0] ? 0 : f.time < cuts[1] ? 1 : 2;
-  if (id === 20) f = { ...f, look: [7, 3, 8][shot] };
+    f = { ...f, look: [7, 3, 8][shot] };
+  }
   if (id === 21 && c.seamStyle === "hold" && f.time > (c.loopOut ?? 9) - 0.7) {
     f = {
       ...f,

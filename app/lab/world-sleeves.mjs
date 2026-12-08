@@ -5,7 +5,7 @@ const { sin, cos } = Math;
 
 export function infrared(c, f) {
   const { w, h, t, bass, treble, mid, gesture, attack } = f;
-  const zoom = 1 + attack * 0.026;
+  const zoom = 1 + f.kick * 0.026;
   c.save();
   c.translate(w / 2, h / 2);
   c.scale(zoom, zoom);
@@ -382,10 +382,10 @@ export function candy(c, f) {
 export function carnival(c, f) {
   const { w, h, t, bass, treble, gesture, mid, attack } = f;
   c.save();
-  const bump = 1 + attack * 0.024;
+  const bump = 1 + f.kick * 0.024;
   c.translate(w / 2, h * 0.49);
   c.scale(bump, bump);
-  c.rotate(sin(t * 1.65) * attack * 0.016);
+  c.rotate(sin(t * 1.65) * f.kick * 0.016);
   c.translate(-w / 2, -h * 0.49);
   const { X, Y, scale } = plate(c, f, 0.387);
   const cx = X(289),
@@ -407,7 +407,7 @@ export function carnival(c, f) {
   c.globalAlpha = 1;
   glow(c, cx, cy, 52 + attack * 182, 61 + bass * 106, "#ffe78c", 0.61);
   glow(c, X(331), Y(82), 157 + 98 * bass, 180, "#55fa50", 0.17 + 0.28 * mid);
-  if (!f.reducedMotion && attack > 0.33) {
+  if (f.snare > 0.33) {
     const seed = Math.floor(t * 3);
     for (const side of [-1, 1]) {
       c.beginPath();

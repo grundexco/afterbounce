@@ -201,7 +201,7 @@ export function channel(c, f) {
   c.roundRect(w * 0.032, h * 0.04, w * 0.936, h * 0.92, 67);
   c.clip();
   const roll = (t * 0.081 + 0.1) % 1;
-  const interference = attack ** 1.45;
+  const interference = f.snare ** 1.45;
   const tick = Math.floor(t * 11);
   const tearCount = 4;
   const tears = Array.from({ length: tearCount }, (_, i) => ({
