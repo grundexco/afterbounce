@@ -21,8 +21,30 @@ async function check() {
     await page.getByLabel("Your note", { exact: true }).fill("Revisit the ink treatment");
     await page.reload();
     await page.waitForFunction(() => document.querySelector("#lab-note")?.value.includes("Revisit"));
+    let releaseArt;
+    const delayedArt = new Promise((resolve) => {
+      releaseArt = resolve;
+    });
+    await page.route("**/lab-art/paint.webp", async (route) => {
+      await delayedArt;
+      await route.continue();
+    });
     await button("Browse all 84").click();
     const catalog = page.locator(".lb-catalog");
+    const painting = catalog.locator('.lb-items a[href*="idea=65"] canvas');
+    try {
+      await painting.waitFor({ state: "attached", timeout: 3000 });
+      assert.equal(await painting.getAttribute("data-loading"), "true");
+      assert.equal(
+        await painting.evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]),
+        0,
+      );
+    } finally {
+      releaseArt();
+    }
+    await catalog
+      .locator('.lb-items a[href*="idea=65"] canvas:not([data-loading])')
+      .waitFor({ state: "attached" });
     assert.equal(await catalog.locator(".lb-items a").count(), 84);
     assert.equal(await catalog.locator('.lb-items a[href*="idea=45"] canvas').count(), 1);
     await catalog.getByRole("button", { name: "Keep", exact: true }).click();

@@ -692,6 +692,15 @@ html[data-mode] .idea-lab dialog:is(.lb-dialog, .wf-dialog) {
   height: auto;
   aspect-ratio: 9 / 16;
 }
+.lb-posters .wf-thumb[data-loading],
+.lb-posters .lb-thumb-state {
+  background: linear-gradient(145deg, #27302c, #364139 52%, #28302b);
+}
+.lb-posters .lb-thumb-state {
+  display: grid;
+  place-items: center;
+  color: #e2e7db;
+}
 .lb-posters em {
   position: absolute;
   top: 9px;

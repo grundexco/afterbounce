@@ -73,7 +73,7 @@ export function printFrame(canvas, config, aspect, scale = 1, energy = {}) {
 }
 
 export function Thumb({ config, look = config.look, aspect = "1:1", time = 6.4 }) {
-  const { image: artwork } = useWorldArt(look);
+  const { image: artwork, loading, error } = useWorldArt(look);
   const canvas = useRef(null);
   const {
     title,
@@ -90,6 +90,8 @@ export function Thumb({ config, look = config.look, aspect = "1:1", time = 6.4 }
     source,
   } = config;
   useEffect(() => {
+    // A partial frame without its painting can look like a different preset.
+    if (loading) return;
     let current = true;
     const draw = () => {
       if (current && canvas.current)
@@ -136,10 +138,14 @@ export function Thumb({ config, look = config.look, aspect = "1:1", time = 6.4 }
     source,
     look,
     artwork,
+    loading,
     aspect,
     time,
   ]);
-  return <canvas ref={canvas} className="wf-thumb" aria-hidden="true" />;
+  if (error) return <span className="wf-thumb lb-thumb-state">Open to retry</span>;
+  return (
+    <canvas ref={canvas} className="wf-thumb" aria-hidden="true" data-loading={loading || undefined} />
+  );
 }
 
 export function InsetChoice({ label, items, value, onChange, render, caption }) {
