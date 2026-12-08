@@ -296,9 +296,9 @@ async function check(browser, origin, mobile) {
     await other.locator("#note-cue-" + noteId).waitFor();
     const third = await upload(other, tone(20, 9800), true);
     assert.notEqual(third, revision);
-    if (mobile) await page.waitForFunction(() => document.querySelectorAll(".version-tab").length === 3);
+    if (mobile) await page.waitForFunction(() => document.querySelectorAll('[aria-label="Mix history"] button').length === 3);
     else {
-      assert.equal(await page.locator(".version-tab").count(), 2, "Fixture should still show the superseded library snapshot");
+      assert.equal(await page.getByRole("group",{name:"Mix history"}).getByRole("button").count(), 2, "Fixture should still show the superseded library snapshot");
       await page.evaluate(id => { window.deferTrack = id; }, trackId);
     }
     const changedReads = await page.evaluate(() => window.guestAudioReads);
