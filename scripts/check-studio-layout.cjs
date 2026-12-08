@@ -33,6 +33,10 @@ async function run(){
       await bpm.fill("20");assert.ok(await button("Decrease tempo").isDisabled());await bpm.fill("300");assert.ok(await button("Increase tempo").isDisabled());await bpm.fill("120.5");
       await p.getByLabel("Show key",{exact:true}).check();const key=p.getByRole("button",{name:/^Musical key /});
       await key.press("ArrowDown");const dialog=p.getByRole("dialog",{name:"Choose musical key"});await dialog.waitFor();
+      assert.ok(await dialog.evaluate(el=>{
+        const panel=el.closest(".studio-tools").getBoundingClientRect(), box=el.getBoundingClientRect();
+        return box.height>panel.height || (box.bottom<=panel.bottom+1 && box.top>=panel.top-1);
+      }),"The whole key picker should open in view when the panel has room");
       const major=dialog.getByRole("radio",{name:"Major",exact:true});
       assert.equal(await major.isChecked(),true);await major.press("ArrowRight");
       assert.ok(await dialog.getByRole("radio",{name:"Minor",exact:true}).isChecked());

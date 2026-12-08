@@ -14,7 +14,13 @@ export function KeyPicker({value,onChange}) {
   function choose(key){onChange(key);close(true);}
   useEffect(()=>{
     if(!open)return;
-    menu.current?.querySelector('input:checked')?.focus();
+    const popup=menu.current, panel=popup?.closest(".studio-tools");
+    popup?.querySelector('input:checked')?.focus({preventScroll:true});
+    if(panel){
+      const bounds=panel.getBoundingClientRect(), choices=popup.getBoundingClientRect();
+      const delta=choices.height>bounds.height ? choices.top-bounds.top : Math.max(0,choices.bottom-bounds.bottom+4);
+      panel.scrollTop+=delta;
+    }
     const outside=e=>{if(!wrapper.current?.contains(e.target))setOpen(false);};
     document.addEventListener("pointerdown",outside);
     return ()=>document.removeEventListener("pointerdown",outside);
