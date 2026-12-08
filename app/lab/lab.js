@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import LookControls, { looks } from "./looks";
 import MotionControls, { motions } from "./motion";
 import { ApplyKit } from "./workflow-editor";
@@ -74,6 +74,7 @@ export default function Lab({ initialId, initialTime }) {
     dialog = useRef(null),
     panel = useRef(null),
     head = useRef(null),
+    previousIdea = useRef(initialId),
     now = useRef(null);
   const patch = useCallback(
     (part) => setConfig((old) => ({ ...old, ...(typeof part === "function" ? part(old) : part) })),
@@ -138,8 +139,13 @@ export default function Lab({ initialId, initialTime }) {
       if (panel.current) panel.current.scrollTop = 0;
     } else if (!push) p.seek(at);
     if (push && next !== prior) window.history.pushState(null, "", href(next));
-    if (next !== prior) requestAnimationFrame(() => head.current?.focus({ preventScroll: true }));
   }, []);
+  // Announce the new heading before the user can focus a control in that study.
+  useLayoutEffect(() => {
+    if (previousIdea.current === id) return;
+    previousIdea.current = id;
+    head.current?.focus({ preventScroll: true });
+  }, [id]);
   useEffect(() => {
     const pop = () => {
       const p = new URLSearchParams(location.search);

@@ -36,6 +36,12 @@ async function check() {
     await button("Previous idea").press("ArrowLeft");
     for (let i = 1; i <= 44; i++) {
       if (i !== 1) await button("Next idea").click();
+      if (i === 39) {
+        const light = button(/^Move the record light/);
+        await light.focus();
+        await page.keyboard.press("ArrowRight");
+        await page.getByText("Light position · 56% / 46%", { exact: true }).waitFor();
+      }
       await page
         .waitForFunction(
           (n) => document.querySelector(".lb-nav b")?.textContent.startsWith(String(n).padStart(2, "0")),
