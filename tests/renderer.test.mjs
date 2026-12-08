@@ -188,7 +188,7 @@ test("each short-form look has its own safe portrait anchor and selected face", 
   const positions = new Set();
   for (const style of Object.keys(visualizerStyles)) {
     const calls=frame(style, true, [360,640], { font:"newsreader", edgeToEdge:true });
-    const i=calls.findIndex(c=>c[0]==="fillText" && c[1].includes("Afterbounce"));
+    const i=calls.findIndex(c=>c[0]==="fillText" && c[1].toLowerCase().includes("afterbounce"));
     assert.ok(i>=0, style);
     assert.match(calls[i].find(v=>typeof v==="string" && v.includes("px")),/AB Newsreader/);
     const anchor=calls.slice(0,i).findLast(c=>c[0]==="translate");

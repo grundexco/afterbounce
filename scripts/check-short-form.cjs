@@ -5,7 +5,7 @@ const path=require("node:path");
 const {chromium}=require("playwright-core");
 const origin=process.argv[2] || "http://127.0.0.1:3267";
 const out=process.argv[3];
-const looks=["Dye front","Phosphor echo","Orbit","Ribbon","Signal","Ink bloom","Phase print","Halation","Slit scan","Iron filings","Soap film","Resonance plate"];
+const looks=["Flyer press","Tube type","Prism disc","Dye front","Phosphor echo","Orbit","Ribbon","Signal","Ink bloom","Phase print","Halation","Slit scan","Iron filings","Soap film","Resonance plate"];
 async function run(){
   const browser=await chromium.launch();
   try {
@@ -86,7 +86,7 @@ async function run(){
       }else if(out){
         await face.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,"Mobile title controls.png")});
       }
-      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"12 live looks, 7 faces, BPM and key, persistence and video export passed");
+      assert.deepEqual(errors,[]);console.log(mobile?"390px keyboard, reduced motion, persistence passed":"15 live looks, 7 faces, BPM and key, persistence and video export passed");
       await ctx.close();
     }
   }finally{await browser.close();}

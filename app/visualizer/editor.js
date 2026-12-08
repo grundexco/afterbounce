@@ -29,6 +29,7 @@ import {
 import "./visualizer.css";
 
 const COLORS = [
+  ["fluoro", "Fluorescent", "#ff4879"],
   ["sage", "Sage", "#b2d8c6"],
   ["ember", "Ember", "#eeb78f"],
   ["ice", "Ice", "#a9c9ec"],
@@ -427,6 +428,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           } else {
             range = presetHook(Number(params.get("start")) || 0, 15, mix.duration);
           }
+          const edition = guest && mix.id===demoMasterId && Object.hasOwn(auditionLooks,params.get("look")) ? auditionLooks[params.get("look")] : null;
           initial = {
             name: owner.title.slice(0, 73) + " — hook",
             ...range,
@@ -442,6 +444,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               title: owner.title.slice(0, 80),
               subtitle: "",
               showTitle: true,
+              ...edition?.settings,
             },
           };
         }
@@ -1355,7 +1358,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
                   <button
                     key={id}
                     aria-pressed={draft.settings.style === id}
-                    onClick={() => appearance({ style: id })}
+                    onClick={() => appearance({ style: id, ...(!draft.settings.font && auditionLooks[id]?.settings.font ? {font:auditionLooks[id].settings.font} : {}) })}
                   >
                     <StyleSample style={id} palette={draft.settings.palette} />
                     <span>
