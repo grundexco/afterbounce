@@ -1186,6 +1186,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
               />
               Animate preview
             </label>
+            <a className="lab-entry" href="/lab" target="_blank" rel="noopener noreferrer">Explore 44 ideas in the lab ↗</a>
           </div>
           <div id="panel-Text" role="tabpanel" aria-labelledby="tab-Text" hidden={panel!=="Text"}>
               <label className="response-control title-face">Title font

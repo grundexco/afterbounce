@@ -1,0 +1,84 @@
+// Run through the same public demo used by the idea index. All review data is scoped to this fresh browser.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const origin = process.argv[2] || "http://127.0.0.1:3267";
+async function check() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 320, height: 680 }, reducedMotion: "reduce" });
+  const button = (name) => page.getByRole("button", { name, exact: typeof name === "string" });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.goto(origin + "/lab?idea=1");
+    await page.waitForFunction(() => document.querySelector("audio")?.readyState >= 1);
+    await button("Play artwork preview").click();
+    await page.waitForFunction(() => document.querySelector("audio").currentTime > 0.2);
+    await button("Next idea").click();
+    assert.equal(await page.locator("audio").evaluate((el) => el.paused), false);
+    await button("Pause preview").click();
+    await button("Keep").click();
+    await page.getByLabel("Your note", { exact: true }).fill("Revisit the ink treatment");
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#lab-note")?.value.includes("Revisit"));
+    await button("Browse all 44").click();
+    const catalog = page.locator(".lb-catalog");
+    assert.equal(await catalog.locator(".lb-items a").count(), 44);
+    await catalog.getByRole("button", { name: "Keep", exact: true }).click();
+    assert.equal(await catalog.locator(".lb-items a").count(), 1);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      catalog.getByRole("button", { name: /Export review/ }).click(),
+    ]);
+    assert.match(await fs.readFile(await download.path(), "utf8"), /idea=2.*Revisit/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowLeft");
+    for (let i = 1; i <= 44; i++) {
+      if (i !== 1) await button("Next idea").click();
+      await page.waitForFunction(
+        (n) => document.querySelector(".lb-nav b")?.textContent.startsWith(String(n).padStart(2, "0")),
+        i,
+      );
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      const result = await page.evaluate(() => {
+        const panel = document.querySelector(".lb-scroll"),
+          canvas = document.querySelector(".lb-art canvas");
+        return {
+          overflow: panel.scrollWidth - panel.clientWidth,
+          controls: document.querySelectorAll(".lb-tools :is(button,input)").length,
+          visible: canvas.clientWidth > 0 && canvas.clientHeight > 0,
+        };
+      });
+      assert.ok(
+        result.visible && result.controls > 0 && result.overflow <= 1,
+        "Study " + i + " " + JSON.stringify(result),
+      );
+      if (i === 23) {
+        await button(/^Visual style,/).click();
+        assert.ok(
+          await page
+            .locator(".wf-options button")
+            .evaluateAll(
+              (nodes) =>
+                nodes.length === 14 && nodes.every((el) => el.scrollHeight <= el.clientHeight + 1),
+            ),
+        );
+        await page.keyboard.press("End");
+        await page.keyboard.press("Enter");
+        await button(/^Visual style, Pocket/).waitFor();
+      }
+    }
+    await page.goBack();
+    await page.getByRole("heading", { name: "Draw an instrument" }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log("44 studies, narrow layout, custom picker, audio, saved review and history passed");
+  } finally {
+    await browser.close();
+  }
+}
+check().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

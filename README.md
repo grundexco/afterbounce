@@ -2,11 +2,13 @@
 
 [Open the visualizer with the artist’s final master](https://afterbounce.vercel.app/try/visualizer/demo). It opens a 20-second passage in the guest library on this device. The [four-mix listening room](https://afterbounce.vercel.app/demo/studio) stays listen-only.
 
+[Browse the 44 interactive studies](https://afterbounce.vercel.app/lab) on *Melody to master*. Choose **Browse all 44**, use the arrows to move between studies and mark **Keep**, **Maybe** or **Pass**. Votes and notes stay in this browser. **Export review** downloads a Markdown file with links back to the studies. The lab uses locally rendered previews and 20-second excerpts. It includes a [four-mix film](https://afterbounce.vercel.app/lab?idea=30), a [printable sleeve](https://afterbounce.vercel.app/lab?idea=42) and a [drawing instrument](https://afterbounce.vercel.app/lab?idea=43).
+
 Try the poster editions on the same recording: [Flyer press](https://afterbounce.vercel.app/try/visualizer/demo?look=flyer), [Tube type](https://afterbounce.vercel.app/try/visualizer/demo?look=tube) and [Prism disc](https://afterbounce.vercel.app/try/visualizer/demo?look=disc). Choose **Highlight** and press Play to loop a four-second passage while you change styles in **Look**. The artwork stays visible alongside the active controls.
 
 New visualizers use a type composition matched to the selected style. **Text** sets one face for the title, artist credit, BPM and key. Choose Bricolage Grotesque, Manrope, Bodoni Moda Italic or Barlow Semi Condensed. Long names wrap or scale to fit. BPM and musical key can appear separately, even with the title switched off. Use the tempo stepper or type a decimal BPM. The musical key picker supports major and minor with enharmonic spellings. Values are saved with the video without changing the recording. Earlier saved posters keep their original layout until a font is chosen. Portrait compositions reserve space for social-app overlays. Preview and export use the same browser renderer. No rendering service or external font request is needed.
 
-The two public audio excerpts in `samples/` are the 0:16–0:36 passage of Michael Grund’s drum arrangement and final master. The complete recordings and project file are excluded. The added font licenses are beside their font files in `app/fonts/titles/`.
+The two public audio excerpts in `samples/` are the 0:16–0:36 passage of Michael Grund’s drum arrangement and final master. Matching melody and percussion excerpts for the lab live in `public/lab-audio/`. The added font licenses are beside their font files in `app/fonts/titles/`.
 
 A producer’s workspace for reviewing music as it changes. Share a listening room, collect feedback at a timestamp, compare two mixes at the same playback position, and turn a hook into a video. Built for Michael Grund’s MIS 325 project.
 
