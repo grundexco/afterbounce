@@ -159,6 +159,7 @@ async function check() {
     await button("Keep").click();
     await page.goto(origin + "/lab?set=remix");
     await page.getByRole("heading", { name: "Type inside a CRT" }).waitFor();
+    assert.equal(await page.getByLabel("Audio response", { exact: true }).inputValue(), "85");
     await page.getByText("Original feedback", { exact: true }).click();
     await page.locator(".lb-prior").getByText("First impression").waitFor();
     assert.equal(await page.getByLabel("Round 2 feedback").inputValue(), "");

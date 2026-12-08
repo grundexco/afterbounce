@@ -64,7 +64,7 @@ async function run(){
     assert.ok(result.hit>result.quiet,"Expected a larger visual displacement on the bass hit");
     console.log(JSON.stringify({mode,intensity:initial,...result}));
     if(mode==="baseline")return;
-    assert.equal(initial,.85);assert.ok(result.hit>5 && result.hit>result.quiet*3);
+    assert.equal(initial,.7);assert.ok(result.hit>5 && result.hit>result.quiet*3);
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.waitForFunction(()=>!Array.from(document.querySelectorAll("label")).find(l=>l.textContent.includes("Animate preview")).querySelector("input").checked);
     await page.getByLabel("Preview position").press("Home");

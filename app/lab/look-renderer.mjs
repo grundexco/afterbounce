@@ -55,7 +55,7 @@ export function drawLabLook(ctx, frame) {
   const scale = Math.min(width, height) / 720;
   const paper = fullHex(frame.paper, stock);
   const accent = fullHex(frame.accent, ink);
-  const intensity = unit(frame.intensity ?? 0.8) * (frame.reducedMotion ? 0.26 : 1);
+  const intensity = unit(frame.intensity ?? 0.68) * (frame.reducedMotion ? 0.26 : 1);
   const refined = refinedLooks.has(frame.look);
   const f = {
     ...frame,

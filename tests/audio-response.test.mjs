@@ -42,8 +42,10 @@ test("old recipes retain classic smoothing and optional dynamic response round t
   recipe.settings.response="dynamic";assert.deepEqual(validateVisualizer(v,recipe),recipe);
   recipe.settings.response="unknown";assert.throws(()=>validateVisualizer(v,recipe));
 });
-test("new starts default to 85 percent; stored zero and valid custom intensity survive",()=>{
-  assert.equal(appearance({intensity:"0.95"}).intensity,.85);
+test("new hooks start at 70 percent and preserve saved intensity including the former default",()=>{
+  assert.equal(appearance().intensity,.7);
+  assert.equal(appearance({intensity:"0.95"}).intensity,.7);
+  assert.equal(appearance({intensity:.85}).intensity,.85);
   assert.equal(appearance({intensity:0}).intensity,0);
   assert.equal(appearance({intensity:.55}).intensity,.55);
 });

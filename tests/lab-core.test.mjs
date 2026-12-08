@@ -31,8 +31,11 @@ test("lab deep links use bounded ideas, stage compositions and public excerpts",
     if (i >= 45) assert.equal(config.look, i);
     else assert.ok(config.look >= 1 && config.look <= 14);
     assert.equal(config.source, "revision");
+    if (i >= 45) assert.equal(config.intensity, 0.85);
   }
   assert.equal(new Set(Object.keys(sampleLabels).map(sampleURL)).size, 4);
+  assert.equal(initialConfig(2).intensity, 0.7);
+  assert.equal(initialConfig(38).intensity, 0.6);
 });
 
 test("round two exports point back to the revisions and only include the reviewed set", () => {

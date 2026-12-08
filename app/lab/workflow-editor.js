@@ -285,10 +285,10 @@ export function Variations({ config, patch }) {
 }
 
 const destinations = [
-  ["Vertical teaser", 1, "9:16", 0.88],
-  ["Moving sleeve", 8, "1:1", 0.54],
-  ["Before and after", 6, "9:16", 0.64],
-  ["Projector loop", 5, "16:9", 0.83],
+  ["Vertical teaser", 1, "9:16", 0.75],
+  ["Moving sleeve", 8, "1:1", 0.46],
+  ["Before and after", 6, "9:16", 0.54],
+  ["Projector loop", 5, "16:9", 0.71],
 ];
 export function Destinations({ config, patch, selectIdea }) {
   return (
@@ -301,7 +301,7 @@ export function Destinations({ config, patch, selectIdea }) {
           aria-pressed={config.look === look && config.aspect === aspect}
           onClick={() => patch({ look, aspect, intensity })}
         >
-          <Thumb config={config} look={look} aspect={aspect} />
+          <Thumb config={{ ...config, intensity }} look={look} aspect={aspect} />
           <span>
             {name}
             <small>

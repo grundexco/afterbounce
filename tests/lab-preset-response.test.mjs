@@ -51,7 +51,7 @@ test("the revised collection keeps original ID ownership and default typography"
   assert.equal(new Set(revisions).size, 20);
   for (const id of revisions) {
     assert.equal(initialConfig(id).look, id);
-    assert.equal(initialConfig(id).intensity, 1);
+    assert.equal(initialConfig(id).intensity, 0.85);
     const row = { [id]: { vote: "Keep", note: "Feedback on " + id } };
     assert.deepEqual(cleanReviews(row), row);
   }

@@ -299,11 +299,11 @@ function Director({ patch, player, config }) {
   );
 }
 
-function Performance({ patch, player }) {
+function Performance({ patch, player, config }) {
   const [take, saveTake] = useLocal("performance", [], validTake);
   const [state, setState] = useState("idle");
   const [pad, select] = useState(0);
-  const [gain, setGain] = useState(0.7);
+  const [gain, setGain] = useState(config.intensity);
   const [notice, setNotice] = useState("");
   const draft = useRef([]),
     lastTime = useRef(0);
@@ -320,7 +320,7 @@ function Performance({ patch, player }) {
     }
     apply(nextPad, nextGain);
   }
-  useEffect(() => updateScene(patch, 0, { intensity: 0.7 }), []);
+  useEffect(() => updateScene(patch, 0), []);
   useEffect(() => {
     const key = (e) => {
       const idx = "qwer".indexOf(e.key.toLowerCase());

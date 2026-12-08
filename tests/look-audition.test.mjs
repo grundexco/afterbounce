@@ -20,8 +20,8 @@ test("audition is reversible on both legacy and modern settings and keeps title 
     assert.equal(auditionSettings(original,"current"),original);
     assert.equal(auditionSettings(original,"unknown"),original);
     const trace=auditionSettings(original,"trace");
-    assert.deepEqual(trace,{...original,style:"phosphor",palette:"ice",response:"dynamic",intensity:.7});
-    assert.deepEqual(auditionSettings(original,"dye"),{...original,style:"dyefront",palette:"ember",response:"dynamic",intensity:.85});
+    assert.deepEqual(trace,{...original,style:"phosphor",palette:"ice",response:"dynamic",intensity:.6});
+    assert.deepEqual(auditionSettings(original,"dye"),{...original,style:"dyefront",palette:"ember",response:"dynamic",intensity:.7});
     assert.equal(original.style,"orbit");
   }
 });

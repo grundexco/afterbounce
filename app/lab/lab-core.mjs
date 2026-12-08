@@ -38,7 +38,7 @@ export function initialConfig(id) {
     artist: "Michelangelo",
     bpm: 61,
     key: "",
-    intensity: world || revisions.includes(id) ? 1 : 0.82,
+    intensity: world || revisions.includes(id) ? 0.85 : id === 38 ? 0.6 : 0.7,
     gesture: 0.5,
     font: world
       ? ""
