@@ -248,7 +248,7 @@
 .landing-play { display: block; margin-left: 3px; width: 0; border-block: 7px solid transparent; border-left: 11px solid currentColor; }
 .landing-pause { display: block; width: 12px; height: 15px; border-inline: 4px solid currentColor; }
 .landing-bars { display: flex; height: 34px; align-items: center; gap: clamp(1px, .27vw, 4px); overflow: hidden; }
-.landing-bars i { flex: 1; min-width: 0; background: #829e90; border-radius: 1px; }
+.landing-bars i { flex: 1; min-width: 0; height: calc(4px + var(--landing-wave-height, 30px) * var(--peak-height)); background: #829e90; border-radius: 1px; }
 .landing-bars i[data-played="true"] { background: var(--mix-ink); }
 .landing-progress input { display: block; height: 16px; width: 100%; margin: 2px 0 0; accent-color: var(--mix-ink); }
 .landing-time { display: flex; justify-content: space-between; gap: .45rem; color: #c4cec4; font-size: .77rem; font-weight: 640; font-variant-numeric: tabular-nums; }

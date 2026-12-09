@@ -29,7 +29,7 @@ const barsFor = (mix) => mix.peaks.filter((_, index) => index % 3 === 0);
 const waveforms = { a: barsFor(mixes.a), b: barsFor(mixes.b) };
 const initialState = { side: "b", time: 0, playing: false, loading: false, message: "" };
 
-export default function SamplePlayer() {
+export default function SamplePlayer({ appearance = "vinyl" }) {
   const audio = useRef(null);
   const player = useRef(null);
   const [state, setState] = useState(null);
@@ -49,28 +49,35 @@ export default function SamplePlayer() {
 
   return (
     <section className="landing-player" data-mix={side} aria-label="Compare two sample mixes">
-      <div className="landing-sleeve">
-        <div
-          className="landing-turntable"
-          aria-hidden="true"
-          style={{ "--turn": (time / length) * 420 + "deg" }}
-        >
-          <div className="landing-disc">
-            <div className="landing-disc-label">
-              <span>AB</span>
+      {appearance === "vinyl" ? (
+        <div className="landing-sleeve">
+          <div
+            className="landing-turntable"
+            aria-hidden="true"
+            style={{ "--turn": (time / length) * 420 + "deg" }}
+          >
+            <div className="landing-disc">
+              <div className="landing-disc-label">
+                <span>AB</span>
+              </div>
             </div>
           </div>
+          <div className="landing-track">
+            <p>Listening demo</p>
+            <h2>
+              Melody
+              <br />
+              to master
+            </h2>
+            <span>Michelangelo</span>
+          </div>
         </div>
-        <div className="landing-track">
-          <p>Listening demo</p>
-          <h2>
-            Melody
-            <br />
-            to master
-          </h2>
-          <span>Michelangelo</span>
+      ) : (
+        <div className="landing-track-compact">
+          <h2>Melody to master</h2>
+          <p>Michelangelo</p>
         </div>
-      </div>
+      )}
       <div className="landing-deck">
         <div className="landing-mix-selector" role="group" aria-label="Sample mix">
           {Object.entries(mixes).map(([key, mix]) => (
@@ -103,7 +110,7 @@ export default function SamplePlayer() {
                 <i
                   key={index}
                   data-played={index / bars.length < time / length}
-                  style={{ height: 4 + peak ** 3 * 30 + "px" }}
+                  style={{ "--peak-height": peak ** 3 }}
                 />
               ))}
             </div>
