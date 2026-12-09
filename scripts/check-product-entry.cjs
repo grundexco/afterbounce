@@ -35,6 +35,33 @@ async function home(page, narrow) {
   await page.waitForFunction(
     () => Math.abs(document.querySelector(".landing audio").currentTime - 5) < 0.1,
   );
+  const arrangement = button(page, "Drum arrangement");
+  const master = button(page, "Final master");
+  await arrangement.click();
+  assert.equal(await arrangement.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("slider", { name: "Sample position" }).inputValue(), "5");
+  await play.click();
+  const activeAudio = page.locator(".landing audio");
+  await page.waitForFunction(() => {
+    const audio = document.querySelector(".landing audio");
+    return audio.currentSrc.includes("/original?") && !audio.paused && audio.currentTime > 5;
+  });
+  const cue = await activeAudio.evaluate((audio) => audio.currentTime);
+  await master.click();
+  await page.waitForFunction((previous) => {
+    const audio = document.querySelector(".landing audio");
+    return (
+      audio.currentSrc.includes("/revision?") && !audio.paused && audio.currentTime >= previous - 0.08
+    );
+  }, cue);
+  assert.equal(await master.getAttribute("aria-pressed"), "true");
+  await button(page, "Pause sample").click();
+  if (narrow) {
+    const transform = await page
+      .locator(".landing-disc")
+      .evaluate((disc) => getComputedStyle(disc).transform);
+    assert.equal(transform, "none");
+  }
   await page.getByRole("link", { name: "Explore demo workspace" }).click();
   await heading(page, "Demo library").waitFor();
 }
@@ -130,7 +157,7 @@ async function main() {
     await recovery.goto(new URL("/", origin).href);
     await recovery.route("**/demo/audio/revision?*", (route) => route.abort());
     await button(recovery, "Play sample").click();
-    await recovery.getByText("The sample couldn’t play. Press play to retry.").waitFor();
+    await recovery.getByText("Couldn’t load this mix. Press play to retry.").waitFor();
     await recovery.unroute("**/demo/audio/revision?*");
     await button(recovery, "Play sample").click();
     await recovery.waitForFunction(() => document.querySelector(".landing audio").currentTime > 0.15);

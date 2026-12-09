@@ -28,21 +28,21 @@ export default function Landing({ signedIn = false, returnTo = "/" }) {
       <main id="main-content">
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-pitch">
-            <p className="landing-kicker">The mix review workspace</p>
+            <p className="landing-kicker">Mix review for producers</p>
             <h1 id="landing-title">
               One link.
               <br />
               Every mix<span>.</span>
             </h1>
             <p className="landing-description">
-              Share the latest mix, collect time-stamped feedback, and keep each note on the version it
-              came from.
+              Send one listening link. When you upload a revision, the link plays the latest mix and
+              every note stays with the recording it came from.
             </p>
             <div className="landing-actions">
               <a className="landing-primary" href="/demo/workspace">
                 Explore demo workspace <span aria-hidden="true">↗</span>
               </a>
-              <p>Sample project. No sign-in needed.</p>
+              <p>No sign-in needed for the demo.</p>
             </div>
           </div>
           <div className="landing-example">

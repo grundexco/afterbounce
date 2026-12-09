@@ -1,41 +1,73 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { artistSampleUrl, demoWaveform } from "../../lib/demo-master.mjs";
+import { createMixComparison } from "../../lib/mix-comparison.mjs";
+import overviews from "../lab/sample-overviews.json";
 
 const length = demoWaveform.duration;
+
+const mixes = {
+  a: {
+    id: "arrangement",
+    label: "Drum arrangement",
+    duration: length,
+    url: artistSampleUrl(false),
+    peaks: overviews.original.peaks,
+  },
+  b: {
+    id: "master",
+    label: "Final master",
+    duration: length,
+    url: artistSampleUrl(true),
+    peaks: demoWaveform.peaks,
+  },
+};
+
 const clock = (seconds) => "0:" + String(Math.floor(seconds)).padStart(2, "0");
-const bars = demoWaveform.peaks.filter((_, index) => index % 2 === 0);
+const barsFor = (mix) => mix.peaks.filter((_, index) => index % 3 === 0);
+const waveforms = { a: barsFor(mixes.a), b: barsFor(mixes.b) };
 
 export default function SamplePlayer() {
+  const audio = useRef(null);
   const player = useRef(null);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [error, setError] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState({
+    side: "b",
+    time: 0,
+    playing: false,
+    loading: false,
+    message: "",
+  });
 
-  async function toggle() {
-    const audio = player.current;
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
-    if (audio.ended) audio.currentTime = 0;
-    setError(false);
-    if (audio.error) audio.load();
-    try {
-      await audio.play();
-    } catch (cause) {
-      if (cause.name !== "AbortError") setError(true);
-    }
-  }
+  useEffect(() => {
+    const comparison = createMixComparison(audio.current, { ...mixes, onChange: setState });
+    comparison.switchTo("b");
+    player.current = comparison;
+    return () => {
+      comparison.dispose();
+      player.current = null;
+    };
+  }, []);
+
+  const { side, time, playing, loading, message } = state;
+  const bars = waveforms[side];
 
   return (
-    <section className="landing-player" aria-label="Listen to the sample track">
+    <section className="landing-player" data-mix={side} aria-label="Compare two sample mixes">
       <div className="landing-sleeve">
-        <div className="landing-disc" aria-hidden="true" />
+        <div
+          className="landing-turntable"
+          aria-hidden="true"
+          style={{ "--turn": (time / length) * 420 + "deg" }}
+        >
+          <div className="landing-disc">
+            <div className="landing-disc-label">
+              <span>AB</span>
+            </div>
+          </div>
+        </div>
         <div className="landing-track">
-          <p>Sample project</p>
+          <p>Listening demo</p>
           <h2>
             Melody
             <br />
@@ -44,67 +76,65 @@ export default function SamplePlayer() {
           <span>Michelangelo</span>
         </div>
       </div>
-      <div className="landing-transport">
-        <button type="button" onClick={toggle} aria-label={playing ? "Pause sample" : "Play sample"}>
-          {playing ? (
-            <span className="landing-pause" aria-hidden="true" />
-          ) : (
-            <span className="landing-play" aria-hidden="true" />
-          )}
-        </button>
-        <div className="landing-progress">
-          <div className="landing-bars" aria-hidden="true">
-            {bars.map((peak, index) => (
-              <i
-                key={index}
-                data-played={index / bars.length < time / length}
-                style={{ height: 7 + Math.max(0, peak - 0.5) * 58 + "px" }}
-              />
-            ))}
-          </div>
-          <input
-            type="range"
-            min="0"
-            max={length}
-            step="0.05"
-            value={time}
-            aria-label="Sample position"
-            aria-valuetext={clock(time) + " of " + clock(length)}
-            disabled={!ready}
-            onChange={(event) => {
-              const target = Number(event.target.value);
-              player.current.currentTime = target;
-              setTime(target);
-            }}
-          />
-          <div className="landing-time">
-            <span>Final master</span>
-            <span>
-              {clock(time)} / {clock(length)}
-            </span>
-          </div>
+      <div className="landing-deck">
+        <div className="landing-mix-selector" role="group" aria-label="Sample mix">
+          {Object.entries(mixes).map(([key, mix]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={side === key}
+              onClick={() => player.current?.switchTo(key)}
+            >
+              <span className="landing-mix-letter" aria-hidden="true">
+                {key.toUpperCase()}
+              </span>
+              <span>{mix.label}</span>
+            </button>
+          ))}
         </div>
-        <audio
-          ref={player}
-          src={artistSampleUrl(true)}
-          preload="none"
-          onLoadedMetadata={() => setReady(true)}
-          onTimeUpdate={(event) => setTime(Math.min(length, event.currentTarget.currentTime))}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={() => {
-            setPlaying(false);
-            setReady(false);
-            setError(true);
-          }}
-        />
+        <div className="landing-transport">
+          <button
+            type="button"
+            onClick={() => player.current?.togglePlay()}
+            aria-label={playing ? "Pause sample" : "Play sample"}
+          >
+            <span className={playing ? "landing-pause" : "landing-play"} aria-hidden="true" />
+          </button>
+          <div className="landing-progress">
+            <div className="landing-bars" aria-hidden="true">
+              {bars.map((peak, index) => (
+                <i
+                  key={index}
+                  data-played={index / bars.length < time / length}
+                  style={{ height: 4 + peak ** 3 * 30 + "px" }}
+                />
+              ))}
+            </div>
+            <input
+              type="range"
+              min="0"
+              max={length}
+              step="0.05"
+              value={time}
+              aria-label="Sample position"
+              aria-valuetext={clock(time) + " of " + clock(length)}
+              onChange={(event) => player.current?.seek(Number(event.target.value))}
+            />
+            <div className="landing-time">
+              <span>{loading ? "Loading audio…" : "Switch mixes at the same spot"}</span>
+              <span>
+                {clock(time)} / {clock(length)}
+              </span>
+            </div>
+          </div>
+          <audio ref={audio} preload="none" />
+        </div>
+        {message && (
+          <p className="landing-audio-error" role="status">
+            {message}
+          </p>
+        )}
       </div>
-      {error && (
-        <p className="landing-audio-error" role="status">
-          The sample couldn’t play. Press play to retry.
-        </p>
-      )}
     </section>
   );
 }
