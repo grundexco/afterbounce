@@ -9,13 +9,11 @@ const serif = localFont({
   src: "../../../fonts/titles/bodoni.woff2",
   display: "swap",
   variable: "--concept-serif",
-  preload: false,
 });
 const condensed = localFont({
   src: "../../../fonts/titles/barlow-semi-condensed.woff2",
   display: "swap",
   variable: "--concept-condensed",
-  preload: false,
 });
 
 const concepts = [
