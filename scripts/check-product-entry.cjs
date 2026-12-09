@@ -27,6 +27,7 @@ async function home(page, narrow) {
       fullPage: true,
     });
   const play = button(page, "Play sample");
+  await page.locator(".landing-transport button:enabled").waitFor();
   await play.focus();
   await play.press("Enter");
   await page.waitForFunction(() => document.querySelector(".landing audio").currentTime > 0.15);

@@ -49,6 +49,7 @@ for (const path of ["/", "/welcome"]) {
   assert.match(home, /<h1[^>]*>One link/);
   assert.match(home, /href="\/demo\/workspace"/);
   assert.match(home, /href="\/login"/);
+  assert.match(home, /<button\b(?=[^>]*\bdisabled\b)(?=[^>]*aria-label="Play sample")[^>]*>/);
   assert.doesNotMatch(home, /Add tracks<\/button>/);
   assert.match(home, /Made for MIS325/);
   if (process.env.AFTERBOUNCE_DEMO_LINK) assert.match(home, /href="\/demo\/studio"/);

@@ -27,17 +27,12 @@ const mixes = {
 const clock = (seconds) => "0:" + String(Math.floor(seconds)).padStart(2, "0");
 const barsFor = (mix) => mix.peaks.filter((_, index) => index % 3 === 0);
 const waveforms = { a: barsFor(mixes.a), b: barsFor(mixes.b) };
+const initialState = { side: "b", time: 0, playing: false, loading: false, message: "" };
 
 export default function SamplePlayer() {
   const audio = useRef(null);
   const player = useRef(null);
-  const [state, setState] = useState({
-    side: "b",
-    time: 0,
-    playing: false,
-    loading: false,
-    message: "",
-  });
+  const [state, setState] = useState(null);
 
   useEffect(() => {
     const comparison = createMixComparison(audio.current, { ...mixes, onChange: setState });
@@ -49,7 +44,7 @@ export default function SamplePlayer() {
     };
   }, []);
 
-  const { side, time, playing, loading, message } = state;
+  const { side, time, playing, loading, message } = state ?? initialState;
   const bars = waveforms[side];
 
   return (
@@ -82,6 +77,7 @@ export default function SamplePlayer() {
             <button
               key={key}
               type="button"
+              disabled={!state}
               aria-pressed={side === key}
               onClick={() => player.current?.switchTo(key)}
             >
@@ -95,6 +91,7 @@ export default function SamplePlayer() {
         <div className="landing-transport">
           <button
             type="button"
+            disabled={!state}
             onClick={() => player.current?.togglePlay()}
             aria-label={playing ? "Pause sample" : "Play sample"}
           >
@@ -116,6 +113,7 @@ export default function SamplePlayer() {
               max={length}
               step="0.05"
               value={time}
+              disabled={!state}
               aria-label="Sample position"
               aria-valuetext={clock(time) + " of " + clock(length)}
               onChange={(event) => player.current?.seek(Number(event.target.value))}
