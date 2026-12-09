@@ -63,7 +63,8 @@ async function main() {
   const data=mkdtempSync(path.join(tmpdir(),"afterbounce-preview-"));
   process.env.AFTERBOUNCE_DATA_DIR=data;
   const {demo,producer}=await seedPreview();
-  console.log("Guest and listening demo: http://127.0.0.1:"+port+"/try");
+  console.log("Product home: http://127.0.0.1:"+port+"/welcome");
+  console.log("Demo workspace: http://127.0.0.1:"+port+"/demo/workspace");
   console.log("Producer and revision brief: http://127.0.0.1:"+port+producer);
   console.log("Disposable library:",data);
   const child=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","--webpack","--hostname","127.0.0.1","--port",String(port)],{

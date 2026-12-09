@@ -44,14 +44,20 @@ const invalidRecovery = await get("/auth/callback?flow=recovery", 303);
 assert.equal(invalidRecovery.headers.get("location"), "/login?mode=recover&error=link");
 await invalidRecovery.body?.cancel();
 
-for (const path of ["/", "/try"]) {
-  const library = await markup(path);
-  assert.ok(/<button\b[^>]*>Guest library<\/button>/i.test(library), path + " must offer the guest library");
-  if (process.env.AFTERBOUNCE_DEMO_LINK) {
-    assert.match(library, /<a\b(?=[^>]*href="\/demo\/studio")(?=[^>]*class="library-demo")[^>]*>/);
-    assert.match(library, /<strong>Melody to master<\/strong>/);
-  }
+for (const path of ["/", "/welcome"]) {
+  const home = await markup(path);
+  assert.match(home, /<h1[^>]*>One link/);
+  assert.match(home, /href="\/demo\/workspace"/);
+  assert.match(home, /href="\/login"/);
+  assert.doesNotMatch(home, /Add tracks<\/button>/);
+  assert.match(home, /Made for MIS325/);
+  if (process.env.AFTERBOUNCE_DEMO_LINK) assert.match(home, /href="\/demo\/studio"/);
 }
+const library = await markup("/try");
+assert.match(library, /<button\b[^>]*>Guest library<\/button>/i);
+const sample = await markup("/demo/workspace");
+assert.match(sample, /Demo library/);
+assert.doesNotMatch(sample, /Add tracks<\/button>/);
 if (process.env.AFTERBOUNCE_DEMO_LINK) {
   const [token, firstMix] = process.env.AFTERBOUNCE_DEMO_LINK.split("/");
   await redirectTo("/demo/studio?next=%2Fsettings", `/share/${token}?mix=${firstMix}`);

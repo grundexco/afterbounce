@@ -120,6 +120,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules"
           node scripts/check-studio-layout.cjs http://127.0.0.1:3259
           node scripts/check-idea-lab.cjs http://127.0.0.1:3259
+          node scripts/check-product-entry.cjs http://127.0.0.1:3259
           node scripts/check-short-form.cjs http://127.0.0.1:3259
           node scripts/check-poster-editions.cjs http://127.0.0.1:3259
           node scripts/check-responsive.cjs http://127.0.0.1:3259 chromium dark

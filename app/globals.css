@@ -2088,10 +2088,6 @@ html[data-mode] .player .transport .play-button {
   }
 }
 
-.demo-studio-entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem 1rem; padding: .8rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-.demo-studio-entry strong { color: var(--mint); }
-.demo-studio-entry span { color: var(--muted); font-size: .85rem; }
-.demo-studio-entry:hover strong { text-decoration: underline; }
 
 /* Loaded on demand by the studio, with the same faces available to library artwork. */
 @font-face { font-family: "AB Bricolage"; src: url("./fonts/bricolage-grotesque-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }

@@ -24,9 +24,9 @@ export function ProjectShelf({ projects, onOpen, onNew, renderSleeve }) {
     <section className="project-shelf" aria-label="Your projects">
       <header>
         <h2>Projects</h2>
-        <button className="text-action" onClick={onNew}>
+        {onNew && <button className="text-action" onClick={onNew}>
           + New project
-        </button>
+        </button>}
       </header>
       {projects.length > 0 && (
         <div className="project-catalog">

@@ -35,7 +35,8 @@ import {
   useAudioDrop,
 } from "./library/project-browser";
 import { useLocalProducerName } from "./local-profile";
-import { guestApi, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
+import { guestApi, SampleWorkspace, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
+import { sampleWorkspaceRequest } from "../lib/guest-library.mjs";
 import UploadForm from "./upload/upload-form";
 import { splitMood, withMood } from "../lib/audio-metadata.mjs";
 import { uploadHostedAudio } from "../lib/hosted-upload";
@@ -247,19 +248,27 @@ function Modal({ title, onClose, children }) {
   );
 }
 
-export default function Workspace({
+export default function Workspace(props) {
+  return (
+    <SampleWorkspace.Provider value={Boolean(props.sample)}>
+      <WorkspaceView {...props} />
+    </SampleWorkspace.Provider>
+  );
+}
+
+function WorkspaceView({
   shareToken,
   initialTarget = null,
   hosted = false,
   guest = false,
   canSignIn = true,
   account = null,
-  showDemo = false,
+  sample = false,
 }) {
   const shared = !!shareToken;
   const [linkTarget, setLinkTarget] = useState(initialTarget);
   const linkedSeekHandled = useRef(false);
-  const api = guest ? guestApi : networkApi;
+  const api = sample ? sampleWorkspaceRequest : guest ? guestApi : networkApi;
   const studioPath = guest ? "/try/visualizer/" : "/visualizer/";
   const localProfile = useLocalProducerName(!hosted && !shared && !guest);
   const displayName = hosted
@@ -275,8 +284,8 @@ export default function Workspace({
     [error, setError] = useState(""),
     [syncError, setSyncError] = useState(""),
     [toast, setToast] = useState("");
-  const owner = guest ? "guest" : account?.id || "local";
-  const photo = useWorkspacePhoto(shared ? null : owner);
+  const owner = sample ? "sample" : guest ? "guest" : account?.id || "local";
+  const photo = useWorkspacePhoto(shared || sample ? null : owner);
   const [options, setOptions] = useState(defaultView);
   const [trackLayout, setTrackLayout] = useState("sheet");
   const { query, sort, tagFilter } = options;
@@ -355,7 +364,7 @@ export default function Workspace({
   const version =
     track?.versions.find((v) => v.id === versionId) ||
     track?.versions.find((v) => v.id === track.current_version_id);
-  const guestCopyHref = guest && canSignIn && track && version
+  const guestCopyHref = guest && !sample && canSignIn && track && version
     ? workspacePath("/guest-copy/" + track.id, { mix: version.id })
     : null;
   const canComment = !shared || track?.allow_comments !== false;
@@ -564,17 +573,17 @@ export default function Workspace({
       window.addEventListener("popstate", readLocation);
       window.addEventListener("pageshow", restoreCachedPage);
       const start = params.get("start");
-      if (start === "upload" || start === "demo") {
+      if (!sample && (start === "upload" || start === "demo")) {
         setModal(start);
         const url = new URL(window.location.href);
         url.searchParams.delete("start");
         window.history.replaceState(window.history.state, "", url);
       }
       function storageChanged(event) {
-        if (event.key === trackLayoutKey(owner) || event.key === null || (guest && event.key === guestResetKey)) {
+        if (event.key === trackLayoutKey(owner) || event.key === null || (guest && !sample && event.key === guestResetKey)) {
           setTrackLayout(readTrackLayout(owner));
         }
-        if (guest && (event.key === guestResetKey || event.key === null)) {
+        if (guest && !sample && (event.key === guestResetKey || event.key === null)) {
           clearLibraryViews(owner);
           const location = new URLSearchParams(window.location.search);
           setOptions(defaultLibraryView(location.get("project"), location.get("view") || "all"));
@@ -587,7 +596,7 @@ export default function Workspace({
         window.removeEventListener("storage", storageChanged);
       };
     }
-  }, [shared, owner, guest, hosted, restoreNoteAudition]);
+  }, [shared, owner, guest, hosted, sample, restoreNoteAudition]);
   useEffect(() => {
     let active = true;
     let timer;
@@ -853,6 +862,7 @@ export default function Workspace({
     return studioPath + id + "?" + query;
   }
   function startImport(files = []) {
+    if (sample) return;
     setInitialFiles(files);
     setModal("upload");
   }
@@ -1318,7 +1328,7 @@ export default function Workspace({
     <div className={shared ? "shell shared-shell" : "shell producer-shell"}>
       {!shared && (
         <aside className="sidebar">
-          <a className="brand" href={guest ? "/try" : "/"} onClick={guardLeave}>
+          <a className="brand" href={sample ? "/welcome" : guest ? "/try" : "/"} onClick={guardLeave}>
             <span className="brand-mark">
               <i />
               <i />
@@ -1358,13 +1368,13 @@ export default function Workspace({
           <section className="project-nav" aria-label="Project navigation">
             <header>
               Projects
-              <button
+              {!sample && <button
                 title="New project"
                 aria-label="New project"
                 onClick={() => setModal("new-project")}
               >
                 +
-              </button>
+              </button>}
             </header>
             {projects.map((p) => (
               <button
@@ -1380,7 +1390,7 @@ export default function Workspace({
           </section>
         </aside>
       )}
-      {!shared && <AccountMenu {...identity} />}
+      {!shared && !sample && <AccountMenu {...identity} />}
       <main>
         <header className="topbar">
           {shared ? (
@@ -1390,7 +1400,7 @@ export default function Workspace({
           ) : (
             <nav className="breadcrumb" data-copyable={guestCopyHref ? true : undefined} aria-label="Breadcrumb">
               <button onClick={() => openCollection()}>
-                {guest ? "Guest library" : "Library"}
+                {sample ? "Demo library" : guest ? "Guest library" : "Library"}
               </button>
               {!browsing && !currentProject && filter !== "all" && (
                 <>
@@ -1463,6 +1473,12 @@ export default function Workspace({
             )}
           </div>
         </header>
+        {sample && (
+          <div className="sample-workspace-banner">
+            <strong>Demo workspace</strong>
+            <span>Sample mixes. Your notes and approvals stay in this browser.</span>
+          </div>
+        )}
         {!track && (
           <div className={shared ? "page-heading" : "page-heading collection-page-heading"}>
             <div className="collection-heading">
@@ -1477,7 +1493,7 @@ export default function Workspace({
                     ? "Listening room"
                     : currentProject?.name ||
                       (filter === "all"
-                        ? "Your library"
+                        ? sample ? "Demo library" : "Your library"
                         : collectionLabels[filter])}
                 </h1>
                 {!shared && !loading && (
@@ -1494,7 +1510,7 @@ export default function Workspace({
                 )}
               </div>
             </div>
-            {!shared && (
+            {!shared && !sample && (
               <div className="project-heading-actions">
                 <button
                   className="button primary"
@@ -1527,28 +1543,12 @@ export default function Workspace({
             )}
           </div>
         )}
-        {showDemo && guest && browsing && !projectId && filter === "all" && (
-          <a className="library-demo" href="/demo/studio">
-            <span className="library-demo-sleeve" aria-hidden="true"><i>AB</i></span>
-            <span className="library-demo-copy">
-              <small>Listening edition <span aria-hidden="true">/</span> 01</small>
-              <strong>Melody to master</strong>
-              <span>Hear one track grow from a melody to the final master.</span>
-            </span>
-            <span className="library-demo-action">Open demo <span aria-hidden="true">↗</span><small>4 mixes · Listen only</small></span>
-          </a>
-        )}
-        {guest && browsing && !projectId && filter === "all" && (
-          <a className="demo-studio-entry" href="/try/visualizer/demo">
-            <strong>Try the visualizer ↗</strong><span>Melody to master · 20 seconds of the final master · opens a browser copy</span>
-          </a>
-        )}
         {!loading && !shared && browsing && !projectId && filter === "all" && projects.length > 0 && (
           <ProjectShelf
             renderSleeve={projectSleeve}
             projects={projects}
             onOpen={openCollection}
-            onNew={() => setModal("new-project")}
+            onNew={sample ? undefined : () => setModal("new-project")}
           />
         )}
         {(error || syncError) && (
@@ -1592,6 +1592,8 @@ export default function Workspace({
               Return to library
             </button>
           </div>
+        ) : sample && browsing && !projectTracks.length && filter === "all" ? (
+          <div className="empty"><h2>Sample project unavailable</h2><p>Check browser storage and reload to try again.</p></div>
         ) : browsing && !shared && !projectTracks.length && filter === "all" ? (
           <ImportSurface
             guest={guest}
@@ -1613,7 +1615,7 @@ export default function Workspace({
                   "track-panel" + (ledgerDrop.over ? " drag-active" : "")
                 }
                 aria-label="Track library"
-                {...ledgerDrop.handlers}
+                {...(!sample ? ledgerDrop.handlers : {})}
               >
                 <div className="ledger-toolbar">
                   <div className="ledger-heading">
@@ -1716,7 +1718,7 @@ export default function Workspace({
                     </button>
                   </p>
                 )}
-                {(!reviewing || ledgerDrop.over) && (
+                {!sample && (!reviewing || ledgerDrop.over) && (
                   <span className="ledger-drop-hint" role="status">
                     <Icon name="upload" size={14} />
                     {ledgerDrop.over ? "Release to review audio" : "Drop audio here to add tracks"}
@@ -1730,7 +1732,7 @@ export default function Workspace({
                   <Cover track={track} />
                   <div className="track-title">
                     <div className="eyebrow">{shared ? "Listening room" : "Producer workspace"} <span aria-hidden="true">/</span> Mix {track.versions.length - track.versions.indexOf(version)}</div>
-                    {!shared && (
+                    {!shared && !sample && (
                       <button
                         className="track-folder"
                         onClick={() => setModal("file-track")}
@@ -1780,13 +1782,15 @@ export default function Workspace({
                         )}
                     </div>
                   </div>
-                  {!shared && (
+                  {!shared && !sample && (
                     <button type="button" className="track-tools-trigger" aria-haspopup="dialog"
                       onClick={() => setModal("track-tools")}><span aria-hidden="true">•••</span> Track tools</button>
                   )}
                 </div>
                 <div className="track-actions">
-                  {!shared ? (
+                  {sample ? (
+                    <button className="button secondary" aria-haspopup="dialog" onClick={() => setModal("brief")}>Revision brief</button>
+                  ) : !shared ? (
                     <>
                       <button
                         className="button primary share-button"
@@ -1925,10 +1929,10 @@ export default function Workspace({
                           {!shared && (
                             <div className="cue-actions">
                               {compareNoteAction}
-                              <a className="cue-studio-link" href={studioLink(version.id, { note: activeNote.id })}
+                              {!sample && <a className="cue-studio-link" href={studioLink(version.id, { note: activeNote.id })}
                                 onClick={guardLeave}>
                                 Make visualizer from note <span aria-hidden="true">↗</span>
-                              </a>
+                              </a>}
                             </div>
                           )}
                         </section>
@@ -2024,7 +2028,7 @@ export default function Workspace({
                         if (choose(track, mixId)) focusDestination.current = { approval: true };
                       }}
                     />
-                    {!shared && (
+                    {!shared && !sample && (
                       <SavedVisualizers
                         key={track.id}
                         owner={owner}
@@ -2226,7 +2230,12 @@ export default function Workspace({
         )}
         <footer>
           <span>Made for MIS325.</span>
-          <span>Afterbounce</span>
+          {!shared ? (
+            <nav className="workspace-footer-links" aria-label="Product links">
+              {guest && !sample && <a href="/try/visualizer/demo" onClick={guardLeave}>Try the visualizer</a>}
+              <a href="/welcome" onClick={guardLeave}>Product home</a>
+            </nav>
+          ) : <span>Afterbounce</span>}
         </footer>
       </main>
       {guestSource?.error && (

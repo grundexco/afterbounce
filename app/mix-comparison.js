@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { guestAudio } from "../lib/guest-library.mjs";
+import { useGuestAudioReader } from "../lib/guest-api";
 import { createMixComparison } from "../lib/mix-comparison.mjs";
 import { preciseTime } from "../lib/hook-range";
 import { formatNoteTime } from "../lib/review-queue.mjs";
@@ -30,6 +30,7 @@ export default function MixComparison({ Dialog, track, version, entry, sourceA, 
 }
 
 export function ComparisonPlayer({ track, version, choice, otherMixes, onChoose, note, initialTime, sourceA, volume, guest, showTimeline = true, afterTransport = null }) {
+  const readGuestAudio = useGuestAudioReader();
   const [loadedId, setLoadedId] = useState(null);
   const [sourceError, setSourceError] = useState("");
   const [state, setState] = useState({ side: "a", time: initialTime, playing: false, matchState: "off" });
@@ -53,7 +54,7 @@ export function ComparisonPlayer({ track, version, choice, otherMixes, onChoose,
     setSourceError("");
     async function loadPair() {
       // Keep the outgoing guest URL valid until the transport takes the new source.
-      const blob = guest ? await guestAudio(targetId) : null;
+      const blob = guest ? await readGuestAudio(targetId) : null;
       if (cancelled) return;
       const previousUrl = ownedUrl.current;
       ownedUrl.current = blob ? URL.createObjectURL(blob) : null;
@@ -73,7 +74,7 @@ export function ComparisonPlayer({ track, version, choice, otherMixes, onChoose,
       if (!cancelled) setSourceError("Couldn’t open this comparison mix. Choose another version or reopen the comparison.");
     });
     return () => { cancelled = true; };
-  }, [sourceA, aId, aDuration, targetId, targetDuration, guest, initialTime, volume]);
+  }, [sourceA, aId, aDuration, targetId, targetDuration, guest, initialTime, volume, readGuestAudio]);
 
   const b = otherMixes.find(item => item.id === loadedId) || choice;
   const active = state.side === "a" ? version : b;

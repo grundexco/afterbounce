@@ -31,8 +31,8 @@ export default async function LoginPage({ searchParams }) {
           </p>
         </>
       )}
-      <a className="auth-demo" href="/try">
-        Try the guest workspace <span aria-hidden="true">↗</span>
+      <a className="auth-demo" href="/demo/workspace">
+        Explore the demo workspace <span aria-hidden="true">↗</span>
       </a>
     </AuthShell>
   );

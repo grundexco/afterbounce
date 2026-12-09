@@ -3,7 +3,7 @@
 import { createContext, useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import WaveformSeek from "./waveform-seek";
 import TimelineComments from "../share/timeline-comments";
-import { guestAudio } from "../../lib/guest-library.mjs";
+import { useGuestAudioReader } from "../../lib/guest-api";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
 import { feedbackMixLabel, formatCueTime, formatNoteTime } from "../../lib/review-queue.mjs";
 import "./track-sheet-player.css";
@@ -15,9 +15,10 @@ const idle = { phase: "idle", time: 0, message: "" };
 // stored waveform without fetching audio or rerendering on every timeupdate.
 export function TrackSheetPlayback({ guest, children, audioBase = "/api/audio/", sequence, playbackRef }) {
   const audio = useRef(null);
+  const readGuestAudio = useGuestAudioReader();
   const transport = useMemo(() => ({
-    audio, guest, audioBase, sequence, current: null, actions: sequence ? new Map() : null, intent: 0,
-  }), [guest, audioBase, sequence]);
+    audio, guest, audioBase, readGuestAudio, sequence, current: null, actions: sequence ? new Map() : null, intent: 0,
+  }), [guest, audioBase, readGuestAudio, sequence]);
   useImperativeHandle(playbackRef, () => ({
     getSnapshot() {
       return transport.current?.getSnapshot() ?? null;
@@ -175,7 +176,7 @@ function openPreview(transport, track, version, publish, start, position) {
   });
   for (const [name, handler] of Object.entries(events)) el.addEventListener(name, handler);
   if (transport.guest) {
-    guestAudio(version.id).then(blob => {
+    transport.readGuestAudio(version.id).then(blob => {
       if (transport.current !== session) return;
       blobUrl = URL.createObjectURL(blob);
       setSource(blobUrl);

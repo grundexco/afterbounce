@@ -87,6 +87,25 @@ async function checkTrackSharing(owner, listener, origin) {
   assert.equal(saved.downloads, true);
   assert.equal(latest.pathname, "/share/" + saved.share_token);
   assert.equal(latest.search, "");
+  const listenerNote = "Can you bring the drums up at this cue?";
+  await changePermission(() => role.selectOption("comment"));
+  await listener.goto(latest.href);
+  await verifyAudio(listener, first, 0, firstDigest);
+  await button(listener, "Play").click();
+  await listener.waitForFunction(() => document.querySelector("audio").currentTime > 0.15);
+  await button(listener, "Pause").click();
+  await listener.getByLabel("Playback position", { exact: true }).fill("3");
+  await button(listener, "Note at 0:03").click();
+  await listener.getByRole("textbox", { name: "Your name" }).fill("Listener QA");
+  await listener.getByRole("textbox", { name: "Comment" }).fill(listenerNote);
+  await button(listener, "Post note").click();
+  await listener.locator(".comment").filter({ hasText: listenerNote }).waitFor();
+  await owner.bringToFront();
+  await button(dialog, "Close dialog").click();
+  await openShare.click();
+  await open.waitFor();
+  assert.equal(await role.inputValue(), "comment");
+  await changePermission(() => role.selectOption("listen"));
   try {
     await dialog.getByLabel("Link opens").selectOption("mix");
     const exact = await copyLink();
@@ -108,6 +127,10 @@ async function checkTrackSharing(owner, listener, origin) {
 
     await listener.goto(exact.href);
     await verifyAudio(listener, first, 0, firstDigest);
+    assert.equal(await listener.locator(".comment").filter({ hasText: listenerNote }).count(), 1);
+    const check = await read();
+    assert.ok(check.versions.find(mix => mix.id === first).comments.some(note => note.body === listenerNote && note.time === 3));
+    assert.ok(!check.versions.find(mix => mix.id === second).comments.some(note => note.body === listenerNote));
     const savedNote = listener.locator(".comment").filter({ hasText: comment }).locator(".timestamp");
     await savedNote.click();
     await listener.waitForFunction(() => {
