@@ -830,7 +830,8 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
       <main className="studio-state">
         <a href={libraryHref}>Afterbounce</a>
         <div className="studio-loading" />
-        <p>Opening your mix…</p>
+        <p role="status">Opening your mix…</p>
+        <footer>Made for MIS325.</footer>
       </main>
     );
   if (!draft || !version)
@@ -1407,6 +1408,7 @@ export default function VisualizerEditor({ versionId, hosted = false, guest = fa
           </div></fieldset></div>
         </aside>
       </div>
+      <footer className="studio-footer">Made for MIS325.</footer>
     </main>
   );
 }
