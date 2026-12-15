@@ -39,10 +39,10 @@ export default function Landing({ signedIn = false, returnTo = "/" }) {
               every note stays with the recording it came from.
             </p>
             <div className="landing-actions">
-              <a className="landing-primary" href="/demo/workspace">
-                Explore demo workspace <span aria-hidden="true">↗</span>
+              <a className="landing-primary" href="/demo/listen">
+                Compare two mixes <span aria-hidden="true">↗</span>
               </a>
-              <p>No sign-in needed for the demo.</p>
+              <p>No sign-in. Your demo notes stay in this browser.</p>
             </div>
           </div>
           <div className="landing-example">
@@ -71,6 +71,7 @@ export default function Landing({ signedIn = false, returnTo = "/" }) {
       </main>
       <footer className="landing-footer">
         <span>Made for MIS325.</span>
+        <a href="/demo/workspace">Explore demo workspace</a>
         <a href="/try">Open guest library</a>
       </footer>
     </div>

@@ -327,6 +327,7 @@ test(
       "/lib/visualizer-styles.mjs",
       "/lib/visualizer-titles.mjs",
       "/lib/demo-master.mjs",
+      "/lib/sample-review.mjs",
     ]);
     const server = createServer(async (req, res) => {
       if (req.url === "/report") {

@@ -278,3 +278,5 @@
 @media (prefers-reduced-motion: reduce) {
   .landing-disc { transform: none; transition: none; }
 }
+
+.landing .landing-footer { flex-wrap: wrap; gap: .75rem 1rem; }

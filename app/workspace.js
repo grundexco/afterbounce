@@ -36,7 +36,9 @@ import {
 } from "./library/project-browser";
 import { useLocalProducerName } from "./local-profile";
 import { guestApi, SampleWorkspace, useGuestAudio, watchGuestLibrary } from "../lib/guest-api";
-import { sampleWorkspaceRequest } from "../lib/guest-library.mjs";
+import { sampleWorkspaceRequest, sampleReviewRequest } from "../lib/guest-library.mjs";
+import { reviewMixes, sampleProducerPath, sampleTrackId } from "../lib/sample-review.mjs";
+import "./demo/review.css";
 import UploadForm from "./upload/upload-form";
 import { splitMood, withMood } from "../lib/audio-metadata.mjs";
 import { uploadHostedAudio } from "../lib/hosted-upload";
@@ -264,11 +266,13 @@ function WorkspaceView({
   canSignIn = true,
   account = null,
   sample = false,
+  sampleRole = null,
 }) {
-  const shared = !!shareToken;
+  const sampleListener = sampleRole === "listener";
+  const shared = sampleListener || Boolean(shareToken);
   const [linkTarget, setLinkTarget] = useState(initialTarget);
   const linkedSeekHandled = useRef(false);
-  const api = sample ? sampleWorkspaceRequest : guest ? guestApi : networkApi;
+  const api = sampleRole ? sampleReviewRequest : sample ? sampleWorkspaceRequest : guest ? guestApi : networkApi;
   const studioPath = guest ? "/try/visualizer/" : "/visualizer/";
   const localProfile = useLocalProducerName(!hosted && !shared && !guest);
   const displayName = hosted
@@ -367,7 +371,7 @@ function WorkspaceView({
   const guestCopyHref = guest && !sample && canSignIn && track && version
     ? workspacePath("/guest-copy/" + track.id, { mix: version.id })
     : null;
-  const canComment = !shared || track?.allow_comments !== false;
+  const canComment = sampleRole !== "producer" && (!shared || track?.allow_comments !== false);
   const MixSectionHeading = "h2";
   let linkMessage = linkTarget?.message;
   if (linkTarget?.mix && version) {
@@ -376,7 +380,14 @@ function WorkspaceView({
     else if (linkTarget.at !== null && linkTarget.at >= version.duration)
       linkMessage = "The linked timestamp is outside this mix. The mix is open from the start.";
   }
-  const guestSource = useGuestAudio(guest ? version?.id : null);
+  const reviewMix = sampleRole && reviewMixes.find(mix => mix.id === version?.id);
+  // Scale only the waveform drawing. Playback uses the measured per-mix trim.
+  const peaks = useMemo(() => {
+    if (!reviewMix) return version?.peaks;
+    const max = Math.max(...version.peaks) || 1;
+    return version.peaks.map(value => value / max);
+  }, [reviewMix, version?.peaks]);
+  const guestSource = useGuestAudio(guest && !sampleRole ? version?.id : null);
   const activeMixLabel = version ? feedbackMixLabel(track.versions, version) : "";
   const startPlayback = useCallback(async (el) => {
     try {
@@ -431,7 +442,7 @@ function WorkspaceView({
     const sequence = ++loadSequence.current;
     try {
       const [data, folders] = shared
-        ? [[await api("shared/" + shareToken)], []]
+        ? [[await api(sampleListener ? "tracks/" + sampleTrackId : "shared/" + shareToken)], []]
         : await Promise.all([api("library"), api("projects")]);
       if (sequence === loadSequence.current) {
         setTracks(data);
@@ -453,7 +464,7 @@ function WorkspaceView({
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [api, shareToken, shared]);
+  }, [api, shareToken, shared, sampleListener]);
   const restoreNoteAudition = useCallback(async visit => {
     if (!visit.preview) return;
     const { trackId, mixId } = visit.preview;
@@ -621,7 +632,9 @@ function WorkspaceView({
     if (track && !versionId) setVersionId(track.current_version_id);
   }, [track, versionId]);
   useEffect(() => {
-    setTime(0);
+    const pending = compareResume.current;
+    const position = pending && pending.id === version?.id ? pending.time : reviewCue?.time ?? linkTarget?.at;
+    setTime(sampleRole ? position ?? 0 : 0);
     setPlaying(false);
     setPreviewScrub(false);
     setNote("");
@@ -640,7 +653,10 @@ function WorkspaceView({
           "The source mix is unavailable. The current mix is open.");
         if (audio.current?.readyState >= 1) audio.current.currentTime = 0;
         setTime(0);
-      } else setActiveNoteId((current) => current === cueId ? null : current);
+      } else {
+        setActiveNoteId((current) => current === cueId ? null : current);
+        if (sampleRole) setError("This note isn’t on this mix in this browser. Reopen it where you posted it.");
+      }
       writeLocation(projectId, filter, track.id, version.id, true);
       return;
     }
@@ -656,8 +672,8 @@ function WorkspaceView({
     if (reviewCue?.resolved && (returnMix || studioReturnId)) setShowResolved(true);
   }, [reviewCue?.id, reviewCue?.resolved, returnMix?.id, studioReturnId]);
   useEffect(() => {
-    if (audio.current) audio.current.volume = volume;
-  }, [volume, version?.id]);
+    if (audio.current) audio.current.volume = volume * (reviewMix?.trim ?? 1);
+  }, [volume, version?.id, reviewMix]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(""), 4500);
@@ -791,8 +807,9 @@ function WorkspaceView({
       }
       const { row, queueRow, cue, studioNote, handoff, approval } = request;
       const cueButton = cue && document.getElementById("note-cue-" + cue);
-      const returnedPanel = studioNote && studioNote === reviewCue?.id && selectedNotePanel.current;
-      if (studioNote && studioNote === reviewCue?.id && activeNoteId !== studioNote) return;
+      const panelNote = sampleRole === "producer" ? cue : studioNote;
+      const returnedPanel = panelNote && panelNote === reviewCue?.id && selectedNotePanel.current;
+      if (panelNote && panelNote === reviewCue?.id && activeNoteId !== panelNote) return;
       // Resolved feedback becomes visible on the render that opens its history.
       if (cue && cue === reviewCue?.id && !cueButton) return;
       const destination = browsing && !shared
@@ -986,6 +1003,7 @@ function WorkspaceView({
     }
     compareResume.current = null;
     const el = event.currentTarget;
+    if (reviewMix) el.volume = volume * reviewMix.trim;
     const end = Math.min(
       version.duration,
       Number.isFinite(el.duration) ? el.duration : version.duration,
@@ -1037,7 +1055,9 @@ function WorkspaceView({
   }
   function readPlayhead() {
     const el = audio.current;
-    const seconds = el?.readyState >= 1 ? el.currentTime : time;
+    const pending = compareResume.current;
+    const seconds = sampleRole && pending?.id === version.id ? pending.time :
+      el?.readyState >= 1 ? el.currentTime : time;
     return Math.max(0, Math.min(seconds, version.duration));
   }
   function beginTimedNote() {
@@ -1070,7 +1090,7 @@ function WorkspaceView({
   }
   const activeNote = version?.comments.find((c) => c.id === activeNoteId);
   const noteTarget = linkedComparisonTarget(activeNote, returnMix, latestOtherMix);
-  const compareNoteAction = !shared && activeNote && noteTarget && (
+  const compareNoteAction = !sampleRole && !shared && activeNote && noteTarget && (
     <button type="button" className="cue-compare" onClick={event => openComparison(event, activeNote)}>
       {noteTarget.id === track.current_version_id ? "Compare this note with latest" : "Compare this note with " + feedbackMixLabel(track.versions, noteTarget)}
     </button>
@@ -1092,6 +1112,7 @@ function WorkspaceView({
     else el.pause();
   }
   function audioUrl(v, download = false) {
+    if (reviewMix) return reviewMix.url;
     if (guest) return guestSource?.url;
     return (
       "/api/audio/" +
@@ -1113,7 +1134,7 @@ function WorkspaceView({
     setError("");
     try {
       const saved = await api(
-        shared
+        shareToken
           ? "shared/" + shareToken + "/comments"
           : "versions/" + id + "/comments",
         "POST",
@@ -1123,13 +1144,18 @@ function WorkspaceView({
         noteScope.current.versionId === id &&
         noteScope.current.body === body
       ) {
-        if (hadFocus && saved?.id && (document.activeElement === submitter || document.activeElement === document.body))
+        if ((hadFocus || sampleListener) && saved?.id && (document.activeElement === submitter || document.activeElement === document.body))
           noteFocus.current = { mix: id, note: saved.id, trigger: submitter, posted: true };
         setNote("");
         setNoteTime(null);
+        if (sampleListener) {
+          audio.current?.pause();
+          seek(saved.time);
+          setActiveNoteId(saved.id);
+        }
       }
       await refresh();
-      setToast("Note saved to " + version.label + ".");
+      if (!sampleListener) setToast("Note saved to " + version.label + ".");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -1242,7 +1268,8 @@ function WorkspaceView({
     noteFocus.current = null;
     if (document.activeElement !== target.trigger && document.activeElement !== document.body) return;
     if (target.posted) {
-      document.getElementById("note-cue-" + target.note)?.focus();
+      if (sampleListener) selectedNotePanel.current?.focus();
+      else document.getElementById("note-cue-" + target.note)?.focus();
       return;
     }
     const remaining = version.comments.slice(index + 1).find((c) => !c.resolved) ||
@@ -1260,9 +1287,10 @@ function WorkspaceView({
         onClick={togglePlay}
       >
         <Icon name={playing ? "pause" : "play"} size={20} />
+        {sampleRole && <span>{playing ? "Pause" : "Play"}</span>}
       </button>
       <span className="time">
-        {formatTime(time)}{" "}
+        {sampleRole ? preciseTime(time) : formatTime(time)}{" "}
         <span>/ {formatTime(version.duration)}</span>
       </span>
       {canComment && <button
@@ -1270,7 +1298,7 @@ function WorkspaceView({
         onClick={beginTimedNote}
       >
         <Icon name="chat" size={16} />
-        Note at {formatTime(time)}
+        {sampleRole ? "Pin note at " + preciseTime(time) : "Note at " + formatTime(time)}
       </button>}
       <label className="volume">
         <Icon name="volume" size={16} />
@@ -1325,8 +1353,8 @@ function WorkspaceView({
     },
   };
   return (
-    <div className={shared ? "shell shared-shell" : "shell producer-shell"}>
-      {!shared && (
+    <div className={shared || sampleRole ? "shell shared-shell" : "shell producer-shell"} data-review={sampleRole}>
+      {!shared && !sampleRole && (
         <aside className="sidebar">
           <a className="brand" href={sample ? "/welcome" : guest ? "/try" : "/"} onClick={guardLeave}>
             <span className="brand-mark">
@@ -1393,8 +1421,8 @@ function WorkspaceView({
       {!shared && !sample && <AccountMenu {...identity} />}
       <main>
         <header className="topbar">
-          {shared ? (
-            <a className="brand" href="/">
+          {shared || sampleRole ? (
+            <a className="brand" href="/" onClick={guardLeave}>
               afterbounce<span className="brand-dot">.</span>
             </a>
           ) : (
@@ -1466,14 +1494,11 @@ function WorkspaceView({
                 {guestCopyHref ? "Save track to account" : "Sign in"}
               </a>
             )}
-            {shared && (
-              <span>
-                {hosted ? "Shared listening room" : "Local listening room"}
-              </span>
-            )}
+            {sampleRole ? <strong>{sampleListener ? "Listener" : "Producer"} view</strong> :
+              shared && <span>{hosted ? "Shared listening room" : "Local listening room"}</span>}
           </div>
         </header>
-        {sample && (
+        {sample && !sampleRole && (
           <div className="sample-workspace-banner">
             <strong>Demo workspace</strong>
             <span>Sample mixes. Your notes and approvals stay in this browser.</span>
@@ -1571,6 +1596,11 @@ function WorkspaceView({
             <div />
             <div />
             <div />
+          </div>
+        ) : sampleRole && !track ? (
+          <div className="empty">
+            <h2>Sample project unavailable</h2>
+            <p>Allow browser storage and reload to reopen the demo.</p>
           </div>
         ) : !track && (shared || !browsing) ? (
           <div className="empty">
@@ -1788,7 +1818,15 @@ function WorkspaceView({
                   )}
                 </div>
                 <div className="track-actions">
-                  {sample ? (
+                  {sampleRole ? (
+                    <p className="review-step">
+                      {sampleListener ? activeNote ? "Note saved in this browser. Open it in the producer view." :
+                        "Press Play, then switch mixes. Pin a note where you hear a change." :
+                        activeNote ? "Play the passage to hear what the listener marked." :
+                          (version?.comments.length ? "Choose a timestamp to replay the passage." :
+                            "This mix has no notes. Switch back to review the other recording.")}
+                    </p>
+                  ) : sample ? (
                     <button className="button secondary" aria-haspopup="dialog" onClick={() => setModal("brief")}>Revision brief</button>
                   ) : !shared ? (
                     <>
@@ -1837,9 +1875,10 @@ function WorkspaceView({
                 {version && (
                   <>
                     {linkMessage && <p className="version-banner" role="status">{linkMessage}</p>}
-                    <MixSequence track={track} version={version} shared={shared} onChoose={id => choose(track, id)} />
+                    <MixSequence track={track} version={version} shared={shared} review={!!sampleRole}
+                      onChoose={id => sampleRole && id !== version.id ? compareMix() : choose(track, id)} />
                     <div className="player">
-                      {shared && transportControls}
+                      {(shared || sampleRole) && transportControls}
                       <div className="mix-display">
                         <div className="player-header">
                           <span>
@@ -1847,7 +1886,7 @@ function WorkspaceView({
                             {activeMixLabel}
                           </span>
                           <span>
-                            {version.id === track.current_version_id
+                            {sampleRole ? (playing ? "PLAYING" : "PAUSED") : version.id === track.current_version_id
                               ? "CURRENT MIX"
                               : "EARLIER MIX"}
                           </span>
@@ -1880,7 +1919,7 @@ function WorkspaceView({
                             preserveAspectRatio="none"
                             aria-hidden="true"
                           >
-                            {version.peaks.map((p, i) => (
+                            {peaks.map((p, i) => (
                               <rect
                                 key={i}
                                 x={i * 5}
@@ -1895,12 +1934,14 @@ function WorkspaceView({
                                 }
                               />
                             ))}
+                            {sampleRole && <line x1={800 * time / version.duration} x2={800 * time / version.duration}
+                              y1="0" y2="100" stroke="var(--mint)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
                           </svg>
                           <input
                             type="range"
                             min="0"
                             max={version.duration}
-                            step=".1"
+                            step={sampleRole ? ".01" : ".1"}
                             value={Math.min(time, version.duration)}
                             aria-label="Playback position"
                             aria-valuetext={preciseTime(time) + " of " + preciseTime(version.duration)}
@@ -1926,7 +1967,18 @@ function WorkspaceView({
                             <Icon name="close" size={15} />
                           </button>
                           <p tabIndex={0}>{activeNote.body}</p>
-                          {!shared && (
+                          {sampleRole && <div className="cue-actions">
+                            {sampleListener ? (
+                              <a className="button primary" onClick={guardLeave}
+                                href={sampleProducerPath(version.id, activeNote.id)}>Review this note in the studio ↗</a>
+                            ) : (
+                              <button className="button primary" onClick={event =>
+                                playing ? audio.current?.pause() : selectNote(activeNote, event.currentTarget)}>
+                                {playing ? "Pause" : "Play " + version.label + " from " + formatNoteTime(activeNote.time)}
+                              </button>
+                            )}
+                          </div>}
+                          {!sampleRole && !shared && (
                             <div className="cue-actions">
                               {compareNoteAction}
                               {!sample && <a className="cue-studio-link" href={studioLink(version.id, { note: activeNote.id })}
@@ -1937,7 +1989,7 @@ function WorkspaceView({
                           )}
                         </section>
                       )}
-                      {!shared && transportControls}
+                      {!shared && !sampleRole && transportControls}
                       {version.change_note && (
                         <section className="mix-handoff" aria-label="What changed">
                           <MixSectionHeading>What changed</MixSectionHeading>
@@ -1961,7 +2013,7 @@ function WorkspaceView({
                         </section>
                       )}
                     </div>
-                    {!shared && compareTarget && (
+                    {!sampleRole && !shared && compareTarget && (
                       <div className="mix-compare audition-entry">
                         <span>Compare at {preciseTime(time)}</span>
                         <button type="button" className="button secondary" onClick={openComparison}>
@@ -1969,7 +2021,7 @@ function WorkspaceView({
                         </button>
                       </div>
                     )}
-                    {shared && compareTarget && (
+                    {!sampleRole && shared && compareTarget && (
                       <div className="mix-compare">
                         <span>Compare at {formatTime(time)}</span>
                         {otherMixes.length > 1 && (
@@ -2005,7 +2057,7 @@ function WorkspaceView({
                         </button>
                       </div>
                     )}
-                    {version.id !== track.current_version_id && (
+                    {!sampleRole && version.id !== track.current_version_id && (
                       <div className="version-banner">
                         You’re listening to an earlier mix. Its notes stay here.
                         <button
@@ -2017,7 +2069,7 @@ function WorkspaceView({
                         </button>
                       </div>
                     )}
-                    <MixApproval
+                    {!sampleRole && <MixApproval
                       key={version.id}
                       track={track}
                       version={version}
@@ -2027,7 +2079,7 @@ function WorkspaceView({
                       onOpen={(mixId) => {
                         if (choose(track, mixId)) focusDestination.current = { approval: true };
                       }}
-                    />
+                    />}
                     {!shared && !sample && (
                       <SavedVisualizers
                         key={track.id}
@@ -2043,7 +2095,7 @@ function WorkspaceView({
                     <section className="notes">
                       <div className="notes-heading">
                         <MixSectionHeading id="conversation-title" tabIndex={-1}>
-                          Conversation <span>{visibleNotes.length}</span>
+                          {sampleRole ? "Notes on " + activeMixLabel : "Conversation"} <span>{visibleNotes.length}</span>
                         </MixSectionHeading>
                         <label className="show-resolved">
                           <input
@@ -2054,10 +2106,11 @@ function WorkspaceView({
                           Show resolved
                         </label>
                       </div>
+                      {sampleRole ? <p className="notes-caption">Demo notes stay in this browser.</p> :
                       <p className="notes-caption">
                         Notes on <strong>{activeMixLabel}</strong> · click a
                         timestamp to hear the moment.
-                      </p>
+                      </p>}
                       {!reviewCue && backToSheet}
                       {returnMix && (
                         <button
@@ -2105,7 +2158,7 @@ function WorkspaceView({
                                   </small>
                                 )}
                               </div>
-                              {!shared && (
+                              {!shared && !sampleRole && (
                                 <button
                                   className={
                                     "icon-button resolve " +
@@ -2127,7 +2180,7 @@ function WorkspaceView({
                           ))}
                         </div>
                       ) : (
-                        <div className="empty-notes">
+                        !sampleListener && <div className="empty-notes">
                           <Icon name="chat" size={23} />
                           <div>
                             <strong>
@@ -2190,7 +2243,7 @@ function WorkspaceView({
                           aria-describedby="draft-cue"
                           required
                           maxLength={2000}
-                          placeholder="What’s working? What needs another take?"
+                          placeholder={sampleRole ? "What should change here?" : "What’s working? What needs another take?"}
                           value={note}
                           onFocus={() => {
                             const position = readPlayhead();

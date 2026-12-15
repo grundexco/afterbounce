@@ -1,0 +1,59 @@
+.shell[data-review] {
+  & .workspace-grid { margin-block: 0 1rem; }
+  & .detail { padding: clamp(14px, 3vw, 26px); }
+  & .track-intro { align-items: center; }
+  & .track-title h1 { font-size: clamp(1.7rem, 4vw, 2.45rem); }
+  & .track-actions { margin-bottom: 10px; }
+  & .review-step { font-size: .98rem; line-height: 1.45; color: var(--text); }
+  & .mix-sequence { margin-bottom: 6px; }
+  & .sequence-rows { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  & .sequence-rows button { width: 100%; max-width: none; min-height: 62px; border: 1px solid var(--line); border-radius: 7px; }
+  & .sequence-rows button[aria-pressed="true"] { border-color: var(--mint); background: var(--darkmint); }
+  & .take-lines strong { font-size: .98rem; }
+  & .take-lines small, & .sequence-caption { font-size: .8rem; }
+  & .player-header > span:first-child, & .notes-heading h2 { font-size: 1rem; font-weight: 650; }
+  & .transport .note-at-time { min-height: 44px; background: var(--darkmint); font-size: .94rem; font-variant-numeric: tabular-nums; }
+  & .cue-readout { padding: 2px 12px 12px; background: var(--panel); border: 1px solid var(--mint); border-radius: 7px; }
+  & .cue-readout :is(p, time, strong) { font-size: .97rem; }
+  & .cue-actions { margin-top: .6rem; }
+  & .cue-actions .button { white-space: normal; text-align: center; }
+  & .notes { margin-top: 1rem; }
+  & .notes-caption { font-size: .86rem; }
+  & .topbar-right strong { color: var(--text); }
+  & .track-title :is(.tags, .metadata), & .show-resolved { display: none; }
+}
+@media (max-width: 520px) {
+  .shell[data-review] {
+    & .sequence-rows button { padding-inline: 9px; }
+    & .take-no, & .time > span, & .transport .volume { display:none; }
+    & .transport { flex-wrap: wrap; gap: 4px 8px; }
+    & .note-at-time { margin-inline-start: auto; padding-inline: .6rem; }
+    & .player { padding: 10px; }
+    & .note-at-time svg { display: none; }
+    & .cue-actions .button { width: 100%; }
+    & .review-step { font-size: .93rem; }
+  }
+}
+html[data-mode] .shell[data-review] .player .transport .play-button {
+  display: inline-flex;
+  width: auto;
+  min-width: 90px;
+  padding: 0 14px;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: var(--mint);
+  color: var(--on-accent);
+  font-size: 1rem;
+  font-weight: 680;
+}
+.shell[data-review] .play-button::before { display: none; }
+.shell[data-review] .player .time { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.shell[data-review] .topbar .topbar-right { display: flex; font-size: .85rem; }
+.shell[data-review] .cue-readout:focus { outline: 2px solid var(--mint); outline-offset: 3px; }
+.shell[data-review] .mix-display .waveform { height: clamp(58px, 9vh, 95px); }
+@media (max-width: 405px) {
+  .shell[data-review="listener"] .transport .time { display: none; }
+  .shell[data-review] .transport .note-at-time { font-size: .86rem; }
+}
