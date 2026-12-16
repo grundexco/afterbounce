@@ -75,46 +75,46 @@ The release check used a provider-issued recovery token in a link built from the
 
 All 49 automated tests and the production build passed. The signed-out checks cover both the home page and the guest library. Browser tests used synthetic audio. [Application commit](https://github.com/grundexco/afterbounce/commit/4e8353e) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46830822389)
 
-| Independent review | Score | Observed result |
-| --- | --- | --- |
-| Revision comparison | 10/10 | Two nonadjacent mixes swapped at 4.30 seconds. Comparing to a shorter mix past its end paused at that endpoint. Cancelling a switch kept an unsent note. |
-| Comment playback and recovery | 10/10 | Both the timestamp and the waveform marker played the cue. A blocked attempt kept the selection. Retrying started playback and cleared its warning. Posting or resolving alone kept paused audio paused. |
-| Keyboard and small-screen audition | 10/10 | At 320 and 390 px, full-mix playback left a saved four-second hook intact. Placing it at the end preserved the entire phrase and returned focus to Play hook. |
-| Source fidelity in video export | 10/10 | After a revision and an audition outside the hook, the exported MP4 measured 2.015 seconds. Its audio matched the original two-second, 440 Hz hook across seven samples. This check ran locally in Chromium. |
-| Visualizer style choices | 10/10 | Three distinct previews changed with the palette. Signal and Ember reopened on the original mix at 1.25–5.25 seconds after a revision. Keyboard and phone checks passed. |
+| Independent review | Observed result |
+| --- | --- |
+| Revision comparison | Two nonadjacent mixes swapped at 4.30 seconds. Comparing to a shorter mix past its end paused at that endpoint. Cancelling a switch kept an unsent note. |
+| Comment playback and recovery | Both the timestamp and the waveform marker played the cue. A blocked attempt kept the selection. Retrying started playback and cleared its warning. Posting or resolving alone kept paused audio paused. |
+| Keyboard and small-screen audition | At 320 and 390 px, full-mix playback left a saved four-second hook intact. Placing it at the end preserved the entire phrase and returned focus to Play hook. |
+| Source fidelity in video export | After a revision and an audition outside the hook, the exported MP4 measured 2.015 seconds. Its audio matched the original two-second, 440 Hz hook across seven samples. This check ran locally in Chromium. |
+| Visualizer style choices | Three distinct previews changed with the palette. Signal and Ember reopened on the original mix at 1.25–5.25 seconds after a revision. Keyboard and phone checks passed. |
 
 In a separate production test, a signed-out listener posted a note at two seconds, then reopened the same link after the producer added another mix. The room opened the latest mix. Selecting the original brought back the note and played its cue. The saved visualizer also stayed with the original. The test removed its temporary producer and audio.
 
 ## Project imports, hook timing and library navigation — December 1, 2026
 
-The production guest workspace passed signed-out browser tests for all three changes using synthetic recordings. The build and all 49 automated tests passed. Five independent reviewers scored the specific workflows they checked. [Application commit](https://github.com/grundexco/afterbounce/commit/0a00c85) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46802721254)
+The production guest workspace passed signed-out browser tests for all three changes using synthetic recordings. The build and all 49 automated tests passed. Five independent reviewers checked the specific workflows below. [Application commit](https://github.com/grundexco/afterbounce/commit/0a00c85) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46802721254)
 
-| Review | Score | Observed result |
-| --- | --- | --- |
-| Project imports | 10/10 | Two WAVs dropped on an existing track row landed in the selected project and survived reload. The queue identified a rejected PDF. A second project stayed empty. |
-| Musical timing and source fidelity | 10/10 | At 120 BPM, four bars saved at 1.5–9.5 seconds. After a 90 BPM revision the recipe reopened and played the original mix. Short files and missing tempos kept manual controls. |
-| Library navigation | 10/10 | Search, sort and the matching row survived Studio, reload and browser Back and Forward. The Needs review breadcrumb restored that queue on a phone. |
-| Keyboard and small screens | 10/10 | At 320 px, keyboard input opened the import dialog and selected a hook length. Focus returned to the originating row. The accessibility tree exposed the selected preset. Spoken screen-reader output was outside this check. |
-| Guest privacy | 10/10 | Local source and regression checks verified guest audio stayed in the browser, searches stayed out of URLs and clearing a guest workspace invalidated filters across tabs. |
+| Review | Observed result |
+| --- | --- |
+| Project imports | Two WAVs dropped on an existing track row landed in the selected project and survived reload. The queue identified a rejected PDF. A second project stayed empty. |
+| Musical timing and source fidelity | At 120 BPM, four bars saved at 1.5–9.5 seconds. After a 90 BPM revision the recipe reopened and played the original mix. Short files and missing tempos kept manual controls. |
+| Library navigation | Search, sort and the matching row survived Studio, reload and browser Back and Forward. The Needs review breadcrumb restored that queue on a phone. |
+| Keyboard and small screens | At 320 px, keyboard input opened the import dialog and selected a hook length. Focus returned to the originating row. The accessibility tree exposed the selected preset. Spoken screen-reader output was outside this check. |
+| Guest privacy | Local source and regression checks verified guest audio stayed in the browser, searches stayed out of URLs and clearing a guest workspace invalidated filters across tabs. |
 
 
 ## Guest-first production release — December 1, 2026
 
-The app release at `3174b45` passed 44 automated tests and a production build. Five independent reviewers rated the workflows below after reproducing issues and retesting the fixes. Tests used synthetic recordings. [Production guest workspace](https://afterbounce.vercel.app/try) · [Application commit](https://github.com/grundexco/afterbounce/commit/3174b45) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46800744016)
+The app release at `3174b45` passed 44 automated tests and a production build. Five independent reviewers checked the workflows below, reproduced issues and retested the fixes. Tests used synthetic recordings. [Production guest workspace](https://afterbounce.vercel.app/try) · [Application commit](https://github.com/grundexco/afterbounce/commit/3174b45) · [GitHub checks](https://github.com/grundexco/afterbounce/actions/runs/46800744016)
 
-| Review | Score | Observed result |
-| --- | --- | --- |
-| Producer workflow | 10/10 | A note at 0:04 and a 3.2–9.5 second Ribbon hook reopened on the original mix after a revision and reload. Returning from the studio restored the project. |
-| Audio import | 10/10 | Five supported formats imported. A synthetic 120 BPM phrase retained its tempo at seven durations from 7.5 to 120 seconds. Embedded MP3 tags and edits survived a reload. |
-| Desktop, phone and keyboard navigation | 10/10 | A 390 px screen showed two full-width track rows. Opening a track moved keyboard focus to its title. Returning restored focus to the same row. |
-| Profiles, settings and privacy | 10/10 | A guest reset cleared saved and unsaved profile details in another open tab while preserving the separate local producer profile. Theme and motion preferences persisted. |
-| Guest-first release | 10/10 | The production guest workflow completed without private API requests or browser errors. Signup and recovery disclosed team-only email delivery before data entry. |
+| Review | Observed result |
+| --- | --- |
+| Producer workflow | A note at 0:04 and a 3.2–9.5 second Ribbon hook reopened on the original mix after a revision and reload. Returning from the studio restored the project. |
+| Audio import | Five supported formats imported. A synthetic 120 BPM phrase retained its tempo at seven durations from 7.5 to 120 seconds. Embedded MP3 tags and edits survived a reload. |
+| Desktop, phone and keyboard navigation | A 390 px screen showed two full-width track rows. Opening a track moved keyboard focus to its title. Returning restored focus to the same row. |
+| Profiles, settings and privacy | A guest reset cleared saved and unsaved profile details in another open tab while preserving the separate local producer profile. Theme and motion preferences persisted. |
+| Guest-first release | The production guest workflow completed without private API requests or browser errors. Signup and recovery disclosed team-only email delivery before data entry. |
 
 A separate live test created a temporary producer and verified private storage uploads, project membership across retries, timestamped listener feedback, revision history and a mix-bound visualizer. The public artist page returned 404 while private. Publishing made it visible, and revoking its featured mix removed that link. The test removed its temporary account and synthetic recordings. Public email registration awaits a custom sender by Michael’s choice.
 
 ## Earlier local prototype review — December 1, 2026
 
-Five independent reviewer agents examined Afterbounce from different perspectives. All ultimately rated the scoped local prototype 10/10 after findings were repaired. These are qualitative reviews of the requested local workflow, not a certification of production readiness or a prediction of an instructor grade.
+Five independent reviewer agents examined Afterbounce from different perspectives, and the findings they reported were repaired. These are qualitative reviews of the requested local workflow, not a certification of production readiness.
 
 ## Scope and evidence
 
@@ -122,15 +122,15 @@ The reviewed workflow is library → listen/share locally → comment → upload
 
 Reviewers independently inspected source and, where relevant, ran isolated tests. The main agent operated the actual browser and provided observations and desktop/mobile captures. The reviewer agents did not each operate a separate browser; accessibility review did not include a live screen-reader session.
 
-| Perspective | Review agent | First rating | Final rating | Findings addressed |
-| --- | --- | --- | --- | --- |
-| Data integrity and persistence | `review_data_integrity` | 9/10 | 10/10 | Exact fractional audio endpoints; source identity and concurrent-save safety verified |
-| Audio and timeline interaction | `review_audio_interaction` | 7/10 | 10/10 | Fractional ranges, background playback, frame scheduling, preview seeking |
-| Accessibility and error recovery | `review_accessibility`, fresh `review_accessibility_final` | 8/10 | 10/10 | Editable time buffers, per-field pending state, exact limits, disabled keyboard controls, reduced motion, focus transfer, inline errors |
-| Visual design and responsive layout | `review_visual_design`, fresh `review_visual_final` | 9/10 | 10/10 | Saving reachable in long mobile inspector; hierarchy and layout checked in actual captures |
-| Producer workflow and revision continuity | `review_workflow`, fresh `review_workflow_final` | 8.5/10 | 10/10 | All visualizer links protect note drafts; upload confirms before discarding an unsent note; precise saved-range labels |
+| Perspective | Review agent | Findings addressed |
+| --- | --- | --- |
+| Data integrity and persistence | `review_data_integrity` | Exact fractional audio endpoints; source identity and concurrent-save safety verified |
+| Audio and timeline interaction | `review_audio_interaction` | Fractional ranges, background playback, frame scheduling, preview seeking |
+| Accessibility and error recovery | `review_accessibility`, fresh `review_accessibility_final` | Editable time buffers, per-field pending state, exact limits, disabled keyboard controls, reduced motion, focus transfer, inline errors |
+| Visual design and responsive layout | `review_visual_design`, fresh `review_visual_final` | Saving reachable in long mobile inspector; hierarchy and layout checked in actual captures |
+| Producer workflow and revision continuity | `review_workflow`, fresh `review_workflow_final` | All visualizer links protect note drafts; upload confirms before discarding an unsent note; precise saved-range labels |
 
-Follow-up rounds caught additional issues instead of simply accepting the first fixes: accessibility remained 9/10 until keyboard focus and time-error recovery were corrected; producer workflow remained 9/10 until revision uploads protected unposted notes.
+Follow-up rounds caught additional issues instead of simply accepting the first fixes: accessibility review continued until keyboard focus and time-error recovery were corrected, and producer workflow review continued until revision uploads protected unposted notes.
 
 ## Automated verification
 
@@ -163,7 +163,7 @@ The documentation commit follows these feature commits. Private audio, databases
 
 ## Hosted application follow-up
 
-The later hosted release adds per-producer accounts and storage, a signed-out demo, same-position mix comparison and video export. The ratings above describe the earlier local prototype. The following checks cover the newer work.
+The later hosted release adds per-producer accounts and storage, a signed-out demo, same-position mix comparison and video export. The reviews above describe the earlier local prototype. The following checks cover the newer work.
 
 | Check | Evidence |
 | --- | --- |
@@ -184,7 +184,7 @@ GitHub checks the server-rendered login form in the production build. Before Jav
 
 A second pass with disposable accounts verified name and password changes, sign-out from the profile menu and sign-in with the updated password. Signing out closed the same producer’s other open library tab. The server checks that the signed-in producer matches the displayed account before applying a profile change.
 
-Five reviewers rated their respective scopes 10/10 after the reported issues were addressed: first-time usability, keyboard accessibility, account identity, the first-mix save, and local release readiness. The checks ran against local services. The later production check below covers hosted email signup and private audio storage.
+Five reviewers checked these scopes, and the issues they reported were addressed: first-time usability, keyboard accessibility, account identity, the first-mix save, and local release readiness. The checks ran against local services. The later production check below covers hosted email signup and private audio storage.
 
 
 ## Production verification, December 1, 2026
