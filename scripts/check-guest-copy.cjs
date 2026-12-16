@@ -509,8 +509,24 @@ async function runLocal(origin, engine) {
       await button(page,"Create link for anyone with it").click();
       const url=await page.getByLabel("Share link",{exact:true}).inputValue();
       assert.ok(new URL(url).pathname.startsWith(route));
-      await button(page,"Manage access · Turn off link").click();
+      if (control === "Share track") {
+        const permission=page.getByRole("checkbox",{name:"Allow downloads"});
+        const initial=await permission.isChecked();
+        await permission.click();
+        await page.getByText("Permissions updated.",{exact:true}).waitFor();
+        assert.equal(await permission.isChecked(),!initial);
+        await page.getByLabel("Where playback starts").selectOption("moment");
+        const pinned = new URL(await page.getByLabel("Share link",{exact:true}).inputValue());
+        assert.ok(pinned.searchParams.has("mix") && pinned.searchParams.has("at"));
+        await page.getByLabel("Where playback starts").selectOption("version");
+        const selected = new URL(await page.getByLabel("Share link",{exact:true}).inputValue());
+        assert.equal(selected.searchParams.get("mix"),pinned.searchParams.get("mix"));
+        assert.ok(!selected.searchParams.has("at"));
+        await page.getByLabel("Where playback starts").selectOption("latest");
+        assert.equal(await page.getByLabel("Share link",{exact:true}).inputValue(),url);
+      }
       await button(page,"Turn off link").click();
+      await button(page,"Confirm turn off").click();
       await page.getByText("Link turned off.",{exact:true}).waitFor();
       await button(page,"Close dialog").click();
     }

@@ -1,0 +1,567 @@
+/* A link opens the existing permission-aware player. Keep layout changes local
+   to this route so the producer and saved demo workspaces keep their layout. */
+html[data-mode] .listening-room {
+  --paper: #151715;
+  --surface: #20231f;
+  --text: #f6f6ef;
+  --muted: #c2c8be;
+  --line: #474c44;
+  --panel: #2a3029;
+  --display-face: var(--panel);
+  --display-ink: var(--text);
+  --display-edge: var(--line);
+  --wave-played: var(--mint);
+  --wave-unplayed: color-mix(in srgb, var(--text) 50%, var(--panel));
+  --inverse: #16241a;
+  --wash: color-mix(in srgb, var(--mint) 11%, var(--surface));
+  --glass-shadow: none;
+  min-height: 100svh;
+  background:
+    radial-gradient(
+      ellipse at 72% -150px,
+      color-mix(in srgb, var(--mint) 11%, transparent),
+      transparent 62%
+    ),
+    var(--paper);
+  color: var(--text);
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+html[data-mode="light"] .listening-room {
+  --paper: #f3f6ef;
+  --surface: #fffffb;
+  --text: #1e2420;
+  --muted: #505c53;
+  --panel: #ecf2e9;
+  --line: #cdd8cc;
+  --inverse: #fff;
+}
+html[data-mode="light"][data-theme="amber"] .listening-room {
+  --paper: #fbf0df;
+  --surface: #fffaf1;
+  --text: #392318;
+  --muted: #714831;
+  --line: #ddc6ad;
+  --panel: #f8eddd;
+}
+html[data-mode="light"][data-theme="graphite"] .listening-room {
+  --paper: #e9eef6;
+  --surface: #f9fbff;
+  --text: #182238;
+  --muted: #495571;
+  --line: #c1ccde;
+  --panel: #e2eaf5;
+}
+html[data-mode] .listening-room {
+  & main {
+    max-width: 1340px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+    padding: 0 4vw;
+  }
+  & .topbar {
+    height: 76px;
+    min-height: 64px;
+    background: none;
+    padding: 0;
+    border-color: var(--line);
+  }
+  & .brand {
+    font-size: 1.65rem;
+    letter-spacing: -0.06em;
+    color: var(--text);
+  }
+  & .topbar-right {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  &.shared-shell .workspace-grid {
+    max-width: none;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    overflow: visible;
+    margin: clamp(1.4rem, 4vw, 3.75rem) auto 2rem;
+    padding: 0;
+    width: 100%;
+    display: block;
+  }
+  & .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(355px, 1fr);
+    align-items: start;
+    gap: clamp(26px, 4.5vw, 76px);
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    min-width: 0;
+  }
+  & .listen-deck {
+    min-width: 0;
+  }
+  & .track-intro {
+    display: flex;
+    gap: 1.45rem;
+    align-items: center;
+    margin: 0;
+  }
+  & .track-title {
+    min-width: 0;
+  }
+  & .track-title h1 {
+    font: 740 clamp(2.1rem, 4vw, 4rem) / 1.07 var(--font);
+    letter-spacing: -0.055em;
+    margin: 0.4rem 0 0.75rem;
+    color: var(--text);
+  }
+  & .eyebrow {
+    color: var(--mint);
+    font-size: 0.76rem;
+    letter-spacing: 0.08em;
+  }
+  & .metadata,
+  & .review-hint,
+  & .time,
+  & .time span,
+  & .sequence-caption span,
+  & .notes-caption,
+  & .composer-mix,
+  & .comment-meta span,
+  & .show-resolved {
+    color: var(--muted);
+  }
+  & .metadata {
+    font-size: 0.92rem;
+  }
+  & .tags:empty {
+    display: none;
+  }
+  & .tags span {
+    background: var(--wash);
+    color: var(--text);
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.45rem;
+    font-size: 0.8rem;
+  }
+  & .track-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    margin: 1rem 0;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & .review-hint,
+  & .download-button {
+    font-size: 0.91rem;
+  }
+  & .download-button {
+    color: var(--mint);
+    padding-inline: 0;
+  }
+  & .mix-sequence {
+    margin: 1rem 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--line);
+  }
+  & .sequence-caption {
+    font-size: 0.88rem;
+    color: var(--text);
+    margin-bottom: 0.55rem;
+  }
+  & .sequence-rows {
+    gap: 0.45rem;
+    background: none;
+  }
+  & .sequence-rows button {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 0.85rem;
+    padding: 0.7rem;
+  }
+  & .sequence-rows button[aria-pressed="true"] {
+    border-color: var(--mint);
+    background: var(--wash);
+    color: var(--text);
+  }
+  & .take-lines strong {
+    font-size: 0.95rem;
+  }
+  & .take-lines small {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  & .take-no {
+    color: var(--mint);
+  }
+  & .player,
+  & .notes {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 1.35rem;
+    box-shadow: 0 12px 40px #10181006;
+    padding: clamp(1rem, 1.75vw, 1.5rem);
+    min-width: 0;
+  }
+  & .player {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  & .mix-display {
+    --wave-played: var(--mint);
+    --wave-unplayed: color-mix(in srgb, var(--text) 50%, var(--panel));
+    border: 0;
+    border-radius: 0.9rem;
+    box-shadow: none;
+    background: var(--panel);
+    padding: 0.85rem 1rem 0.2rem;
+    min-width: 0;
+  }
+  & .player-header {
+    color: var(--text);
+    font-size: 0.82rem;
+    background: none;
+    border-color: var(--line);
+  }
+  & .waveform {
+    height: 112px;
+  }
+  & .transport {
+    margin: 0;
+    padding: 0;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  & .time {
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  & .play-button,
+  & .composer .primary {
+    color: var(--inverse);
+    background: var(--mint);
+    border: none;
+    box-shadow: none;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  & .player .transport .play-button::before {
+    display: none;
+  }
+  & .player .transport .play-button {
+    color: var(--inverse);
+    background: var(--mint);
+    box-shadow: none;
+    border: none;
+    border-radius: 50%;
+  }
+  & .volume {
+    color: var(--muted);
+  }
+  & .note-at-time,
+  & .timestamp,
+  & .use-playhead {
+    border: 0;
+    border-radius: 2rem;
+    color: var(--mint);
+    background: var(--wash);
+    font-weight: 620;
+    min-height: 40px;
+    padding: 0 0.8rem;
+    font-size: 0.88rem;
+  }
+  & .note-at-time {
+    min-height: 44px;
+  }
+  & .cue-readout,
+  & .version-banner,
+  & .mix-compare,
+  & .mix-handoff {
+    background: var(--wash);
+    color: var(--text);
+    border-color: var(--line);
+    border-radius: 0.85rem;
+  }
+  & .notes-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  & #conversation-title {
+    font-size: 1.25rem;
+    letter-spacing: -0.03em;
+    color: var(--text);
+  }
+  & #conversation-title span {
+    color: var(--muted);
+  }
+  & .notes-caption {
+    font-size: 0.92rem;
+    line-height: 1.5;
+    margin: 0.5rem 0 1rem;
+  }
+  & .comment-list {
+    max-height: min(42dvh, 420px);
+    overflow-y: auto;
+    padding: 0.28rem 0.32rem;
+    margin: 0 -0.32rem;
+    min-width: 0;
+  }
+  & .comment {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    border-color: var(--line);
+    padding: 0.85rem 0;
+  }
+  & .comment-avatar {
+    margin-top: 0.2rem;
+    color: var(--mint);
+    background: var(--wash);
+    width: 34px;
+    height: 34px;
+    font-size: 0.78rem;
+  }
+  & .comment-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.5rem;
+  }
+  & .comment-meta strong {
+    font-size: 0.93rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  & .comment-meta span {
+    font-size: 0.78rem;
+  }
+  & .comment-content {
+    min-width: 0;
+    flex: 1;
+  }
+  & .comment-content p {
+    font-size: 1rem;
+    line-height: 1.45;
+    color: var(--text);
+    margin: 0.25rem 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  & .timestamp {
+    min-height: 36px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .empty-notes {
+    min-height: 0;
+    padding: 1rem;
+    gap: 0.6rem;
+    color: var(--muted);
+    border: 1px dashed var(--line);
+    border-radius: 0.8rem;
+    background: none;
+  }
+  & .composer {
+    display: grid;
+    gap: 0.55rem;
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 1rem 0 0;
+    border-radius: 0;
+    margin: 1rem 0 0;
+    background: none;
+    overflow: visible;
+  }
+  & .composer-top,
+  & .composer-bottom,
+  & .composer-cue {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    border: none;
+    background: none;
+    padding: 0;
+    min-width: 0;
+  }
+  & .composer-top {
+    align-items: flex-end;
+    margin: 0 0 0.3rem;
+  }
+  & .composer-mix {
+    margin: 0 auto 0.75rem;
+    font-size: 0.85rem;
+  }
+  & .composer-top label {
+    display: grid;
+    gap: 0.42rem;
+    min-width: 0;
+    flex: 1 1 60%;
+  }
+  & .comment-label,
+  & .composer-top label span {
+    font-size: 0.91rem;
+    font-weight: 620;
+    color: var(--text);
+    margin: 0;
+    line-height: 1.35;
+  }
+  & .composer :is(textarea, input) {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    min-width: 0;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--muted) 78%, var(--surface));
+    border-radius: 0.75rem;
+    color: var(--text);
+    background: var(--surface);
+  }
+  & .composer .composer-top input {
+    max-width: none;
+  }
+  & .composer textarea {
+    min-height: 94px;
+    resize: vertical;
+    max-height: 40svh;
+  }
+  & .composer textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  & .composer-cue {
+    width: 100%;
+    gap: 0.35rem 0.5rem;
+  }
+  & .composer-cue .cue-stamp {
+    display: flex;
+    align-items: baseline;
+    gap: 0.32rem;
+    flex-direction: row;
+    background: none;
+    padding: 0;
+    border: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    min-height: 0;
+  }
+  & .cue-stamp time {
+    font-size: 0.9rem;
+    color: var(--mint);
+  }
+  & .use-playhead {
+    background: none;
+    padding: 0.5rem 0.55rem;
+    min-height: 38px;
+    line-height: 1.25;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+  & .use-playhead[aria-pressed="true"] {
+    background: var(--wash);
+    text-decoration: none;
+  }
+  & .composer .primary {
+    margin-left: auto;
+    min-width: 108px;
+    border-radius: 2rem;
+    font-size: 0.94rem;
+  }
+  & .composer .primary:disabled {
+    opacity: 0.74;
+  }
+  & :is(a, button, input, textarea):focus-visible {
+    outline: 3px solid var(--mint);
+    outline-offset: 2px;
+  }
+  & footer {
+    margin-top: auto;
+    border-color: var(--line);
+    padding: 1.3rem 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+}
+@media (max-width: 950px) {
+  html[data-mode] .listening-room {
+    &.shared-shell .workspace-grid {
+      max-width: 670px;
+    }
+    & .detail {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.3rem;
+    }
+  }
+}
+@media (max-width: 600px) {
+  html[data-mode] .listening-room {
+    & main {
+      padding: 0 4%;
+    }
+    & .topbar {
+      height: 60px;
+    }
+    & .brand {
+      font-size: 1.35rem;
+    }
+    & .track-intro {
+      gap: 1rem;
+    }
+    & .track-title h1 {
+      font-size: clamp(1.65rem, 7vw, 2.4rem);
+    }
+    & .player {
+      padding: 0.7rem;
+    }
+    & .waveform {
+      height: 94px;
+    }
+    & .mix-display {
+      padding: 0.6rem 0.6rem 0.2rem;
+    }
+    & .transport {
+      gap: 0.5rem;
+    }
+    & .transport .time {
+      font-size: 0.8rem;
+    }
+    & .note-at-time {
+      font-size: 0.81rem;
+      margin-left: auto;
+      padding-inline: 0.6rem;
+    }
+    & .notes {
+      padding: 1rem;
+    }
+    & .comment-meta span {
+      margin: 0;
+    }
+    & .composer-top label {
+      flex-basis: 100%;
+    }
+    & .composer-mix {
+      display: none;
+    }
+    & .composer-cue {
+      justify-content: start;
+    }
+    & .composer-cue .cue-stamp {
+      flex-basis: 100%;
+    }
+    & .composer .primary {
+      width: 100%;
+    }
+  }
+}

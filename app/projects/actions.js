@@ -8,28 +8,47 @@ import ProjectOrderEditor from "../library/project-order-editor";
 import { nextProjectName } from "../../lib/project-titles.mjs";
 import { EditDetails } from "./track-information";
 import { stamp } from "./store";
+import { linkPlayhead } from "../../lib/track-link.mjs";
 
 function Sharing({ project, track, api, reload, close, deck, version }) {
   const [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
   const [cue, setCue] = useState(null),
+    [destination, setDestination] = useState("latest"),
     [confirm, setConfirm] = useState(false);
+  const [pending, setPending] = useState(null);
+  const [failure, setFailure] = useState("");
   const input = useRef(null);
+  const permissions = { ...track, ...pending };
   const item = track || project,
     token = item.share_token;
   const href = token
     ? location.origin +
       (track ? "/share/" : "/listen/") +
       encodeURIComponent(token) +
-      (track && cue !== null
-        ? "?" + new URLSearchParams({ mix: version.id, at: String(cue) })
+      (track && version && destination !== "latest"
+        ? "?" +
+          new URLSearchParams({
+            mix: version.id,
+            ...(cue !== null ? { at: String(cue) } : {}),
+          })
         : "")
     : "";
   async function save(fields) {
+    if (busy) return;
+    const access = Object.hasOwn(fields, "enabled");
     setBusy(true);
-    setStatus("");
+    setFailure("");
+    setPending(access ? null : fields);
+    setStatus(
+      access
+        ? fields.enabled
+          ? "Creating link…"
+          : "Turning off link…"
+        : "Saving permissions…",
+    );
+    let changed = false;
     try {
-      const access = Object.hasOwn(fields, "enabled");
       if (track)
         await api(
           "tracks/" + track.id + (access ? "/share" : ""),
@@ -41,8 +60,13 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
           ...fields,
           expected_revision: project.share_revision,
         });
+      changed = true;
       await reload();
       setConfirm(false);
+      if (access) {
+        setCue(null);
+        setDestination("latest");
+      }
       setStatus(
         access
           ? fields.enabled
@@ -51,8 +75,14 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
           : "Permissions updated.",
       );
     } catch (e) {
-      setStatus(e.message);
+      setStatus("");
+      setFailure(
+        changed
+          ? "Saved, but the new settings couldn’t load. Reopen this track to verify access."
+          : e.message,
+      );
     } finally {
+      setPending(null);
       setBusy(false);
     }
   }
@@ -71,19 +101,86 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
       onClose={() => !busy && close()}
     >
       <div className="sharing-sheet">
-        <b>{item.name || item.title}</b>
+        <strong>{item.name || item.title}</strong>
         <p>
-          {token
-            ? "Anyone with this link can listen."
-            : "Only you can open this " +
+          {!token &&
+            "Only you can open this " +
               (track ? "track" : "project") +
-              " right now."}{" "}
+              " right now. "}
           {track
-            ? "The link follows new versions unless you pin a moment."
-            : "Project links play each track’s latest version in order. They’re listen-only."}
+            ? "Anyone with the link can listen to every version."
+            : "Anyone with the link can listen to the project in order. Project links are listen-only."}
         </p>
-        {token ? (
-          <>
+        {track && (
+          <fieldset
+            className="link-permissions"
+            disabled={busy}
+            aria-busy={busy}
+          >
+            <legend>Listener permissions</legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={permissions.allow_comments !== false}
+                onChange={(e) => save({ allow_comments: e.target.checked })}
+              />{" "}
+              Allow comments
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!permissions.downloads}
+                onChange={(e) => save({ downloads: e.target.checked })}
+              />{" "}
+              Allow downloads
+            </label>
+          </fieldset>
+        )}
+        <p className="permission-status" role="status" aria-live="polite">
+          {status}
+        </p>
+        {failure && <p role="alert">{failure}</p>}
+        {token && (
+          <div className="link-destination">
+            {track && version && (
+              <>
+                <label htmlFor="link-start">Where playback starts</label>
+                <select
+                  id="link-start"
+                  disabled={busy}
+                  value={destination}
+                  onChange={(e) => {
+                    setDestination(e.target.value);
+                    setCue(
+                      e.target.value === "moment"
+                        ? linkPlayhead(deck.position(), version.duration)
+                        : null,
+                    );
+                    setStatus("");
+                  }}
+                >
+                  <option value="latest">Latest upload · from the start</option>
+                  <option value="version">This version · from the start</option>
+                  <option value="moment">
+                    This version ·{" "}
+                    {stamp(cue ?? linkPlayhead(deck.time, version.duration))}
+                  </option>
+                </select>
+                <p>
+                  {destination === "latest"
+                    ? "New uploads open here automatically. Your active version in Projects is a separate choice."
+                    : destination === "version"
+                      ? "Opens “" +
+                        version.label +
+                        "” from the start, even after you upload a new version."
+                      : "Opens “" +
+                        version.label +
+                        "” at " +
+                        stamp(cue) +
+                        ". Copy this link to share that moment."}
+                </p>
+              </>
+            )}
             <input
               ref={input}
               value={href}
@@ -99,49 +196,7 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
                 Open link ↗
               </a>
             </div>
-          </>
-        ) : null}
-        {track && (
-          <details>
-            <summary>Link settings</summary>
-            <fieldset disabled={busy}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={track.allow_comments !== false}
-                  onChange={(e) => save({ allow_comments: e.target.checked })}
-                />{" "}
-                Allow comments
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!track.downloads}
-                  onChange={(e) => save({ downloads: e.target.checked })}
-                />{" "}
-                Allow downloads
-              </label>
-              {token && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={cue !== null}
-                    onChange={(e) =>
-                      setCue(
-                        e.target.checked
-                          ? Math.min(
-                              version.duration,
-                              +deck.position().toFixed(2),
-                            )
-                          : null,
-                      )
-                    }
-                  />{" "}
-                  Pin {version.label} at {stamp(cue ?? deck.time)}
-                </label>
-              )}
-            </fieldset>
-          </details>
+          </div>
         )}
         {!token ? (
           <button
@@ -153,7 +208,10 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
           </button>
         ) : confirm ? (
           <>
-            <p>Anyone using the old link will lose access.</p>
+            <p>
+              Anyone using the old link will lose access. Turning it back on
+              creates a new link.
+            </p>
             <button
               className="soft-btn"
               disabled={busy}
@@ -166,15 +224,18 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
               className="ink-btn"
               onClick={() => save({ enabled: false })}
             >
-              Turn off link
+              Confirm turn off
             </button>
           </>
         ) : (
-          <button className="text-link" onClick={() => setConfirm(true)}>
-            Manage access · Turn off link
+          <button
+            disabled={busy}
+            className="revoke-link"
+            onClick={() => setConfirm(true)}
+          >
+            Turn off link
           </button>
         )}
-        <p role="status">{status}</p>
       </div>
     </Dialog>
   );
@@ -196,6 +257,7 @@ export default function Actions({
   files,
   go,
   choose,
+  onTracksAdded,
   queue,
   enqueue,
   setQueue,
@@ -344,6 +406,7 @@ export default function Actions({
               last.current = null;
               return;
             }
+            if (last.current && !revision) onTracksAdded();
             if (last.current)
               choose(
                 last.current.versions.find(

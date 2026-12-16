@@ -1,4 +1,5 @@
 import { trackLinkTarget } from "../../../lib/track-link.mjs";
+import "../listener.css";
 import Workspace from "../../workspace";
 import { isHostedMode } from "../../../lib/supabase/config.js";
 

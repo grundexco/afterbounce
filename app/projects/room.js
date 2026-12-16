@@ -287,7 +287,7 @@ export default function ProjectRoom({
     );
   }
   function skip(direction, auto = false) {
-    if (dirty.current && auto) return;
+    if (auto && (dirty.current || modal)) return;
     if (auto && repeat) {
       deck.seek(0);
       deck.play();
@@ -817,7 +817,10 @@ export default function ProjectRoom({
                       </button>
                       <button
                         className="soft-btn"
-                        onClick={() => setModal("share")}
+                        onClick={() => {
+                          deck.pause();
+                          setModal("share");
+                        }}
                       >
                         <Glyph name="share" size={16} />
                         Share track
@@ -943,6 +946,7 @@ export default function ProjectRoom({
             files={files}
             go={go}
             choose={choose}
+            onTracksAdded={() => setDetails(false)}
             queue={queue}
             enqueue={enqueue}
             setQueue={setQueue}

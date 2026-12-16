@@ -18,6 +18,7 @@ import ProducerTrackSheet, { TrackLayoutPicker } from "./library/producer-track-
 import { feedbackMixLabel, formatCueTime as formatTime, formatNoteTime, reviewQueue } from "../lib/review-queue.mjs";
 import MixChangeField from "./mix-change-field";
 import MixApproval from "./mix-approval";
+import { wholeNote, wholeMark } from "./projects/store";
 import MixSequence from "./review/mix-sequence";
 import RevisionBrief from "./review/revision-brief";
 import { linkedComparisonTarget } from "../lib/revision-brief.mjs";
@@ -56,7 +57,6 @@ import { saveSettingsReturn, workspaceResumePlace, workspaceReturnHref } from ".
 import { onboardingPath, workspacePath } from "../lib/supabase/destination.js";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
-import { wholeMark } from "./projects/store";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
 
 const playbackError =
@@ -257,6 +257,14 @@ export default function Workspace(props) {
       <WorkspaceView {...props} />
     </SampleWorkspace.Provider>
   );
+}
+
+function TrackPlayback({ linked, children }) {
+  return linked ? <div className="listen-deck">{children}</div> : children;
+}
+
+function listenerText(note) {
+  return wholeNote(note) ? note.body.slice(wholeMark.length) : note.body;
 }
 
 function WorkspaceView({
@@ -1358,7 +1366,7 @@ function WorkspaceView({
     },
   };
   return (
-    <div className={shared || sampleRole ? "shell shared-shell" : "shell producer-shell"} data-review={sampleRole}>
+    <div className={shareToken ? "shell shared-shell listening-room" : shared || sampleRole ? "shell shared-shell" : "shell producer-shell"} data-review={sampleRole}>
       {!shared && !sampleRole && (
         <aside className="sidebar">
           <a className="brand" href={sample ? "/welcome" : guest ? "/try" : "/"} onClick={guardLeave}>
@@ -1763,6 +1771,7 @@ function WorkspaceView({
             )}
             {(shared || !browsing) && track && (
               <section className="detail" aria-label="Selected track">
+                <TrackPlayback linked={!!shareToken}>
                 <div className="track-intro">
                   <Cover track={track} />
                   <div className="track-title">
@@ -1863,7 +1872,7 @@ function WorkspaceView({
                     </>
                   ) : (
                     <span className="review-hint">
-                      {!canComment ? "Listen-only link" : hosted ? "Listen and leave a timestamped note" : "Local link · opens on this Mac"}
+                      {!canComment ? "Listen-only link" : hosted ? "Play a version and leave a note at any moment." : "Local link · opens on this Mac"}
                     </span>
                   )}
                   {shared && track.downloads && (
@@ -1939,7 +1948,7 @@ function WorkspaceView({
                                 }
                               />
                             ))}
-                            {sampleRole && <line x1={800 * time / version.duration} x2={800 * time / version.duration}
+                            {(sampleRole || shareToken) && <line x1={800 * time / version.duration} x2={800 * time / version.duration}
                               y1="0" y2="100" stroke="var(--mint)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
                           </svg>
                           <input
@@ -1956,13 +1965,13 @@ function WorkspaceView({
                             }}
                           />
                         </div>
-                        <TimelineComments key={version.id} comments={version.comments} duration={version.duration}
+                        <TimelineComments key={version.id} comments={shareToken ? version.comments.filter(c => !wholeNote(c)) : version.comments} duration={version.duration}
                           browsable playbackTime={playing || previewScrub ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={formatNoteTime} />
                       </div>
                       {activeNote && (
                         <section className="cue-readout" aria-label="Selected note" aria-describedby="selected-note-time selected-note-author"
                           tabIndex={-1} ref={selectedNotePanel}>
-                          <time id="selected-note-time">{formatNoteTime(activeNote.time)}</time>
+                          <time id="selected-note-time">{shareToken && wholeNote(activeNote) ? "Whole track" : formatNoteTime(activeNote.time)}</time>
                           <strong id="selected-note-author">{activeNote.author}{activeNote.resolved ? " · Resolved" : ""}</strong>
                           <button
                             type="button"
@@ -1971,7 +1980,7 @@ function WorkspaceView({
                           >
                             <Icon name="close" size={15} />
                           </button>
-                          <p tabIndex={0}>{activeNote.body}</p>
+                          <p tabIndex={0}>{shareToken ? listenerText(activeNote) : activeNote.body}</p>
                           {sampleRole && <div className="cue-actions">
                             {sampleListener ? (
                               <a className="button primary" onClick={guardLeave}
@@ -2074,7 +2083,7 @@ function WorkspaceView({
                         </button>
                       </div>
                     )}
-                    {!sampleRole && <MixApproval
+                    {!sampleRole && (!shareToken || track.approved_version_id) && <MixApproval
                       key={version.id}
                       track={track}
                       version={version}
@@ -2097,19 +2106,24 @@ function WorkspaceView({
                         guardLeave={guardLeave}
                       />
                     )}
+                  </>
+                )}
+                </TrackPlayback>
+                {version && (
+                  <>
                     <section className="notes">
                       <div className="notes-heading">
                         <MixSectionHeading id="conversation-title" tabIndex={-1}>
                           {sampleRole ? "Notes on " + activeMixLabel : "Conversation"} <span>{visibleNotes.length}</span>
                         </MixSectionHeading>
-                        <label className="show-resolved">
+                        {(!shareToken || version.comments.some(c => c.resolved)) && <label className="show-resolved">
                           <input
                             type="checkbox"
                             checked={showResolved}
                             onChange={(e) => setShowResolved(e.target.checked)}
                           />
                           Show resolved
-                        </label>
+                        </label>}
                       </div>
                       {sampleRole ? <p className="notes-caption">Demo notes stay in this browser.</p> :
                       <p className="notes-caption">
@@ -2146,16 +2160,16 @@ function WorkspaceView({
                                   <button
                                     className="timestamp"
                                     id={"note-cue-" + c.id}
-                                    aria-label={"Play note at " + formatNoteTime(c.time)}
+                                    aria-label={shareToken && wholeNote(c) ? "Play from the start" : "Play note at " + formatNoteTime(c.time)}
                                     aria-describedby={"note-text-" + c.id}
                                     onClick={event => selectNote(c, event.currentTarget)}
                                   >
-                                    {formatNoteTime(c.time)}
+                                    {shareToken && wholeNote(c) ? "Whole track" : formatNoteTime(c.time)}
                                   </button>
-                                  <span>{date(c.created_at)}</span>
+                                  <span>{shareToken ? new Date(c.created_at).toLocaleString("en-US", {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : date(c.created_at)}</span>
                                 </div>
                                 {c.id === activeNoteId && compareNoteAction}
-                                <p id={"note-text-" + c.id}>{c.body}</p>
+                                <p id={"note-text-" + c.id}>{shareToken ? listenerText(c) : c.body}</p>
                                 {c.id === reviewCue?.id && backToSheet}
                                 {!!c.resolved && (
                                   <small className="resolved-label">
@@ -2266,6 +2280,7 @@ function WorkspaceView({
                             <button
                               type="button"
                               className="use-playhead"
+                              aria-pressed={shareToken ? !wholeVersion : undefined}
                               aria-describedby="draft-cue"
                               onClick={() => {setWholeVersion(false);setNoteTime(readPlayhead());}}
                             >

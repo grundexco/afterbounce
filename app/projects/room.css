@@ -1055,3 +1055,23 @@ html[data-mode] .project-dialog {
 .session-videos a b {
   color: var(--room-accent);
 }
+
+.sharing-sheet .link-permissions {
+  margin:1rem 0 0;
+  padding:0;
+  min-width:0;
+  gap:.25rem;
+}
+.link-permissions legend,.link-destination label{font-weight:640;margin-bottom:.45rem}
+.link-permissions label{cursor:pointer;min-height:44px;background:var(--room-tint);padding:.5rem .75rem;border-radius:.65rem}
+.link-permissions input{height:19px;width:19px;margin:0}
+.link-permissions label:has(:focus-visible){outline:3px solid var(--room-accent);outline-offset:1px}
+.link-permissions[aria-busy=true] label{cursor:progress}
+.sharing-sheet .permission-status {color:var(--room-accent);min-height:1.35em;margin:.55rem 0;font-size:.91rem}
+.link-destination {border-block:1px solid var(--room-line);padding-top:1rem}
+.link-destination select{width:100%;border:1px solid var(--room-quiet);color:var(--room-fg);background:var(--room-face);padding:.65rem;border-radius:.6rem;font:inherit}
+.link-destination select:focus-visible {outline:3px solid var(--room-accent);outline-offset:2px}
+.link-destination p{color:var(--room-quiet);font-size:.91rem}
+.link-destination a{text-decoration:underline;text-underline-offset:4px;padding-block:.5rem}
+.sharing-sheet .revoke-link{margin-top:.65rem;min-height:44px;text-decoration:underline;text-underline-offset:4px;color:#ffac98}
+html[data-mode="light"] .sharing-sheet .revoke-link{color:#93331c}

@@ -100,6 +100,13 @@ async function checkTrackSharing(owner, listener, origin) {
   await listener.getByRole("textbox", { name: "Comment" }).fill(listenerNote);
   await button(listener, "Post note").click();
   await listener.locator(".comment").filter({ hasText: listenerNote }).waitFor();
+  await button(listener, "Whole track").click();
+  const whole = "Keep this energy throughout.";
+  await listener.getByRole("textbox", { name: "Comment" }).fill(whole);
+  await button(listener, "Post note").click();
+  const general = listener.locator(".comment").filter({ hasText: whole });
+  await general.getByText("Whole track", { exact: true }).waitFor();
+  assert.equal(await general.locator(".comment-content p").innerText(), whole);
   await owner.bringToFront();
   await button(dialog, "Close dialog").click();
   await openShare.click();
@@ -128,6 +135,7 @@ async function checkTrackSharing(owner, listener, origin) {
     await listener.goto(exact.href);
     await verifyAudio(listener, first, 0, firstDigest);
     assert.equal(await listener.locator(".comment").filter({ hasText: listenerNote }).count(), 1);
+    assert.equal(await general.count(), 1);
     const check = await read();
     assert.ok(check.versions.find(mix => mix.id === first).comments.some(note => note.body === listenerNote && note.time === 3));
     assert.ok(!check.versions.find(mix => mix.id === second).comments.some(note => note.body === listenerNote));
