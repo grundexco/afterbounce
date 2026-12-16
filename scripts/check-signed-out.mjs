@@ -9,9 +9,12 @@ async function get(path, expected = 200) {
   return response;
 }
 
-async function markup(path) {
-  const html = await (await get(path)).text();
-  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+async function markup(path, expected = 200) {
+  const html = await (await get(path, expected)).text();
+  const page = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  const footers = page.match(/<footer\b[^>]*>.*?<\/footer>/gs) || [];
+  assert.equal(footers.filter(text => text.includes("Made for MIS325.")).length, 1, path + " needs one course credit");
+  return page;
 }
 
 async function redirectTo(path, destination) {
@@ -21,6 +24,12 @@ async function redirectTo(path, destination) {
   assert.equal(new URL(location, origin).href, new URL(destination, origin).href);
   await response.body?.cancel();
 }
+
+for (const path of [
+  "/demo/listen", "/try/visualizer/demo", "/lab",
+  "/welcome/concepts/press-sheet", "/welcome/concepts/control-room", "/welcome/concepts/after-hours",
+]) await markup(path);
+await markup("/missing-page", 404);
 
 const login = await markup("/login");
 const form = login.match(/<form\b[^>]*>[\s\S]*?<\/form>/i)?.[0] || "";

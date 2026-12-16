@@ -168,6 +168,7 @@ export default async function ConceptPage({ params }) {
       <main id="main-content" className="concept-main">
         <View />
       </main>
+      <footer className="landing-footer">Made for MIS325.</footer>
     </div>
   );
 }

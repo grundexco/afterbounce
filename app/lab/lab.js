@@ -650,6 +650,7 @@ export default function Lab({ initialId, initialTime, initialSet }) {
           </div>
         </div>
       </dialog>
+      <footer className="lb-credit">Made for MIS325.</footer>
     </main>
   );
 }
