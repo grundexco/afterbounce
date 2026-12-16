@@ -55,7 +55,10 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
     if (el?.readyState && Number.isFinite(el.duration)) {
       el.currentTime = Math.min(at, el.duration);
       cue.current = null;
-    } else cue.current = at;
+    } else {
+      cue.current = at;
+      if(el?.getAttribute("src"))el.currentTime=at;
+    }
     setTime(at);
   }
   function prepare(at = ref.current?.currentTime ?? 0, auto = resume.current) {
@@ -84,6 +87,12 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
   const props = {
     ref,
     preload: "metadata",
+    // WebKit can stop at HAVE_METADATA while a paused source is loading.
+    // Apply a scrub made during that gap even when canplay never fires.
+    onLoadedMetadata: (e) => {
+      if(cue.current != null && Number.isFinite(e.currentTarget.duration))
+        seek(Math.min(cue.current,e.currentTarget.duration));
+    },
     onCanPlay: (e) => {
       if (cue.current != null)
         seek(Math.min(cue.current, e.currentTarget.duration));

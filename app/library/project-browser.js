@@ -150,8 +150,8 @@ export function ImportSurface({
   );
 }
 
-export function ProjectForm({ initial = "", onSave }) {
-  const [name, setName] = useState(initial),
+export function ProjectForm({ initial = "", suggested = "", onSave }) {
+  const [name, setName] = useState(initial || suggested),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (

@@ -30,29 +30,7 @@ export default function Landing({ signedIn = false, returnTo = "/" }) {
         </nav>
       </header>
       <main id="main-content">
-        <section className="landing-hero" aria-labelledby="landing-title">
-          <div className="landing-pitch">
-            <p className="landing-kicker">Music in progress</p>
-            <h1 id="landing-title">
-              One link.
-              <br />
-              Every mix<span>.</span>
-            </h1>
-            <p className="landing-description">
-              Share a song you’re working on. Friends can point to the exact
-              second they’d change. Post your next version on the same link.
-            </p>
-            <div className="landing-actions">
-              <a className="landing-primary" href="/demo/listen">
-                Try the demo <span aria-hidden="true">↗</span>
-              </a>
-              <p>No account needed. Guest changes reset on reload.</p>
-            </div>
-          </div>
-          <div className="landing-example">
-            <StoryPlayer />
-          </div>
-        </section>
+        <StoryPlayer />
         <Pressing />
         <section className="last-call">
           <p className="landing-kicker">Afterbounce</p>

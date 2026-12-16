@@ -1033,3 +1033,20 @@ html[data-mode] .project-dialog {
     position: static;
   }
 }
+
+.session-videos {
+  border-bottom: 1px solid var(--room-line);
+  padding-bottom: 1.2rem;
+  margin-bottom: 1.3rem;
+}
+.session-videos a {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 0;
+}
+.session-videos a b {
+  color: var(--room-accent);
+}

@@ -43,6 +43,20 @@ export default function ProjectRoom({
   const guest = !account;
   const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
   const api = guest ? sandbox.request : libraryRequest;
+  const downloads = useRef([]);
+  const [recent, setRecent] = useState([]);
+  function rememberExport(download) {
+    const next = [download, ...downloads.current];
+    for (const old of next.splice(3)) URL.revokeObjectURL(old.url);
+    downloads.current = next;
+    setRecent(next);
+  }
+  useEffect(
+    () => () => {
+      for (const video of downloads.current) URL.revokeObjectURL(video.url);
+    },
+    [],
+  );
   const [data, setData] = useState(null);
   const [folders, tracks] = data || [[], []];
   const [projectId, setProjectId] = useState(demo ? sampleProjectId : "");
@@ -693,6 +707,30 @@ export default function ProjectRoom({
                           : "Star"}
                       </button>
                     </div>
+                    {recent.some((video) => video.trackId === track.id) && (
+                      <section className="session-videos">
+                        <h2>Recent videos</h2>
+                        <small>
+                          Download before you leave. Up to three videos stay in
+                          this tab.
+                        </small>
+                        {recent
+                          .filter((video) => video.trackId === track.id)
+                          .map((video) => (
+                            <a
+                              key={video.url}
+                              href={video.url}
+                              download={video.name}
+                            >
+                              <span>
+                                {video.label} · {video.style} · {video.duration}
+                                s
+                              </span>
+                              <b>Download {video.ext.toUpperCase()} ↓</b>
+                            </a>
+                          ))}
+                      </section>
+                    )}
                     <div ref={discussion}>
                       {sample && producer && (
                         <div className="producer-switch">
@@ -804,6 +842,7 @@ export default function ProjectRoom({
           title={track.title}
           artist={artist}
           source={source}
+          onExport={rememberExport}
           close={() => setClip(false)}
         />
       )}

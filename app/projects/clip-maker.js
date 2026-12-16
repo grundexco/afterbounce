@@ -25,7 +25,14 @@ const looks = [
   "cymatics",
 ];
 
-export default function ClipMaker({ mix, source, title, artist, close }) {
+export default function ClipMaker({
+  mix,
+  source,
+  title,
+  artist,
+  close,
+  onExport,
+}) {
   const { duration } = mix;
   const player = useRef(null),
     canvas = useRef(null),
@@ -93,12 +100,6 @@ export default function ClipMaker({ mix, source, title, artist, close }) {
       graph.current = null;
     };
   }, [mix.trim]);
-  useEffect(
-    () => () => {
-      if (output) URL.revokeObjectURL(output.url);
-    },
-    [output],
-  );
   useEffect(() => {
     const el = player.current,
       c = canvas.current;
@@ -196,7 +197,7 @@ export default function ClipMaker({ mix, source, title, artist, close }) {
       );
       if (controller.signal.aborted) return;
       const ext = file.type.includes("mp4") ? "mp4" : "webm";
-      setOutput({
+      const download = {
         recipe,
         url: URL.createObjectURL(file),
         ext,
@@ -204,7 +205,13 @@ export default function ClipMaker({ mix, source, title, artist, close }) {
           (title + " - " + mix.label).replace(/[^\p{L}\p{N} ._-]/gu, "_") +
           "." +
           ext,
-      });
+        trackId: mix.track_id,
+        label: mix.label,
+        duration: (end - start).toFixed(1),
+        style: visualizerStyles[style].name,
+      };
+      setOutput(download);
+      onExport(download);
     } catch (err) {
       setError(
         controller.signal.aborted

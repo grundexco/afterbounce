@@ -257,6 +257,11 @@ export default function Actions({
       >
         <ProjectForm
           initial={mode === "rename" ? project.name : ""}
+          suggested={
+            mode === "new"
+              ? "Untitled " + new Date().toLocaleDateString("sv-SE")
+              : ""
+          }
           onSave={async (name) => {
             const saved = await api(
               mode === "new" ? "projects" : "projects/" + project.id,
