@@ -3,6 +3,12 @@ import "../listener.css";
 import Workspace from "../../workspace";
 import { isHostedMode } from "../../../lib/supabase/config.js";
 
+export const metadata = {
+  title: "Shared track · Afterbounce",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
 export default async function Page({ params, searchParams }) {
   const [{ token }, query] = await Promise.all([params, searchParams]);
   const target = trackLinkTarget(query);

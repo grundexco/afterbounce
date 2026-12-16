@@ -64,6 +64,13 @@ for (const path of ["/", "/welcome"]) {
   assert.match(home, /Made for MIS325/);
   assert.match(home, /href="\/try\/projects"/);
 }
+// Links may carry an unlisted recording. The response must keep its URL
+// out of referrers and tell search engines to skip it before the app loads.
+for (const kind of ["share", "listen"]) {
+  const html = await (await get("/" + kind + "/" + mixId)).text();
+  assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
+  assert.match(html, /<meta name="referrer" content="no-referrer"/);
+}
 const library = await markup("/try");
 assert.match(library, /<button\b[^>]*>Guest library<\/button>/i);
 const sample = await markup("/demo/workspace");
