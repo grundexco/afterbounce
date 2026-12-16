@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { bindDevicePlayback } from "../../lib/device-playback.mjs";
+import { libraryRequest } from "./store";
 import { stamp } from "./store";
 import { recorded } from "./track-information";
 import "../library/track-sheet-player.css";
@@ -249,7 +250,64 @@ export function Timeline({ track, mix, choose, change, compare }) {
     </details>
   );
 }
-export function Activity({ tracks, groups, visit, tasks, toggle }) {
+function LinkAlerts() {
+  const [events, set] = useState([]),
+    [error, fail] = useState("");
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      if (document.hidden) return;
+      try {
+        const rooms = await libraryRequest("rooms");
+        if (live) {
+          set(
+            rooms
+              .flatMap((r) =>
+                r.activity.events.map((e) => ({ ...e, title: r.title })),
+              )
+              .sort((a, b) => b.at - a.at)
+              .slice(0, 6),
+          );
+          fail("");
+        }
+      } catch {
+        if (live) fail("Link activity is temporarily unavailable.");
+      }
+    };
+    load();
+    const timer = setInterval(load, 60000);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <section aria-label="Link activity">
+      <div className="studio-head">
+        <b>Link activity</b>
+        <a className="text-link" href="/settings/links">
+          Manage links
+        </a>
+      </div>
+      {error && <small role="alert">{error}</small>}
+      <div aria-live="polite">
+        {events.map((e, i) => (
+          <p key={e.at + "-" + i}>
+            <small>
+              {e.event} · {e.title} · {new Date(e.at).toLocaleString()}
+            </small>
+          </p>
+        ))}
+        {!events.length && !error && (
+          <small>
+            Plays and passphrase checks on selected versions will appear here.
+          </small>
+        )}
+      </div>
+    </section>
+  );
+}
+export function Activity({ tracks, groups, visit, tasks, toggle, guest }) {
   const events = tracks
     .flatMap((t) =>
       t.versions.flatMap((v) => [
@@ -287,6 +345,7 @@ export function Activity({ tracks, groups, visit, tasks, toggle }) {
           {only ? "All activity" : "Revision tasks"}
         </button>
       </div>
+      {!guest && !only && <LinkAlerts />}
       {only && (
         <small>
           Marked feedback for your next version. Open a task and choose Add

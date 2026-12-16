@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import useDiscussion from "../use-discussion";
+import dynamic from "next/dynamic";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   sampleProjectId,
   sampleTrackId,
@@ -31,14 +33,18 @@ import TrackOptions from "./track-options";
 import { CreateRoom } from "./rooms";
 import { takeOf } from "../../lib/studio-index.mjs";
 import { QuickPreview } from "./brand";
-import ClipMaker from "./clip-maker";
+const ClipMaker = dynamic(() => import("./clip-maker"), {
+  loading: () => <p role="status">Opening visualizer…</p>,
+});
 import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
 import "./albums.css";
 import Organizer, { useDevice } from "./organizer";
 import { matches } from "../../lib/studio-index.mjs";
 import "./studio.css";
-import MixComparison from "../mix-comparison";
+const MixComparison = dynamic(() => import("../mix-comparison"), {
+  loading: () => <p role="status">Preparing comparison…</p>,
+});
 import { Dialog } from "./controls";
 import {
   Activity,
@@ -196,7 +202,10 @@ export default function ProjectRoom({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
-  const groups = groupProjects(tracks, folders);
+  const groups = useMemo(
+    () => groupProjects(tracks, folders),
+    [tracks, folders],
+  );
   const project = groups.find((p) => p.id === projectId);
   const real = project && project.id !== "unfiled";
   const members = (project?.track_ids || [])
@@ -218,9 +227,12 @@ export default function ProjectRoom({
   // Refresh only this conversation while it is visible. Loading the entire
   // library every few seconds would also pull every waveform and saved edit.
   const watching = !guest && details && !clip && projectId ? mix?.id : null;
+  const pollNow = useRef(null);
+  const changed = useDiscussion(watching, () => pollNow.current?.());
   useEffect(() => {
     if (!watching) return;
-    let stopped = false,
+    let lastComments = "",
+      stopped = false,
       timer,
       pending = false;
     async function poll() {
@@ -230,6 +242,9 @@ export default function ProjectRoom({
       try {
         const comments = await api("versions/" + watching + "/comments");
         if (!stopped && before === sequence.current) {
+          const snapshot = JSON.stringify(comments);
+          if (snapshot === lastComments) return;
+          lastComments = snapshot;
           setData(([folders, library]) => [
             folders,
             library.map((item) =>
@@ -255,10 +270,12 @@ export default function ProjectRoom({
       clearTimeout(timer);
       if (!document.hidden) poll();
     }
+    pollNow.current = onVisibility;
     poll();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stopped = true;
+      pollNow.current = null;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -554,12 +571,20 @@ export default function ProjectRoom({
     ) : (
       <Artwork seed={p.id} demo={p.id === sampleProjectId} />
     );
-  const available = groups.filter(
-    (p) =>
-      p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
-      tracks.some(
-        (t) => p.track_ids.includes(t.id) && matches(t, p, items[t.id], query),
-      ),
+  const available = useMemo(
+    () =>
+      !query.trim()
+        ? groups
+        : groups.filter(
+            (p) =>
+              p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+              tracks.some(
+                (t) =>
+                  p.track_ids.includes(t.id) &&
+                  matches(t, p, items[t.id], query),
+              ),
+          ),
+    [tracks, groups, items, query],
   );
   return (
     <div className="record-room" {...drop.handlers}>
@@ -645,7 +670,7 @@ export default function ProjectRoom({
           )}
           {deviceWarning && <p role="alert">{deviceWarning}</p>}
           {view === "Activity" && (
-            <Activity {...{ tracks, groups, visit, tasks, toggle }} />
+            <Activity {...{ tracks, groups, visit, tasks, toggle, guest }} />
           )}
           {view === "Library" && (
             <Organizer
@@ -1148,6 +1173,7 @@ export default function ProjectRoom({
                             "POST",
                             fields,
                           );
+                          changed();
                           if (account?.id && !fields.reply_to)
                             try {
                               sessionStorage.removeItem(
@@ -1169,7 +1195,9 @@ export default function ProjectRoom({
                         resolve={(n) =>
                           change("comments/" + n.id, "PATCH", {
                             resolved: !n.resolved,
-                          }).catch((e) => setError(e.message))
+                          })
+                            .then(changed)
+                            .catch((e) => setError(e.message))
                         }
                       />
                     </div>

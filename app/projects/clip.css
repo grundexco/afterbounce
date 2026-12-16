@@ -525,24 +525,6 @@
 .brand-tools label {
   margin-bottom: 0.6rem;
 }
-.record-room .preview-ready {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  padding: 0.6rem;
-  margin: 0.5rem 0 1rem;
-  background: var(--room-tint);
-  border-radius: 0.7rem;
-  gap: 1rem;
-}
-.preview-ready canvas {
-  width: 46px;
-  border-radius: 6px;
-}
-.preview-ready small {
-  display: block;
-}
 .film-tools .batch-video:disabled {
   opacity: 0.6;
 }

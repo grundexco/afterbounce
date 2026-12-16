@@ -1,4 +1,5 @@
 "use client";
+import useDiscussion from "./use-discussion";
 import {
   useCallback,
   useEffect,
@@ -480,6 +481,7 @@ function WorkspaceView({
       if (sequence === loadSequence.current) setLoading(false);
     }
   }, [api, shareToken, shared, sampleListener]);
+  const broadcastNote=useDiscussion(hosted&&!guest&&!sampleListener?version?.id:null,refresh);
   const restoreNoteAudition = useCallback(async visit => {
     if (!visit.preview) return;
     const { trackId, mixId } = visit.preview;
@@ -1141,6 +1143,7 @@ function WorkspaceView({
   async function saveReply(fields) {
     const path = shareToken ? "shared/" + shareToken : "versions/" + fields.version_id;
     const saved = await api(path + "/comments", "POST", fields);
+    broadcastNote();
     // The mutation has succeeded. A failed read already sets syncError and
     // the next poll will retry it, so do not send the same reply again.
     await refresh().catch(() => {});
@@ -1164,6 +1167,7 @@ function WorkspaceView({
         "POST",
         { version_id: id, author, body: (wholeVersion ? wholeMark : "")+body, time: capturedTime },
       );
+      broadcastNote();
       if (
         noteScope.current.versionId === id &&
         noteScope.current.body === body
@@ -1252,7 +1256,7 @@ function WorkspaceView({
     choose(sourceTrack, mix.id, null, cue.id);
   }
   function writeNoteResolution(id, resolved) {
-    return api("comments/" + id, "PATCH", { resolved });
+    return api("comments/" + id, "PATCH", { resolved }).then(saved=>{broadcastNote();return saved});
   }
   async function setSheetNoteResolved({ track: sourceTrack, mix, note: cue }, resolved) {
     await writeNoteResolution(cue.id, resolved);

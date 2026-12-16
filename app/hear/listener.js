@@ -1,4 +1,5 @@
 "use client";
+import useDiscussion from "../use-discussion";
 import { useState, useEffect, useRef } from "react";
 import { Artwork } from "../projects/controls";
 import { stamp } from "../projects/store";
@@ -25,7 +26,8 @@ async function request(url, body) {
     });
   return data;
 }
-function Thread({ root, track, audio }) {
+function Thread({ root, track, audio, role }) {
+  const changed = useDiscussion(track.id, refresh);
   const [notes, set] = useState([]),
     [name, author] = useState(""),
     [text, edit] = useState(""),
@@ -61,6 +63,7 @@ function Thread({ root, track, audio }) {
   }, [url]);
   async function save(fields) {
     const result = await request(url, fields);
+    changed();
     refresh().catch(() => fail("Posted. Reconnecting…"));
     return result;
   }
@@ -142,6 +145,29 @@ function Thread({ root, track, audio }) {
           </button>{" "}
           {!!c.resolved && "Resolved"}
           <p>{c.body}</p>
+          {role === "producer" && (
+            <button
+              className="text-link"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                try {
+                  await request(root + "/resolve/" + track.id, {
+                    id: c.id,
+                    resolved: !c.resolved,
+                  });
+                  changed();
+                  await refresh();
+                } catch (e) {
+                  fail(e.message);
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              {c.resolved ? "Reopen thread" : "Mark resolved"}
+            </button>
+          )}
           <CommentThread
             note={c}
             author={name}
@@ -308,7 +334,11 @@ export default function Listener({ token }) {
               </div>
             )}
             {room.role !== "listener" && (
-              <Thread key={track.id} {...{ root, track, audio }} />
+              <Thread
+                role={room.role}
+                key={track.id}
+                {...{ root, track, audio }}
+              />
             )}
           </>
         )}

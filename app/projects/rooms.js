@@ -16,6 +16,7 @@ export function CreateRoom({ picks, artist, back }) {
   const [room, done] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
+  const inviteRequired = ["artist", "producer", "engineer"].includes(role);
   const title = (picks.length === 1 ? picks[0].title : "Beat pack").slice(
     0,
     100,
@@ -108,6 +109,8 @@ export function CreateRoom({ picks, artist, back }) {
         >
           <option value="listener">Listener · play only</option>
           <option value="reviewer">Reviewer · play &amp; comment</option>
+          <option value="artist">Artist · invited reviewer</option>
+          <option value="producer">Producer · comment &amp; resolve</option>
           <option value="engineer">Engineer · comment &amp; download</option>
         </select>
       </label>
@@ -118,11 +121,11 @@ export function CreateRoom({ picks, artist, back }) {
         </small>
       )}
       <label>
-        Restrict to verified email {role !== "engineer" && "· optional"}
+        Restrict to verified email {!inviteRequired && "· optional"}
         <input
           type="email"
           autoComplete="off"
-          required={role === "engineer"}
+          required={inviteRequired}
           name="email"
           maxLength={254}
         />

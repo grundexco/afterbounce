@@ -229,3 +229,21 @@
 .mix-log[open]+.change-detail{display:none}
 .record-room .project-dialog .review-sr-only{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 @media(max-width:480px){.record-room .comment-scope{flex-wrap:wrap}.record-room .studio-tools{flex-wrap:wrap}}
+.record-room .preview-ready {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 0.6rem;
+  margin: 0.5rem 0 1rem;
+  background: var(--room-tint);
+  border-radius: 0.7rem;
+  gap: 1rem;
+}
+.preview-ready canvas {
+  width: 46px;
+  border-radius: 6px;
+}
+.preview-ready small {
+  display: block;
+}
