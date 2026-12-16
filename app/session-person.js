@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { collaborators, collaboratorTracks } from "../lib/demo-catalog.mjs";
+import { Glyph } from "./projects/controls";
 import "./session-person.css";
 
 export default function SessionPerson({ name }) {
@@ -32,7 +33,7 @@ export default function SessionPerson({ name }) {
             aria-label="Close profile"
             onClick={() => card.current.close()}
           >
-            ×
+            <Glyph name="close" />
           </button>
           <small>{producer ? "Demo producer" : "Demo collaborator"}</small>
           <strong>{name}</strong>

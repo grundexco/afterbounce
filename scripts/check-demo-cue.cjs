@@ -109,6 +109,23 @@ async function check(browser, base, width, captures) {
     await openSample();
     await parked("Melody");
     await snap("listener");
+    // Profile dialogs are nested in different parts of the comment thread.
+    await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    for (const person of [".response-thread > .session-name", ".reply-meta .session-name"]) {
+      await use(p.locator(person).first());
+      const profile = p.locator("dialog.session-card[open]");
+      await profile.waitFor();
+      for (const mode of ["dark", "light"]) {
+        await p.evaluate(mode => { document.documentElement.dataset.mode = mode; }, mode);
+        const contrast = await profile.evaluate(async card => {
+          const { violations } = await window.axe.run(card, { runOnly: ["color-contrast"] });
+          return violations.flatMap(rule => rule.nodes.map(node => node.target));
+        });
+        assert.deepEqual(contrast, [], mode + " profile has low-contrast text");
+      }
+      await use(button("Close profile"));
+      await profile.waitFor({ state: "hidden" });
+    }
     assert.equal(await history().getByRole("button").count(), 4);
     await button("Make a visualizer").waitFor();
     await button("+ Add tracks").waitFor();

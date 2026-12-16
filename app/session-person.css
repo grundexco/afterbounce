@@ -13,47 +13,68 @@ button.session-name,
   text-underline-offset: 0.23em;
   cursor: pointer;
 }
-dialog.session-card {
-  color: #f8f5e9;
-  background: #1c2923;
+html[data-mode] dialog.session-card {
+  color: var(--text);
+  background: var(--surface);
   width: min(90vw, 335px);
-  border: 1px solid #425548;
   border-radius: 18px;
   margin: auto;
   padding: 0;
   text-align: left;
-  box-shadow: 0 22px 68px #0004;
+  font: 400 1rem/1.45 var(--font);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .session-card::backdrop {
   background: #09130e80;
 }
 .session-card > div {
-  padding: 1.65rem;
+  position: relative;
+  padding: 1.5rem;
 }
-.session-card > div > button {
-  float: right;
-  cursor: pointer;
-  border: 1px solid #91a49a !important;
-  color: white !important;
-  background: transparent;
-  width: 33px;
-  height: 33px;
+dialog.session-card > div > button {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  color: inherit;
+  background: var(--surface);
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  font-size: 1.25rem;
 }
-.session-card > div > strong {
+dialog.session-card > div > button:hover {
+  border-color: currentColor;
+}
+dialog.session-card > div > button:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+dialog.session-card > div > strong {
   font: 700 1.6rem/1.1 var(--font);
   letter-spacing: -0.04em;
   display: block;
-  margin: 0.55rem 0;
+  margin: 0.8rem 0 0.55rem;
+  color: inherit;
 }
-.session-card > div > small,
-.session-card > div > span {
+dialog.session-card > div > small,
+dialog.session-card > div > span {
   display: block;
-  color: #d5dfda !important;
   font-size: 0.9rem;
   line-height: 1.45;
+  color: inherit;
 }
-.session-card > div > small {
+dialog.session-card > div > small {
   padding-right: 2.6rem;
+  font-weight: 630;
+  color: var(--mint);
+}
+dialog.session-card > div > span + span {
+  margin-top: 0.35rem;
+  color: var(--muted);
 }
