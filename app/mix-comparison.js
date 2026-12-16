@@ -58,7 +58,7 @@ export function ComparisonPlayer({ track, version, choice, otherMixes, onChoose,
       if (cancelled) return;
       const previousUrl = ownedUrl.current;
       ownedUrl.current = blob ? URL.createObjectURL(blob) : null;
-      const b = { id: targetId, duration: targetDuration, url: ownedUrl.current || "/api/audio/" + targetId };
+      const b = { id: targetId, duration: targetDuration, url: ownedUrl.current || choice.url || "/api/audio/" + targetId };
       if (player.current) {
         player.current.setB(b);
       } else {

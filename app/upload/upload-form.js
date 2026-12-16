@@ -93,7 +93,7 @@ export default function UploadForm({
   projectId,
   destination = "your library",
   onFinished,
-  autoImport = false,
+  autoImport = false, initialFeedback,
 }) {
   const [items, dispatch] = useReducer(reduce, []);
   const [selected, setSelected] = useState(null),
@@ -121,7 +121,7 @@ export default function UploadForm({
       for (const file of files) {
         try {
           validateImport(file);
-          additions.push(queueItem(file, defaults));
+          additions.push(queueItem(file, initialFeedback?{...defaults,addressed_comment_id:initialFeedback}:defaults));
         } catch (err) {
           if (revision) setError(file.name + " — " + err.message);
           else additions.push({
@@ -133,7 +133,7 @@ export default function UploadForm({
       dispatch({ type: "add", items: additions, replace: revision });
       setSelected(additions[0].id);
     },
-    [revision],
+    [revision, initialFeedback],
   );
   const chooseSample = useCallback(async () => {
     sampleRequest.current?.abort();

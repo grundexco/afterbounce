@@ -141,12 +141,18 @@ export function Transport({
   repeat,
   toggleRepeat,
   cover,
+  returnToTrack,
 }) {
   const { playing, time, volume, setVolume } = deck;
   const [last, setLast] = useState(0.85);
   return (
     <section className="now-playing" aria-label="Music player">
-      <div className="deck-meta">
+      <button
+        type="button"
+        className="deck-meta"
+        aria-label={"Open playing track " + title}
+        onClick={returnToTrack}
+      >
         {cover}
         <div>
           <b>{title}</b>
@@ -154,7 +160,7 @@ export function Transport({
             {artist} · {mix.label}
           </span>
         </div>
-      </div>
+      </button>
       <div className="deck-center">
         <div className="deck-buttons">
           <button

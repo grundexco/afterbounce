@@ -215,7 +215,7 @@ export function temporaryLibrary(withSample) {
     const mixes = tracks.flatMap((t) => t.versions);
     if (kind === "versions" && method === "PATCH") {
       const v = mixes.find((m) => m.id === id);
-      for (const key of ["bpm", "musical_key"])
+      for (const key of ["bpm", "musical_key","change_note"])
         if (Object.hasOwn(data, key)) v[key] = data[key];
       return v;
     }

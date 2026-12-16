@@ -244,6 +244,10 @@ export default function Actions({
   queue,
   enqueue,
   setQueue,
+  savedQueue,
+  saveQueue,
+  queueError,
+  taskId,
   canLeave,
 }) {
   const [busy, setBusy] = useState(false),
@@ -342,6 +346,7 @@ export default function Actions({
           </label>
         )}
         <UploadForm
+          initialFeedback={revision ? taskId : null}
           autoImport={!revision}
           guest={guest}
           track={revision ? track : null}
@@ -447,6 +452,44 @@ export default function Actions({
     return (
       <Dialog title="Up next" onClose={close}>
         <div className="studio-list">
+          <small>
+            Space to play or pause · arrows seek 5s · Shift + arrows skip · Q
+            opens queue
+          </small>
+          <div className="studio-tools">
+            <button
+              className="text-link"
+              disabled={!queue.length}
+              onClick={() => {
+                saveQueue(queue.map((v) => v.id));
+                setText("Queue saved");
+              }}
+            >
+              Save queue
+            </button>
+            <button
+              className="text-link"
+              disabled={!savedQueue.length}
+              onClick={() =>
+                setQueue(
+                  savedQueue
+                    .map((id) =>
+                      tracks
+                        .flatMap((t) => t.versions)
+                        .find((v) => v.id === id),
+                    )
+                    .filter(Boolean),
+                )
+              }
+            >
+              Restore queue
+            </button>
+          </div>
+          <small role="status">
+            {queueError ||
+              (text === "Queue saved" &&
+                text + " · " + (guest ? "until you reload" : "on this device"))}
+          </small>
           {queue.length > 0 ? (
             queue.map((item, i) => (
               <div className="q-entry" key={item.id + "-" + i}>
@@ -460,6 +503,18 @@ export default function Actions({
                   <Glyph name="play" />
                   {tracks.find((t) => t.id === item.track_id)?.title} ·{" "}
                   {item.label}
+                </button>
+                <button
+                  disabled={!i}
+                  aria-label={"Move up " + item.label}
+                  onClick={() => {
+                    const next = queue.slice();
+                    next.splice(i, 1);
+                    next.splice(i - 1, 0, item);
+                    setQueue(next);
+                  }}
+                >
+                  ↑
                 </button>
                 <button
                   aria-label="Remove from queue"

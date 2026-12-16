@@ -22,15 +22,36 @@ export default function Comments({
   dirty,
   asProducer,
   name,
+  region,
+  tasks,
+  toggle,
+  draftKey,
   setName,
 }) {
   const editor = useReplyDraft(mix.id);
-  const [body, setBody] = useState(""),
+  const [body, setBody] = useState(() => {
+      try {
+        return (draftKey && sessionStorage.getItem(draftKey)) || "";
+      } catch {
+        return "";
+      }
+    }),
+    [attach, attachRegion] = useState(false),
     [point, setPoint] = useState(null),
     [whole, setWhole] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const focused = useRef(null);
+  useEffect(() => {
+    if (!region) attachRegion(false);
+  }, [region]);
+  useEffect(() => {
+    if (draftKey)
+      try {
+        if (body) sessionStorage.setItem(draftKey, body);
+        else sessionStorage.removeItem(draftKey);
+      } catch {}
+  }, [body, draftKey]);
   const listening = demo && !producer;
   const author = listening ? name : artist;
   const threadProps = {
@@ -54,6 +75,7 @@ export default function Comments({
     Math.min(mix.duration, Math.round(deck.position() * 100) / 100);
   function pin() {
     setWhole(false);
+    attachRegion(false);
     setPoint(cue());
   }
   useEffect(() => {
@@ -66,15 +88,22 @@ export default function Comments({
     setBusy(true);
     setError("");
     try {
-      const time = whole ? 0 : (point ?? cue());
+      const range = attach && region;
+      const time = range ? region.start : whole ? 0 : (point ?? cue());
       const saved = await save({
         time,
-        body: (whole ? wholeMark : "") + body.trim(),
+        body:
+          (range
+            ? "[Until " + stamp(region.end) + "] "
+            : whole
+              ? wholeMark
+              : "") + body.trim(),
         author: author.trim().slice(0, 60),
         version_id: mix.id,
       });
       setPoint(null);
       setBody("");
+      attachRegion(false);
       setWhole(false);
       showNote(saved);
     } catch (err) {
@@ -109,7 +138,7 @@ export default function Comments({
           <div className="comment-scope">
             <button
               type="button"
-              aria-pressed={!whole}
+              aria-pressed={!whole && !attach}
               onClick={pin}
               title="Use the current playback time"
             >
@@ -121,18 +150,32 @@ export default function Comments({
               aria-pressed={whole}
               onClick={() => {
                 setWhole(true);
+                attachRegion(false);
                 setPoint(null);
               }}
             >
               Whole track
             </button>
+            {region && (
+              <button
+                type="button"
+                aria-pressed={attach}
+                onClick={() => {
+                  attachRegion(true);
+                  setWhole(false);
+                  setPoint(region.start);
+                }}
+              >
+                Region {stamp(region.start)}–{stamp(region.end)}
+              </button>
+            )}
           </div>
         </div>
         <label className="message-field">
           Leave a comment
           <textarea
             rows={2}
-            maxLength={whole ? 1986 : 2000}
+            maxLength={attach ? 1975 : whole ? 1986 : 2000}
             readOnly={busy}
             value={body}
             required
@@ -215,6 +258,16 @@ export default function Comments({
                   onClick={() => resolve(n)}
                 >
                   {n.resolved ? "Reopen comment" : "Mark resolved"}
+                </button>
+              )}
+              {!listening && (
+                <button
+                  className="text-link"
+                  type="button"
+                  aria-pressed={tasks.includes(n.id)}
+                  onClick={() => toggle(n)}
+                >
+                  {tasks.includes(n.id) ? "Finish task" : "Make revision task"}
                 </button>
               )}
               {answer && (
