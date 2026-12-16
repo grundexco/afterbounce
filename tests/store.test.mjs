@@ -467,3 +467,40 @@ test("shared replies follow the original cue, stay in one thread and honor owner
   store.shareTrack(track.id, false);
   assert.throws(() => send({ reply_to: root.id }), { status: 404 });
 });
+
+test("link settings distinguish matching titles, show overlapping access and reject stale edits", async () => {
+  const project = store.saveProject("Settings links");
+  const a = make("Matching titles"), b = make("Matching titles");
+  const hidden = make("Unshared");
+  store.fileTrack(project.id, a.id);
+  store.shareTrack(a.id);
+  store.shareTrack(b.id);
+  const projectLink = store.setProjectShare(project.id, { enabled: true, expected_revision: 0 });
+  const read = async () => (await GET(request("/api/links"), context("links"))).json();
+  const update = fields => PATCH(request("/api/links/" + a.id, {
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(fields),
+  }), context("links/" + a.id));
+  const rows = await read();
+  const owned = rows.find(r => r.id === a.id);
+  const { token } = owned;
+  assert.equal(rows.filter(r => r.title === a.title).length, 2);
+  assert.equal(owned.project, project.name);
+  assert.equal(owned.inSharedProject, true);
+  assert.equal(rows.find(r => r.id === b.id).inSharedProject, false);
+  assert.equal(rows.find(r => r.id === project.id).members[0].direct, true);
+  assert.equal(rows.some(r => r.id === hidden.id), false);
+  assert.equal((await update({ token, downloads: true })).status, 200);
+  assert.equal(store.getShared(token).downloads, true);
+  assert.equal((await update({ token, allow_comments: false })).status, 200);
+  assert.equal(store.getShared(token).allow_comments, false);
+  assert.equal((await update({ token, enabled: true })).status, 400);
+  assert.equal((await update({ token, title: "Wrong field" })).status, 400);
+  assert.equal((await update({ token, enabled: false })).status, 200);
+  assert.throws(() => store.getShared(token), { status: 404 });
+  assert.equal(store.getSharedProject(projectLink.share_token).tracks.length, 1);
+  assert.equal((await read()).find(r => r.id === project.id).members[0].direct, false);
+  const fresh = store.shareTrack(a.id);
+  assert.equal((await update({ token, downloads: false })).status, 409);
+  assert.equal((await update({ token, enabled: false })).status, 409);
+  assert.equal(store.getShared(fresh.share_token).downloads, true);
+});

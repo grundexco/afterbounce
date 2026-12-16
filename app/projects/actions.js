@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import ShareLink from "../share/copy-link";
 import { Dialog, Glyph } from "./controls";
 import UploadForm from "../upload/upload-form";
 import { uploadHostedAudio } from "../../lib/hosted-upload";
@@ -9,67 +10,6 @@ import { nextProjectName } from "../../lib/project-titles.mjs";
 import { EditDetails } from "./track-information";
 import { stamp } from "./store";
 import { linkPlayhead } from "../../lib/track-link.mjs";
-
-function ShareLink({ href, busy }) {
-  const input = useRef(null);
-  const reset = useRef(null);
-  const [state, setState] = useState("idle");
-  useEffect(() => () => clearTimeout(reset.current), []);
-
-  async function copy() {
-    clearTimeout(reset.current);
-    setState("copying");
-    try {
-      await navigator.clipboard.writeText(href);
-      if (!input.current) return;
-      setState("copied");
-      reset.current = setTimeout(() => setState("idle"), 2500);
-    } catch {
-      if (!input.current) return;
-      input.current.focus();
-      input.current.select();
-      setState("manual");
-    }
-  }
-
-  return (
-    <>
-      <input
-        ref={input}
-        value={href}
-        readOnly
-        aria-label="Share link"
-        onFocus={(e) => e.target.select()}
-      />
-      {state === "manual" && (
-        <p role="alert">Link selected. Use your device’s Copy command.</p>
-      )}
-      <div className="share-options">
-        <button
-          type="button"
-          className="ink-btn"
-          onClick={copy}
-          disabled={busy || state === "copying"}
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {state === "copied" ? (
-            <>
-              <Glyph name="check" /> Copied
-            </>
-          ) : state === "copying" ? (
-            "Copying…"
-          ) : (
-            "Copy link"
-          )}
-        </button>
-        <a href={href} target="_blank" rel="noreferrer">
-          Open link ↗
-        </a>
-      </div>
-    </>
-  );
-}
 
 function Sharing({ project, track, api, reload, close, deck, version }) {
   const [status, setStatus] = useState(""),
@@ -272,6 +212,9 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
           >
             Turn off link
           </button>
+        )}
+        {!busy && !confirm && (
+          <a href="/settings/links" className="manage-link">Manage all links →</a>
         )}
       </div>
     </Dialog>

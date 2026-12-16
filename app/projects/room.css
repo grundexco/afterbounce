@@ -1069,3 +1069,13 @@ html[data-mode] .project-dialog {
 .link-destination a{text-decoration:underline;text-underline-offset:4px;padding-block:.5rem}
 .sharing-sheet .revoke-link{margin-top:.65rem;min-height:44px;text-decoration:underline;text-underline-offset:4px;color:#ffac98}
 html[data-mode="light"] .sharing-sheet .revoke-link{color:#93331c}
+
+.sharing-sheet .manage-link {
+  display: block;
+  width: fit-content;
+  color: var(--room-accent);
+  font-size: .92rem;
+  padding: .75rem 0 .25rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

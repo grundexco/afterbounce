@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { hasPublicConfig } from "../../../lib/supabase/config";
 import SettingsShell from "../shell";
 import { settingsViewer } from "../viewer";
+import LinkSharing from "../link-sharing";
 import Appearance from "../appearance";
 import LocalAccount from "../local-account";
 import AccountSettings from "../../account/settings";
@@ -10,6 +11,7 @@ import "../../login/auth.css";
 const sections = {
   account: "Account",
   privacy: "Privacy",
+  links: "Link sharing",
   language: "Language",
   appearance: "Appearance",
   subscription: "Subscription",
@@ -38,6 +40,28 @@ export default async function SettingsPage({ params, searchParams }) {
   if (recovery && viewer.mode === "guest")
     redirect("/login?next=" + encodeURIComponent("/account?reset=1"));
   let content;
+  if (section === "links")
+    content = (
+      <>
+        <h1>Link sharing</h1>
+        {viewer.mode === "guest" ? (
+          <div className="pref-lede">
+            <p>
+              Sign in to see and manage your track and project links. Guest
+              projects are private and temporary.
+            </p>
+            <a
+              href="/login?next=%2Fsettings%2Flinks"
+              className="button primary"
+            >
+              Sign in
+            </a>
+          </div>
+        ) : (
+          <LinkSharing local={viewer.mode === "local"} />
+        )}
+      </>
+    );
   if (section === "privacy")
     content = (
       <>
@@ -48,19 +72,28 @@ export default async function SettingsPage({ params, searchParams }) {
         </p>
         <dl className="plan-details">
           <div>
-            <dt>Project links</dt>
+            <dt>Link sharing</dt>
             <dd>
-              Listen only. Open a project and choose Share project to turn off
-              its link.
+              Control which links allow comments or downloads.{" "}
+              <a
+                href={
+                  viewer.mode === "guest"
+                    ? "/settings/links?guest=1"
+                    : "/settings/links"
+                }
+              >
+                Manage links →
+              </a>
             </dd>
           </div>
-          <div>
-            <dt>Track links</dt>
-            <dd>
-              Choose Share track, then Link settings to control comments and
-              downloads.
-            </dd>
-          </div>
+          {viewer.account && (
+            <div>
+              <dt>Account security</dt>
+              <dd>
+                <a href="/settings/account">Change password or sign out →</a>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Artist page</dt>
             <dd>

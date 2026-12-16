@@ -72,6 +72,11 @@ async function handle(req, context) {
     const store = await import("../../../lib/store.mjs");
     const { path: p } = await context.params;
     const method = req.method;
+    if (p[0] === "links") {
+      if (p.length === 1 && method === "GET") return json(store.listLinks());
+      if (p.length === 2 && method === "PATCH")
+        return json(store.updateLink(p[1], await req.json()));
+    }
     if (p[0] === "projects") {
       if (p.length === 1 && method === "GET") return json(store.listProjects());
       if (p.length === 1 && method === "POST")

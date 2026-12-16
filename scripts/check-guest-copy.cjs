@@ -521,6 +521,42 @@ async function checkCopyFeedback(page, url) {
   });
 }
 
+async function checkLinkSettings(page) {
+  const urls = [];
+  for (const title of ["Share project", "Share track"]) {
+    await button(page, title).click();
+    await button(page, "Create link for anyone with it").click();
+    urls.push(await page.getByLabel("Share link", { exact: true }).inputValue());
+    await link(page, "Manage all links →").waitFor();
+    await button(page, "Close dialog").click();
+  }
+  await page.getByRole("button", { name: /^Account menu for/ }).click();
+  await page.getByRole("menuitem", { name: "Link sharing" }).click();
+  await page.getByRole("heading", { name: "Link sharing" }).waitFor();
+  const track = page.getByRole("article", { name: /^Track · / });
+  const project = page.getByRole("article", { name: /^Project · / });
+  await track.getByText("Also shared by project").waitFor();
+  await button(track, "Manage").click();
+  assert.equal(await link(track, "Open link ↗").getAttribute("href"), urls[1]);
+  const permission = track.getByLabel("Allow downloads");
+  const allowed = await permission.isChecked();
+  await permission.click();
+  await track.getByText("Permissions saved.").waitFor();
+  await page.reload();
+  await button(track, "Manage").click();
+  assert.equal(await permission.isChecked(), !allowed);
+  await button(track, "Turn off link").click();
+  await track.getByText(/still play through the project link/).waitFor();
+  await button(track, "Confirm turn off").click();
+  await track.waitFor({state: "hidden"});
+  await button(project, "Manage").click();
+  assert.equal(await link(project, "Open link ↗").getAttribute("href"), urls[0]);
+  await button(project, "Turn off link").click();
+  await button(project, "Confirm turn off").click();
+  await page.getByText("No active links", { exact: true }).waitFor();
+  console.log("Account link settings, overlapping access, permissions and independent revocation passed.");
+}
+
 // With the local app and local Supabase running, pass the app origin and browser name.
 // A hosted smoke runner can import checkGuestCopy and supply its own disposable account.
 async function runLocal(origin, engine) {
@@ -600,6 +636,7 @@ async function runLocal(origin, engine) {
       await page.getByText("Link turned off.",{exact:true}).waitFor();
       await button(page,"Close dialog").click();
     }
+    await checkLinkSettings(page);
     console.log("Private account project, persistent whole-track comment, track/project link creation and revocation passed.");
     console.log("Guest copy passed across consent, retry, revision history, privacy and sharing.");
   } finally {

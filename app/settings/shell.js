@@ -5,6 +5,7 @@ import "./settings.css";
 
 const destinations = [
   ["/settings/account", "Account"],
+  ["/settings/links", "Link sharing"],
   ["/settings/privacy", "Privacy"],
   ["/settings/appearance", "Appearance"],
   ["/settings/subscription", "Subscription"],

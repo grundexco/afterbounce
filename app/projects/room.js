@@ -76,7 +76,6 @@ export default function ProjectRoom({
     [shuffle, setShuffle] = useState(false);
   const [covers, setCovers] = useState({}),
     [query, setQuery] = useState("");
-  const [shared, setShared] = useState(false);
   const [listenerName, setListenerName] = useState("Guest");
   const sequence = useRef(0),
     dirty = useRef(false),
@@ -293,7 +292,6 @@ export default function ProjectRoom({
     setDetails(false);
     setError("");
     setSelected("");
-    setShared(false);
     setQuery("");
     if (id) {
       const folder = groups.find((p) => p.id === id);
@@ -451,7 +449,6 @@ export default function ProjectRoom({
           t.title.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   );
-  const list = shared ? tracks.filter((t) => t.share_token) : [];
   return (
     <div className="record-room" {...drop.handlers}>
       <audio {...deck.props} />
@@ -492,12 +489,6 @@ export default function ProjectRoom({
               account={account}
               name={artistName || account.displayName || "Artist"}
               photo={photo}
-              onShared={() => {
-                if (canLeave()) {
-                  go("");
-                  setShared(true);
-                }
-              }}
               quickSignOut
               allowSignOut={canLeave}
               onSignedOut={() => deck.pause()}
@@ -531,90 +522,59 @@ export default function ProjectRoom({
             <section className="library-grid">
               <div className="project-titlebar">
                 <div>
-                  <h1>{shared ? "Shared tracks" : "Projects"}</h1>
-                  {!shared && (
-                    <small>
-                      {demo
-                        ? "Open an album to listen, compare versions or make a video."
-                        : "Drop audio to create a project, or start with an empty one."}
-                    </small>
-                  )}
+                  <h1>Projects</h1>
+                  <small>
+                    {demo
+                      ? "Open an album to listen, compare versions or make a video."
+                      : "Drop audio to create a project, or start with an empty one."}
+                  </small>
                 </div>
-                {shared ? (
-                  <button className="soft-btn" onClick={() => setShared(false)}>
-                    All projects
-                  </button>
-                ) : (
-                  <button className="ink-btn" onClick={() => setModal("new")}>
-                    + New project
-                  </button>
-                )}
+                <button className="ink-btn" onClick={() => setModal("new")}>
+                  + New project
+                </button>
               </div>
-              {shared ? (
-                <div className="studio-list">
-                  {list.length ? (
-                    list.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => {
-                          go(groups.find((p) => p.track_ids.includes(t.id)).id);
-                          choose(latest(t), t, 0, false);
-                          setDetails(true);
-                        }}
-                      >
-                        {t.title} →
-                      </button>
-                    ))
-                  ) : (
-                    <p>None of your tracks have active links.</p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {groups.length > 3 && (
-                    <input
-                      className="find-project"
-                      type="search"
-                      placeholder="Search projects or tracks"
-                      aria-label="Search projects or tracks"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  )}
-                  {!groups.length && (
-                    <div className="new-start">
-                      <Artwork seed="new-record" />
-                      <h2>Start your first project</h2>
-                      <p>
-                        Drop audio anywhere or choose a name to get started.
-                      </p>
-                      <button
-                        className="ink-btn"
-                        onClick={() => setModal("new")}
-                      >
-                        Create project
-                      </button>
-                    </div>
-                  )}
-                  <div className="project-covers">
-                    {available.map((p) => (
-                      <button type="button" key={p.id} onClick={() => go(p.id)}>
-                        {withCover(p)}
-                        <b>{p.name}</b>
-                        <small className="export-badge">
-                          {videoStatus(jobs.videos, p.track_ids)}
-                        </small>
-                        <span>
-                          {p.genre && p.genre + " · "}
-                          {p.track_ids.length}{" "}
-                          {p.track_ids.length === 1 ? "track" : "tracks"}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  {!!query && !available.length && <p>No matching projects.</p>}
-                </>
+              {groups.length > 3 && (
+                <input
+                  className="find-project"
+                  type="search"
+                  placeholder="Search projects or tracks"
+                  aria-label="Search projects or tracks"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
               )}
+              {!groups.length && (
+                <div className="new-start">
+                  <Artwork seed="new-record" />
+                  <h2>Start your first project</h2>
+                  <p>
+                    Drop audio anywhere or choose a name to get started.
+                  </p>
+                  <button
+                    className="ink-btn"
+                    onClick={() => setModal("new")}
+                  >
+                    Create project
+                  </button>
+                </div>
+              )}
+              <div className="project-covers">
+                {available.map((p) => (
+                  <button type="button" key={p.id} onClick={() => go(p.id)}>
+                    {withCover(p)}
+                    <b>{p.name}</b>
+                    <small className="export-badge">
+                      {videoStatus(jobs.videos, p.track_ids)}
+                    </small>
+                    <span>
+                      {p.genre && p.genre + " · "}
+                      {p.track_ids.length}{" "}
+                      {p.track_ids.length === 1 ? "track" : "tracks"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {!!query && !available.length && <p>No matching projects.</p>}
             </section>
           )}
           {project && (

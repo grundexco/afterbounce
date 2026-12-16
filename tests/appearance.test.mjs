@@ -65,6 +65,7 @@ test("profile and recognized settings routes survive a sign-in round trip", () =
   for (const path of [
     "/profile",
     "/settings/appearance",
+    "/settings/links",
     "/settings/account?reset=1",
     "/settings/subscription",
   ])

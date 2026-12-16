@@ -1363,7 +1363,6 @@ function WorkspaceView({
       }
     },
     account: hosted ? account : null,
-    onShared: () => openCollection("", "shared"),
     onNavigate: guardLeave,
     onPreferences: leaveForPreferences,
     guideHref: onboardingPath(workspaceReturnHref(owner, {
@@ -1562,6 +1561,11 @@ function WorkspaceView({
             </div>
             {!shared && !sample && (
               <div className="project-heading-actions">
+                {filter === "shared" && !guest && (
+                  <a className="button secondary" href="/settings/links" onClick={leaveForPreferences}>
+                    Manage all links
+                  </a>
+                )}
                 <button
                   className="button primary"
                   onClick={() => startImport()}

@@ -83,6 +83,8 @@ if (process.env.AFTERBOUNCE_DEMO_LINK) {
 for (const [path, heading] of [
   ["/profile?guest=1", "Profile"],
   ["/settings/account?guest=1", "Account"],
+  ["/settings/links", "Link sharing"],
+  ["/settings/links?guest=1", "Link sharing"],
   ["/settings/appearance?guest=1", "Appearance"],
   ["/settings/subscription?guest=1", "Subscription"],
 ]) {
@@ -98,7 +100,7 @@ const privateStudio = "/visualizer/" + mixId;
 await redirectTo(privateStudio, "/login?next=" + encodeURIComponent(privateStudio));
 assert.ok((await markup("/try" + privateStudio)).includes("Guest visualizer"), "Guest studio must be available");
 
-for (const path of ["/api/library", "/api/projects"]) {
+for (const path of ["/api/library", "/api/projects", "/api/links"]) {
   const response = await get(path, 401);
   assert.equal(typeof (await response.json()).error, "string", path);
 }

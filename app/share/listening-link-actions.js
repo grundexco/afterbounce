@@ -70,6 +70,7 @@ export default function ListeningLinkActions({ hosted, token, title, project = f
         </a>
       </div>
       <p className="listening-link-status" role="status">{message}</p>
+      <a href="/settings/links" className="text-button">Manage all links →</a>
     </div>
   );
 }

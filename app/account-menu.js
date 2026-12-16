@@ -65,7 +65,6 @@ export default function AccountMenu({
   guest,
   canSignIn,
   onClearGuest,
-  onShared,
   onNavigate,
   onPreferences,
   allowSignOut,
@@ -250,16 +249,10 @@ export default function AccountMenu({
                 <span>Settings</span>
               </a>
               {!guest && (
-                <button
-                  {...item}
-                  onClick={() => {
-                    close();
-                    onShared();
-                  }}
-                >
+                <a {...item} href="/settings/links" onClick={onPreferences}>
                   <MenuIcon name="shared" />
-                  <span>Shared tracks</span>
-                </button>
+                  <span>Link sharing</span>
+                </a>
               )}
             </div>
             <div className="identity-group" role="none">
