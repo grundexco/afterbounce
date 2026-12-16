@@ -261,7 +261,6 @@ export default function Actions({
   queue,
   enqueue,
   setQueue,
-  source,
   canLeave,
 }) {
   const [busy, setBusy] = useState(false),
@@ -474,46 +473,6 @@ export default function Actions({
             <button onClick={() => enqueue(version)}>
               + Add {version.label}
             </button>
-          )}
-        </div>
-      </Dialog>
-    );
-  if (mode === "more")
-    return (
-      <Dialog title={track.title} onClose={close}>
-        <div className="studio-list">
-          <button onClick={() => enqueue(version)}>
-            Add {version.label} to queue
-          </button>
-          <button onClick={() => open("rename-track")}>Rename track</button>
-          <button onClick={() => open("details")}>Edit track details</button>
-          <button onClick={() => open("revision")}>Add a version</button>
-          <button onClick={() => open("move")}>Move to project</button>
-          {real && (
-            <button onClick={() => open("remove")}>Remove from project</button>
-          )}
-          {source && (
-            <a
-              href={guest ? source : source + "download=1"}
-              download={version.filename}
-            >
-              Download audio
-            </a>
-          )}
-          {!guest && (
-            <a
-              href={
-                (guest ? "/try" : "/") +
-                "?" +
-                new URLSearchParams({
-                  track: track.id,
-                  mix: version.id,
-                  view: "all",
-                })
-              }
-            >
-              Track details & saved edits ↗
-            </a>
           )}
         </div>
       </Dialog>

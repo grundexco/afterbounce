@@ -26,6 +26,7 @@ import {
 import { Artwork, Glyph, Transport } from "./controls";
 import Comments from "./comments";
 import Actions from "./actions";
+import TrackOptions from "./track-options";
 import ClipMaker from "./clip-maker";
 import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
@@ -58,6 +59,7 @@ export default function ProjectRoom({
   );
   const [modal, setModal] = useState(initial.create ? "new" : ""),
     [clip, setClip] = useState(!!initial.clip);
+  const [target, setTarget] = useState(null);
   const [details, setDetails] = useState(openSong);
   const privateNotes = useRef(new Map()),
     entrancePending = useRef(demo && !openSong),
@@ -205,7 +207,29 @@ export default function ProjectRoom({
     setFiles(list);
     setModal(real ? "upload" : "new");
   }
+  function edit(mode, song, take) {
+    setTarget({ track: song.id, mix: take.id });
+    setModal(mode);
+  }
+  const actionTrack = target
+    ? tracks.find((t) => t.id === target.track)
+    : track;
+  const actionMix = target
+    ? actionTrack?.versions.find((v) => v.id === target.mix)
+    : mix;
+  function options(song) {
+    const version = song.id === track?.id ? mix : latest(song);
+    return (
+      version && (
+        <TrackOptions
+          track={song}
+          {...{ version, real, guest, edit, enqueue }}
+        />
+      )
+    );
+  }
   function close() {
+    setTarget(null);
     setModal("");
     setFiles([]);
   }
@@ -687,17 +711,7 @@ export default function ProjectRoom({
                               0,
                           )}
                         </small>
-                        <button
-                          aria-label={"Options for " + t.title}
-                          className="row-more"
-                          onClick={() => {
-                            if (track?.id !== t.id)
-                              choose(latest(t), t, 0, false);
-                            setModal("more");
-                          }}
-                        >
-                          •••
-                        </button>
+                        {options(t)}
                       </div>
                     ))}
                   </div>
@@ -712,13 +726,7 @@ export default function ProjectRoom({
                       <h2 className="song-heading" tabIndex={-1}>
                         {track.title}
                       </h2>
-                      <button
-                        className="row-more"
-                        aria-label={"Options for " + track.title}
-                        onClick={() => setModal("more")}
-                      >
-                        •••
-                      </button>
+                      {options(track)}
                     </div>
                     <div className="song-details">
                       <small>
@@ -925,7 +933,12 @@ export default function ProjectRoom({
             queue={() => setModal("queue")}
           />
         )}
-        {modal && (
+        {modal && target && !actionMix && (
+          <button className="soft-btn" onClick={close}>
+            This version is unavailable. Dismiss
+          </button>
+        )}
+        {modal && (!target || actionMix) && (
           <Actions
             key={modal}
             mode={modal}
@@ -937,8 +950,8 @@ export default function ProjectRoom({
             project={project}
             folders={folders}
             tracks={tracks}
-            track={track}
-            version={mix}
+            track={actionTrack}
+            version={actionMix}
             deck={deck}
             files={files}
             go={go}
@@ -947,7 +960,6 @@ export default function ProjectRoom({
             queue={queue}
             enqueue={enqueue}
             setQueue={setQueue}
-            source={source}
             canLeave={canLeave}
           />
         )}
