@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Glyph } from "./controls";
 import {
   stages,
   takeOf,
@@ -89,7 +90,6 @@ export default function Organizer({
   api,
   reload,
   query,
-  setQuery,
   items,
   update,
   visit,
@@ -103,22 +103,58 @@ export default function Organizer({
     [busy, setBusy] = useState(false),
     [status, say] = useState(""),
     [undo, setUndo] = useState(null);
-  const usage = libraryUsage(tracks);
-  const group = (t) => groups.find((g) => g.track_ids.includes(t.id));
-  const list = tracks.filter(
-    (t) =>
-      (items[t.id]?.bin || "") === bin &&
-      (!filter || items[t.id]?.collection === filter) &&
-      matches(t, group(t), items[t.id], query),
+  const [open, expand] = useState(false);
+  const [managing, manage] = useState(false);
+  const searching = !!query.trim();
+  const expanded = searching || open;
+  // Clear the selection before a different result set reaches the screen.
+  const [previousQuery, rememberQuery] = useState(query);
+  if (previousQuery !== query) {
+    rememberQuery(query);
+    select([]);
+  }
+  const usage = useMemo(
+    () => (managing ? libraryUsage(tracks) : null),
+    [tracks, managing],
+  );
+  function finish() {
+    manage(false);
+    select([]);
+    setFilter("");
+    show("");
+  }
+  // Playback updates the parent frequently. Index only while the list is open.
+  const projectFor = useMemo(() => {
+    const index = new Map();
+    if (expanded)
+      for (const group of groups)
+        for (const id of group.track_ids)
+          if (!index.has(id)) index.set(id, group);
+    return index;
+  }, [groups, expanded]);
+  const list = useMemo(
+    () =>
+      expanded
+        ? tracks.filter(
+            (t) =>
+              (items[t.id]?.bin || "") === bin &&
+              (!filter || items[t.id]?.collection === filter) &&
+              (!searching ||
+                matches(t, projectFor.get(t.id), items[t.id], query)),
+          )
+        : [],
+    [expanded, tracks, items, bin, filter, searching, projectFor, query],
   );
   const chosen = list.filter((t) => selected.includes(t.id));
-  const collections = [
-    ...new Set(
-      Object.values(items)
-        .map((r) => r.collection)
-        .filter(Boolean),
-    ),
-  ];
+  const collections = managing
+    ? [
+        ...new Set(
+          Object.values(items)
+            .map((r) => r.collection)
+            .filter(Boolean),
+        ),
+      ]
+    : [];
   const size = (t) => t.versions.reduce((s, v) => s + (v.size || 0), 0);
   const options = {
     stage: "Set status",
@@ -202,217 +238,256 @@ export default function Organizer({
     }
   }
   return (
-    <section className="studio-pane">
+    <section className="studio-pane track-index" aria-label="Tracks">
       <div className="studio-head">
-        <h1>Library</h1>
-        <small>
-          {usage.versions} {usage.versions === 1 ? "version" : "versions"}
-          {guest && !usage.bytes
-            ? " · Demo library"
-            : " · " + audioSize(usage.bytes) + (guest ? " added this visit" : " of audio")}
-        </small>
-      </div>
-      <div className="studio-tools">
-        <input
-          type="search"
-          aria-label="Search library"
-          placeholder="Track, project, tag, BPM, key or collaborator"
-          value={query}
-          onChange={(e) => {
-            select([]);
-            setQuery(e.target.value);
-          }}
-        />
-        <select
-          aria-label="Collection"
-          value={filter}
-          onChange={(e) => {
-            select([]);
-            setFilter(e.target.value);
-          }}
-        >
-          <option value="">All collections</option>
-          {collections.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Library view"
-          value={bin}
-          onChange={(e) => {
-            show(e.target.value);
-            select([]);
-          }}
-        >
-          <option value="">Tracks</option>
-          <option value="archive">Archive</option>
-          <option value="trash">Trash</option>
-        </select>
-      </div>
-      <details>
-        <summary>
-          Storage &amp; recovery · {usage.duplicates.length} possible duplicate
-          groups
-        </summary>
-        <p>
-          Archive and trash hide tracks from this library view only. Audio stays
-          in its project and existing links remain active. Restore anytime here.{" "}
-          {guest
-            ? "Guest edits reset on reload."
-            : "Organization, status and collections stay on this device."}
-        </p>
-        {usage.duplicates.map((g) => (
-          <p key={g[0].id}>
-            Similar files · {g.map((v) => v.filename).join(", ")}
-          </p>
-        ))}
-        <p>
-          Back up selected tracks for a ZIP of every mix, notes and
-          library.json. Import the JSON to restore organization for matching
-          tracks. Keep this file private.
-        </p>
-        <label>
-          Restore organization{" "}
-          <input
-            type="file"
-            accept=".json"
-            onChange={async (e) => {
-              const f = e.target.files[0];
-              if (!f) return;
-              try {
-                if (f.size > 5000000) throw Error("Choose a smaller file.");
-                const restored = restoreIndex(
-                  JSON.parse(await f.text()),
-                  tracks,
-                );
-                update({ ...items, ...restored });
-                setUndo(items);
-                say("Restored " + Object.keys(restored).length + " tracks.");
-              } catch (err) {
-                say("Could not restore. Check your library.json file.");
-              }
+        {searching ? (
+          <h2>Tracks</h2>
+        ) : (
+          <button
+            className="track-disclosure"
+            aria-expanded={expanded}
+            disabled={busy}
+            onClick={() => {
+              if (expanded) finish();
+              expand(!expanded);
             }}
-          />
-        </label>
-      </details>
-      <form onSubmit={apply}>
-        <fieldset className="studio-tools" disabled={busy}>
-          <label>
-            <input
-              type="checkbox"
-              checked={!!list.length && chosen.length === list.length}
-              onChange={(e) =>
-                select(e.target.checked ? list.map((t) => t.id) : [])
-              }
-            />{" "}
-            {chosen.length
-              ? chosen.length + " of " + list.length + " selected"
-              : "Select all (" + list.length + ")"}
-          </label>
-          <select
-            aria-label="Bulk action"
-            value={action}
-            onChange={(e) => act(e.target.value)}
           >
-            {Object.entries(options).map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          {action === "stage" ? (
-            <select aria-label="Status" name="value">
-              {stages.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          ) : action === "move" ? (
-            <select name="value" aria-label="Destination" required>
-              {groups
-                .filter((g) => g.id !== "unfiled")
-                .map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-            </select>
-          ) : ["tag", "collection", "people", "genre"].includes(action) ? (
-            <input
-              name="value"
-              key={action}
-              required={action === "tag"}
-              maxLength={80}
-              aria-label={options[action]}
-              placeholder={
-                action === "collection"
-                  ? "New or existing collection"
-                  : options[action]
-              }
-              list={action === "collection" ? "collections" : undefined}
-            />
-          ) : null}
-          <datalist id="collections">
-            {collections.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </datalist>
-          <button className="soft-btn" disabled={!chosen.length}>
-            {busy ? "Working…" : "Apply"}
+            All tracks <Glyph name="expand" size={16} />
           </button>
-          {share && (
-            <button
-              type="button"
-              className="text-link"
-              disabled={!chosen.length}
-              onClick={() => share(chosen)}
-            >
-              Share selection
-            </button>
-          )}
-        </fieldset>
-      </form>
-      <div role="status">
-        {status}{" "}
-        {undo && (
+        )}
+        {expanded && (
           <button
             className="text-link"
+            disabled={busy}
+            aria-pressed={managing}
             onClick={() => {
-              update(undo);
-              setUndo(null);
-              say("Undone.");
+              if (managing) finish();
+              else {
+                expand(true);
+                manage(true);
+              }
             }}
           >
-            Undo
+            {managing ? "Done" : "Manage tracks"}
           </button>
         )}
       </div>
-      {!list.length && <p>No tracks in this view.</p>}
+      {managing && (
+        <>
+          <div className="studio-tools">
+            <select
+              aria-label="Collection"
+              value={filter}
+              onChange={(e) => {
+                select([]);
+                setFilter(e.target.value);
+              }}
+            >
+              <option value="">All collections</option>
+              {collections.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Track filter"
+              value={bin}
+              onChange={(e) => {
+                show(e.target.value);
+                select([]);
+              }}
+            >
+              <option value="">Tracks</option>
+              <option value="archive">Archive</option>
+              <option value="trash">Trash</option>
+            </select>
+          </div>
+          <details>
+            <summary>Storage &amp; recovery</summary>
+            <small>
+              {usage.versions} {usage.versions === 1 ? "version" : "versions"}
+              {guest && !usage.bytes
+                ? " · Demo library"
+                : " · " +
+                  audioSize(usage.bytes) +
+                  (guest ? " added this visit" : " of audio")}
+            </small>
+            <p>{usage.duplicates.length} possible duplicate groups</p>
+            <p>
+              Archive and trash hide tracks from this list only. Audio stays in
+              its project and existing links remain active. Restore anytime
+              here.{" "}
+              {guest
+                ? "Guest edits reset on reload."
+                : "Organization, status and collections stay on this device."}
+            </p>
+            {usage.duplicates.map((g) => (
+              <p key={g[0].id}>
+                Similar files · {g.map((v) => v.filename).join(", ")}
+              </p>
+            ))}
+            <p>
+              Back up selected tracks for a ZIP of every mix, notes and
+              library.json. Import the JSON to restore organization for matching
+              tracks. Keep this file private.
+            </p>
+            <label>
+              Restore organization{" "}
+              <input
+                type="file"
+                accept=".json"
+                onChange={async (e) => {
+                  const f = e.target.files[0];
+                  if (!f) return;
+                  try {
+                    if (f.size > 5000000) throw Error("Choose a smaller file.");
+                    const restored = restoreIndex(
+                      JSON.parse(await f.text()),
+                      tracks,
+                    );
+                    update({ ...items, ...restored });
+                    setUndo(items);
+                    say(
+                      "Restored " + Object.keys(restored).length + " tracks.",
+                    );
+                  } catch (err) {
+                    say("Could not restore. Check your library.json file.");
+                  }
+                }}
+              />
+            </label>
+          </details>
+          <form onSubmit={apply}>
+            <fieldset className="studio-tools" disabled={busy}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!list.length && chosen.length === list.length}
+                  onChange={(e) =>
+                    select(e.target.checked ? list.map((t) => t.id) : [])
+                  }
+                />{" "}
+                {chosen.length
+                  ? chosen.length + " of " + list.length + " selected"
+                  : "Select all (" + list.length + ")"}
+              </label>
+              {chosen.length > 0 && (
+                <>
+                  <select
+                    aria-label="Bulk action"
+                    value={action}
+                    onChange={(e) => act(e.target.value)}
+                  >
+                    {Object.entries(options).map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  {action === "stage" ? (
+                    <select aria-label="Status" name="value">
+                      {stages.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  ) : action === "move" ? (
+                    <select name="value" aria-label="Destination" required>
+                      {groups
+                        .filter((g) => g.id !== "unfiled")
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                    </select>
+                  ) : ["tag", "collection", "people", "genre"].includes(
+                      action,
+                    ) ? (
+                    <input
+                      name="value"
+                      key={action}
+                      required={action === "tag"}
+                      maxLength={80}
+                      aria-label={options[action]}
+                      placeholder={
+                        action === "collection"
+                          ? "New or existing collection"
+                          : options[action]
+                      }
+                      list={action === "collection" ? "collections" : undefined}
+                    />
+                  ) : null}
+                  <datalist id="collections">
+                    {collections.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </datalist>
+                  <button className="soft-btn" disabled={!chosen.length}>
+                    {busy ? "Working…" : "Apply"}
+                  </button>
+                  {share && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      disabled={!chosen.length}
+                      onClick={() => share(chosen)}
+                    >
+                      Share selection
+                    </button>
+                  )}
+                </>
+              )}
+            </fieldset>
+          </form>
+        </>
+      )}
+      {expanded && (
+        <div role="status">
+          {status}
+          {undo && " "}
+          {undo && (
+            <button
+              className="text-link"
+              onClick={() => {
+                update(undo);
+                setUndo(null);
+                say("Undone.");
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+      {expanded && !list.length && (
+        <p>{searching ? "No matching tracks." : "No tracks in this view."}</p>
+      )}
       {list.map((t) => {
         const v = takeOf(t),
           info = items[t.id] || {};
         return (
           <div key={t.id} className="studio-line">
-            <input
-              type="checkbox"
-              aria-label={"Select " + t.title}
-              checked={selected.includes(t.id)}
-              onChange={(e) =>
-                select(
-                  e.target.checked
-                    ? [...selected, t.id]
-                    : selected.filter((id) => id !== t.id),
-                )
-              }
-            />
-            <button onClick={() => visit(t, group(t))}>
+            {managing && (
+              <input
+                type="checkbox"
+                aria-label={"Select " + t.title}
+                checked={selected.includes(t.id)}
+                onChange={(e) =>
+                  select(
+                    e.target.checked
+                      ? [...selected, t.id]
+                      : selected.filter((id) => id !== t.id),
+                  )
+                }
+              />
+            )}
+            <button onClick={() => visit(t, projectFor.get(t.id))}>
               <b>{t.title}</b>
               <small>
                 {[
-                  group(t)?.name,
-                  info.collection,
-                  info.people,
-                  info.genre,
-                  t.tags,
+                  projectFor.get(t.id)?.name,
+                  ...(managing
+                    ? [info.collection, info.people, info.genre, t.tags]
+                    : []),
                   v?.bpm && v.bpm + " BPM",
                   v?.musical_key,
                 ]
@@ -420,9 +495,12 @@ export default function Organizer({
                   .join(" · ")}
               </small>
             </button>
-            <small>
-              {info.stage || stages[0]} · {guest && !size(t) ? "Demo" : audioSize(size(t))}
-            </small>
+            {managing && (
+              <small>
+                {info.stage || stages[0]} ·{" "}
+                {guest && !size(t) ? "Demo" : audioSize(size(t))}
+              </small>
+            )}
           </div>
         );
       })}

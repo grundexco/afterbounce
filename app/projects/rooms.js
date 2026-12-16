@@ -200,7 +200,10 @@ export function RoomList() {
       </header>
       {error && <p role="alert">{error}</p>}
       {!rooms.length && !error && (
-        <p>Choose Only this version on a track, or select a set in Library.</p>
+        <p>
+          Choose Only this version on a track, or use All tracks → Manage tracks
+          in Projects to share a selection.
+        </p>
       )}
       {rooms.map((r) => {
         const expired = r.expires > 0 && r.expires <= Date.now();

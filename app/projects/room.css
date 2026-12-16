@@ -171,7 +171,7 @@ html[data-mode="light"] .record-room {
 .sandbox-label {
   font-size: 0.9rem;
   color: var(--room-quiet);
-  margin: 0 0 clamp(1.25rem, 2.7vw, 2.75rem);
+  margin: 0 0 clamp(1.15rem, 2vw, 1.65rem);
   gap: 6px 14px;
   flex-wrap: wrap;
 }
@@ -808,13 +808,6 @@ html[data-mode] .project-dialog {
   .sandbox-label {
     font-size: 0.81rem;
     gap: 4px 12px;
-  }
-  .sandbox-label span {
-    order: 3;
-    width: 100%;
-  }
-  .sandbox-label a {
-    margin-left: 0;
   }
   .inside-project {
     display: block;

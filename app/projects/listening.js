@@ -194,7 +194,7 @@ export function Timeline({ track, mix, choose, change, compare }) {
     [busy, wait] = useState(false);
   return (
     <details className="mix-log">
-      <summary>Version timeline &amp; change log</summary>
+      <summary>Version history</summary>
       <ol>
         {track.versions.map((v) => {
           const note = track.versions
@@ -284,7 +284,6 @@ function LinkAlerts() {
   return (
     <section aria-label="Link activity">
       <div className="studio-head">
-        <b>Link activity</b>
         <a className="text-link" href="/settings/links">
           Manage links
         </a>
@@ -334,9 +333,9 @@ export function Activity({ tracks, groups, visit, tasks, toggle, guest }) {
     .sort((a, b) => b.at.localeCompare(a.at));
   const [only, set] = useState(false);
   return (
-    <div className="studio-pane">
+    <div className="studio-pane activity-list">
       <div className="studio-head">
-        <h1>Activity</h1>
+        <b>{only ? "Open tasks" : "Recent updates"}</b>
         <button
           className="soft-btn"
           aria-pressed={only}
@@ -345,7 +344,12 @@ export function Activity({ tracks, groups, visit, tasks, toggle, guest }) {
           {only ? "All activity" : "Revision tasks"}
         </button>
       </div>
-      {!guest && !only && <LinkAlerts />}
+      {!guest && !only && (
+        <details>
+          <summary>Link activity</summary>
+          <LinkAlerts />
+        </details>
+      )}
       {only && (
         <small>
           Marked feedback for your next version. Open a task and choose Add
@@ -353,7 +357,7 @@ export function Activity({ tracks, groups, visit, tasks, toggle, guest }) {
         </small>
       )}
       {!events.some((e) => !only || tasks.includes(e.c?.id)) && (
-        <p>No activity here yet.</p>
+        <p>{only ? "No open tasks." : "No activity here yet."}</p>
       )}
       {events
         .filter(

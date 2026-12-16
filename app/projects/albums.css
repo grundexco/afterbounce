@@ -43,12 +43,6 @@ html[data-mode="light"][data-theme="amber"] .record-room {
 .room-top {
   background: color-mix(in srgb, var(--room-face) 35%, transparent);
 }
-.project-titlebar > div small {
-  display: block;
-  margin-top: 0.6rem;
-  font-size: 0.95rem;
-  max-width: 48ch;
-}
 .project-titlebar .ink-btn {
   flex-shrink: 0;
 }
@@ -201,13 +195,6 @@ html[data-mode="light"][data-theme="amber"] .record-room {
   }
   .album-songs .row-title small {
     font-size: 0.78rem;
-  }
-  .project-titlebar {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .record-room .project-titlebar > div small {
-    font-size: 0.85rem;
   }
   .version-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));

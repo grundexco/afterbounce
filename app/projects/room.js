@@ -40,7 +40,7 @@ import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
 import "./albums.css";
 import Organizer, { useDevice } from "./organizer";
-import { matches } from "../../lib/studio-index.mjs";
+import { normalize } from "../../lib/studio-index.mjs";
 import "./studio.css";
 const MixComparison = dynamic(() => import("../mix-comparison"), {
   loading: () => <p role="status">Preparing comparison…</p>,
@@ -96,19 +96,19 @@ export default function ProjectRoom({
         : [...tasks, n.id],
     );
   }
-  const [view, viewAs] = useState("Projects");
   const [items, update, deviceWarning] = useDevice(
     account?.id && "afterbounce.organization." + account.id,
     {},
   );
-  function navigate(next) {
-    if (!canLeave()) return;
-    go("");
-    viewAs(next);
-  }
   function visit(t, group, version = latest(t), comment) {
-    if (!canLeave()) return;
-    viewAs("Projects");
+    if (!group || !version) return;
+    if (version.id !== mix?.id) {
+      if (!canLeave()) return;
+      dirty.current = false;
+    }
+    if (t.id === sampleTrackId) entrancePending.current = false;
+    close();
+    setQuery("");
     setProjectId(group.id);
     setDetails(true);
     choose(version, t, comment?.time, comment ? false : undefined);
@@ -321,21 +321,22 @@ export default function ProjectRoom({
             events.set(r.id, "Reply · " + t.title);
         }
       }
-    if (previousEvents.current && !guest && view !== "Activity") {
+    if (previousEvents.current && !guest && modal !== "activity") {
       const changes = [...events].filter(
         ([id, label]) => previousEvents.current.get(id) !== label,
       );
       if (changes.length) setNotice(changes.at(-1)[1] + " · See Activity");
     }
     previousEvents.current = events;
-  }, [data, view, guest]);
+  }, [data, modal, guest]);
   useEffect(() => {
-    if (guest || view !== "Activity") return;
+    if (guest || modal !== "activity") return;
+    refresh().catch(() => {});
     const timer = setInterval(() => {
       if (!document.hidden) refresh().catch(() => {});
     }, 15000);
     return () => clearInterval(timer);
-  }, [view, guest, refresh]);
+  }, [modal, guest, refresh]);
   const drop = useAudioDrop((list) => {
     if (!modal && !clip) startFiles(list);
   });
@@ -406,7 +407,6 @@ export default function ProjectRoom({
   function go(id) {
     if (!canLeave()) return;
     dirty.current = false;
-    viewAs("Projects");
     setProjectId(id);
     setDetails(false);
     setError("");
@@ -571,21 +571,10 @@ export default function ProjectRoom({
     ) : (
       <Artwork seed={p.id} demo={p.id === sampleProjectId} />
     );
-  const available = useMemo(
-    () =>
-      !query.trim()
-        ? groups
-        : groups.filter(
-            (p) =>
-              p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
-              tracks.some(
-                (t) =>
-                  p.track_ids.includes(t.id) &&
-                  matches(t, p, items[t.id], query),
-              ),
-          ),
-    [tracks, groups, items, query],
-  );
+  const search = normalize(query);
+  const available = search
+    ? groups.filter((p) => normalize(p.name).includes(search))
+    : groups;
   return (
     <div className="record-room" {...drop.handlers}>
       <audio {...deck.props} />
@@ -606,101 +595,73 @@ export default function ProjectRoom({
               </button>
             )}
           </div>
-          {guest ? (
-            <div>
+          <div className="workspace-actions">
+            {data && (
               <button
-                className="reset-link"
-                onClick={() => {
-                  if (
-                    confirm(
-                      "Reset guest projects and remove all temporary files and comments?",
-                    )
-                  )
-                    location.reload();
-                }}
+                className="activity-trigger"
+                aria-haspopup="dialog"
+                aria-label="Activity"
+                title="Activity and revision tasks"
+                onClick={() => setModal("activity")}
               >
-                Reset
+                <Glyph name="bell" size={21} />
               </button>
-              <a className="ink-btn" href="/login">
-                Sign in
-              </a>
-            </div>
-          ) : (
-            <AccountMenu
-              account={account}
-              name={artistName || account.displayName || "Artist"}
-              photo={photo}
-              onPreferences={(e) => {
-                if (
-                  (deck.playing || deck.loading) &&
-                  !e.ctrlKey &&
-                  !e.metaKey
-                ) {
-                  e.preventDefault();
-                  settings(e.currentTarget.getAttribute("href"));
-                  setModal("preferences");
-                }
-              }}
-              quickSignOut
-              allowSignOut={canLeave}
-              onSignedOut={() => deck.pause()}
-            />
-          )}
+            )}
+            {guest ? (
+              <>
+                <button
+                  className="reset-link"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Reset guest projects and remove all temporary files and comments?",
+                      )
+                    )
+                      location.reload();
+                  }}
+                >
+                  Reset
+                </button>
+                <a className="ink-btn" href="/login">
+                  Sign in
+                </a>
+              </>
+            ) : (
+              <AccountMenu
+                account={account}
+                name={artistName || account.displayName || "Artist"}
+                photo={photo}
+                onPreferences={(e) => {
+                  if (
+                    (deck.playing || deck.loading) &&
+                    !e.ctrlKey &&
+                    !e.metaKey
+                  ) {
+                    e.preventDefault();
+                    settings(e.currentTarget.getAttribute("href"));
+                    setModal("preferences");
+                  }
+                }}
+                quickSignOut
+                allowSignOut={canLeave}
+                onSignedOut={() => deck.pause()}
+              />
+            )}
+          </div>
         </header>
         <main className="room-main">
           {guest && (
             <div className="sandbox-label">
-              <b>Guest workspace</b>
-              <span>Files and comments reset on reload or exit.</span>{" "}
-              <a href="/login?mode=register">Create an account ↗</a>
+              <span>
+                <b>
+                  Guest<span className="wide-only"> workspace</span>
+                </b>{" "}
+                · Resets on reload
+              </span>
+              <a href="/login?mode=register">Create account ↗</a>
             </div>
           )}
-          {data && (
-            <nav aria-label="Workspace" className="studio-nav">
-              {["Projects", "Library", "Activity"].map((v) => (
-                <button
-                  key={v}
-                  aria-current={view === v ? "page" : undefined}
-                  onClick={() => navigate(v)}
-                >
-                  {v}
-                </button>
-              ))}
-            </nav>
-          )}
           {deviceWarning && <p role="alert">{deviceWarning}</p>}
-          {view === "Activity" && (
-            <Activity {...{ tracks, groups, visit, tasks, toggle, guest }} />
-          )}
-          {view === "Library" && (
-            <Organizer
-              share={
-                guest
-                  ? undefined
-                  : (list) => {
-                      selectPicks(
-                        list.map((t) => ({
-                          title: t.title,
-                          version: takeOf(t),
-                        })),
-                      );
-                      setModal("pack");
-                    }
-              }
-              {...{
-                tracks,
-                groups,
-                items,
-                update,
-                api,
-                query,
-                setQuery,
-                guest,
-                visit,
-              }}
-              reload={refresh}
-            />
-          )}
           {uploading && <p role="status">Starting your project…</p>}
           {errorText && (
             <p className="room-alert" role="alert">
@@ -716,39 +677,32 @@ export default function ProjectRoom({
               </button>
             </p>
           )}
-          {data && !project && view === "Projects" && (
+          {data && !project && (
             <section className="library-grid">
               <div className="project-titlebar">
-                <div>
-                  <h1>Projects</h1>
-                  <small>
-                    {demo
-                      ? "Open an album to listen, compare versions or make a video."
-                      : "Drop audio to create a project, or start with an empty one."}
-                  </small>
-                </div>
+                <h1>Projects</h1>
+                {groups.length > 0 && (
+                  <label className="project-search">
+                    <Glyph name="search" size={18} />
+                    <input
+                      className="find-project"
+                      type="search"
+                      placeholder="Search projects or tracks"
+                      aria-label="Search projects or tracks"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                )}
                 <button className="ink-btn" onClick={() => setModal("new")}>
                   + New project
                 </button>
               </div>
-              {groups.length > 0 && (
-                <input
-                  className="find-project"
-                  type="search"
-                  placeholder="Search projects, tracks, BPM, key or people"
-                  aria-label="Search projects or tracks"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              )}
               {!groups.length && (
                 <div className="new-start">
                   <Artwork seed="new-record" />
                   <h2>Start your first project</h2>
-                  <p>Drop audio anywhere or choose a name to get started.</p>
-                  <button className="ink-btn" onClick={() => setModal("new")}>
-                    Create project
-                  </button>
+                  <p>Drop audio here or choose New project above.</p>
                 </div>
               )}
               <div className="project-covers">
@@ -767,7 +721,36 @@ export default function ProjectRoom({
                   </button>
                 ))}
               </div>
-              {!!query && !available.length && <p>No matching projects.</p>}
+              {tracks.length > 0 ? (
+                <Organizer
+                  share={
+                    guest
+                      ? undefined
+                      : (list) => {
+                          selectPicks(
+                            list.map((t) => ({
+                              title: t.title,
+                              version: takeOf(t),
+                            })),
+                          );
+                          setModal("pack");
+                        }
+                  }
+                  {...{
+                    tracks,
+                    groups,
+                    items,
+                    update,
+                    api,
+                    query,
+                    guest,
+                    visit,
+                  }}
+                  reload={refresh}
+                />
+              ) : search && !available.length ? (
+                <p>No matching projects.</p>
+              ) : null}
             </section>
           )}
           {project && (
@@ -1043,13 +1026,20 @@ export default function ProjectRoom({
                         />
                       </div>
                     </div>
-                    <RangeTools
-                      {...{ mix, deck, loop, setLoop, zoom, setZoom }}
-                    />
-                    <Timeline
-                      key={mix.id}
-                      {...{ track, mix, choose, change }}
-                    />
+                    <div className="mix-extras" key={mix.id}>
+                      <details
+                        className="mix-log"
+                        open={loop?.id === mix.id || zoom > 1}
+                      >
+                        <summary>
+                          {loop?.enabled ? "Looping" : "Loop & zoom"}
+                        </summary>
+                        <RangeTools
+                          {...{ mix, deck, loop, setLoop, zoom, setZoom }}
+                        />
+                      </details>
+                      <Timeline {...{ track, mix, choose, change }} />
+                    </div>
                     {mix.change_note && (
                       <p className="change-detail">{mix.change_note}</p>
                     )}
@@ -1237,7 +1227,11 @@ export default function ProjectRoom({
             This version is unavailable. Dismiss
           </button>
         )}
-        {modal === "pack" ? (
+        {modal === "activity" ? (
+          <Dialog title="Activity" onClose={close}>
+            <Activity {...{ tracks, groups, visit, tasks, toggle, guest }} />
+          </Dialog>
+        ) : modal === "pack" ? (
           <Dialog title="Share selection" onClose={close}>
             <CreateRoom picks={picks} artist={artist} />
           </Dialog>
