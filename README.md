@@ -1,67 +1,76 @@
 # Afterbounce
 
-[Open Afterbounce](https://afterbounce.vercel.app/) · [Try the demo workspace](https://afterbounce.vercel.app/demo/listen) · [Try the video editor](https://afterbounce.vercel.app/demo/listen?clip=1)
+**Every version, from first loop to final bounce.**
 
-Afterbounce keeps a song’s versions, timestamped feedback and social video clips together. Open **After Hours → Side Street** to hear four passes from melody through master. Choose **Drum arrangement** and **Final master** at 0:00 to compare the intros. Post a note and choose **Open as producer** to return to the same take and time.
+[Open the app](https://afterbounce.vercel.app/) · [Try the demo workspace](https://afterbounce.vercel.app/demo/listen) · [Try the visualizer](https://afterbounce.vercel.app/demo/listen?clip=1)
 
-The demo runs without an account. Files you add, comments and edits stay in the current page and reset on reload or exit. Download completed videos before leaving. Account projects start private. Sharing requires an explicit link or profile publication.
+![The demo workspace: one track, four versions, from melody to final master](docs/images/demo-workspace.png)
 
-The three demo projects include nine songs, 27 takes and fictional collaborators. Eight instrumental sketches are synthesized on demand from the scores in `lib/demo-catalog.mjs`. Run `node scripts/measure-demo-beats.mjs` after changing the arrangements to refresh their waveforms.
+Afterbounce is a web app for music producers. It keeps every version of a beat together, pins feedback to the exact second it's about, and lets you share a track with one link instead of a folder of exports.
 
-**Make a visualizer** opens the editor from any track. Choose a section, style and frame shape, then use **Export video**. Keep the tab visible. Video and audio stay on your device during encoding. The editor prefers MP4 with H.264 and AAC and shows WebM when needed. [Encoder licenses and source](public/video-licenses.txt).
+## Why I built it
 
-## Visualizer studies and earlier workflows
+I've been sending beats to artists and other producers for years, mostly as Dropbox links. Sending the link was never the hard part. The hard part was coming back to a song a week later and trying to work out which bounce someone meant when they texted "the drums are too loud."
 
-[Play the 19 looks in Round 3](https://afterbounce.vercel.app/lab?set=round3) or [open Round 2](https://afterbounce.vercel.app/lab?set=remix). The arrows stay in the selected collection. Each round saves its own votes and notes in this browser. Both use the latest artwork. Use **Browse all 84** to leave the sequence. The Lab reads 24 frequency bands from the existing audio analyzer. Hits trigger short animations, including the jump and landing in Save point. The CRT effects run in Canvas 2D with downsampled glow and channel separation. The [PixiJS CRT shader](https://github.com/pixijs/filters/blob/main/src/crt/crt.frag) was a visual reference.
+So I built the thing I wanted: one place per track that holds every version, notes that remember which mix and which moment they were left on, and a single link that always plays the latest mix.
 
-Flash memory uses [Black Ipod 5g by Bbatsell](https://commons.wikimedia.org/wiki/File:Black_Ipod_5g.jpg) under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). The device is cut out and its screen is replaced. Include that credit when sharing the export. Your screen image stays in the browser.
+## Try it in a minute
 
-[Open the visualizer with the artist’s final master](https://afterbounce.vercel.app/try/visualizer/demo). It opens a 20-second passage in the guest library on this device. The [four-mix listening room](https://afterbounce.vercel.app/demo/studio) stays listen-only.
+No account needed. Everything you do in the demo stays in your browser and resets when you reload.
 
-[Play 40 visual presets](https://afterbounce.vercel.app/lab?idea=45) on *Melody to master*. Start with [painting and record sleeves](https://afterbounce.vercel.app/lab?idea=65) or [games, screens and cameras](https://afterbounce.vercel.app/lab?idea=78). Each preset sets its own colors, lettering and motion. The arrows switch presets during playback and carry your track details and frame shape with you. **Browse all 84** opens the full collection. Mark **Keep**, **Maybe** or **Pass**. Votes and notes stay in this browser. **Export review** downloads a Markdown file with links back to the studies. The lab uses locally rendered previews and 20-second excerpts. It includes a [four-mix film](https://afterbounce.vercel.app/lab?idea=30), a [printable sleeve](https://afterbounce.vercel.app/lab?idea=42) and a [drawing instrument](https://afterbounce.vercel.app/lab?idea=43).
+1. Open the [demo workspace](https://afterbounce.vercel.app/demo/listen), then **After Hours → Side Street**.
+2. Click through **Melody → Bass & percussion → Drum arrangement → Final master**. Same track, four versions.
+3. Pause somewhere and leave a note. It's saved to that version at that time.
+4. Choose **Make a visualizer**, pick a few bars and a look, and export a short video.
 
-Try the poster editions on the same recording: [Flyer press](https://afterbounce.vercel.app/try/visualizer/demo?look=flyer), [Tube type](https://afterbounce.vercel.app/try/visualizer/demo?look=tube) and [Prism disc](https://afterbounce.vercel.app/try/visualizer/demo?look=disc). Choose **Highlight** and press Play to loop a four-second passage while you change styles in **Look**. The artwork stays visible alongside the active controls.
+## What it does
 
-New visualizers use a type composition matched to the selected style. **Text** sets one face for the title, artist credit, BPM and key. Choose Bricolage Grotesque, Manrope, Bodoni Moda Italic or Barlow Semi Condensed. Long names wrap or scale to fit. BPM and musical key can appear separately, even with the title switched off. Use the tempo stepper or type a decimal BPM. The musical key picker supports major and minor with enharmonic spellings. Values are saved with the video without changing the recording. Earlier saved posters keep their original layout until a font is chosen. Portrait compositions reserve space for social-app overlays. Preview and export use the same browser renderer. No rendering service or external font request is needed.
+**Versions stay together.** Upload a new mix and it becomes the current version. Earlier mixes, their notes and any videos made from them stay on the same track. You can mark the mix you want to keep with **Approve this mix**.
 
-The home player and guest projects use four level-matched 20-second openings in `public/opening/lab-audio/` and `samples/opening/`. The older library keeps its existing cues. The two public audio excerpts in `samples/` are the 0:16–0:36 passage of Michael Grund’s drum arrangement and final master. Matching melody and percussion excerpts for the lab live in `public/lab-audio/`. Font licenses are beside their font files in `app/fonts/titles/` and `app/fonts/worlds/`. The latter uses Fontsource Latin WOFF2 files with the SIL Open Font License 1.1 for eleven families and Apache 2.0 for Yellowtail and Permanent Marker. The original background sheets in `public/lab-art/` were created with OpenAI image generation. Canvas draws the moving elements and lettering locally.
+**Feedback lands on the beat.** A note stores the text, the playback time and the exact mix it was left on. When I open a note from an older mix, **Hear latest at** plays the same passage in the newest one, so I can check whether the change actually landed.
 
-A producer’s workspace for reviewing music as it changes. Share a listening room, collect feedback at a timestamp, compare two mixes at the same playback position, and turn a hook into a video. Built for Michael Grund’s MIS 325 project.
+**Compare without fooling yourself.** **Compare mixes** switches between two versions at the same playback position. **Match levels** turns down the louder one, so I'm less likely to pick a mix just because it's louder.
 
-## Try it
+**One link, private by default.** Account tracks and projects start private. Sharing only happens when you create a link, and you can turn it off. The link always opens the latest mix, so the artist never needs a new URL after a revision.
 
-Open the [earlier browser library](https://afterbounce.vercel.app/try) and add your own audio or try the drum arrangement from *Melody to master*. You can organize tracks, compare revisions, leave timestamped notes and save or export visualizers without signing in. Guest work lives in this browser. To keep a track in your account, open it and choose **Save track to account**. Check the destination and mix history, then choose **Copy to my library**. The copy starts private. Later edits to each copy stay separate. Clearing site data removes the browser copy.
+**A video for every beat.** I make a lot more music than I release. The visualizer turns a few bars of any version into a short clip for YouTube, TikTok or Instagram. Rendering happens in your browser.
 
-From the [Afterbounce homepage](https://afterbounce.vercel.app/), play the excerpt or open the sample project to compare two mixes and review a timestamped note. The sample workspace stores changes separately from the guest library. Use [Sign in](https://afterbounce.vercel.app/login) to open the producer workspace and share your own tracks.
+## How I approached it
 
-In the producer workspace, confirm your email after signup, choose your producer name, then upload a mix, try *Melody to master*, or open your library. Returning producers can click their name at the bottom left and choose **Getting started** to revisit the welcome. On phones, tap the avatar in the header. Account confirmation and password recovery emails come from `accounts@afterbounce.grundex.co`. Open the newest email on your preferred device and confirm the action. Use [password recovery](https://afterbounce.vercel.app/login?mode=recover) to request a fresh reset link. The guest workspace and shared listening rooms stay open without signup.
+I started from the apps I already use. [untitled] shaped how the workspace organizes unfinished music. Spotify shaped browsing and playback: you should be able to find a track and press play. SoundCloud's timestamped comments shaped the feedback. Dropbox shaped sharing: one link, nothing to install.
 
-In the producer library, choose **Add tracks → Use sample audio** to try the complete workflow. **Upload revision → Use sample revision** adds the second take. You can also upload your own audio. Each account starts with an empty private library.
+Some decisions that came out of building it:
 
-- Press play in the library track sheet to hear the latest mix. Open a timestamped note to cue its original recording. On a note from an earlier mix, choose **Hear latest at** to check the same passage in the revision without leaving the library. **Back to track sheet** returns to that note with the list expanded. If you resolved it, you return to the track title. Expand the mix count to see earlier versions and the approved recording.
-- On a track with two or more mixes, choose **Compare mixes**. Press Play and switch between **A** and **B** to hear the same passage in both recordings. With three or more versions, you can choose which recording plays on B. **Match levels** lowers the louder mix using the average signal level of each file. Close the comparison to return to your original mix, playhead and unfinished note.
-- Drop one or more audio files onto a project’s empty library or existing track list. Open a track to see its mix history, notes and saved visualizers.
-- If two tracks are ready and a third file can’t be read, choose **Add 2 ready tracks**. The queue lists what was saved to the project or library. Select a failed file to see the reason, retry its scan or remove it. You can add a corrected export in the same queue. **Done** returns you to the collection.
-- Open a project with two or more tracks and choose **Arrange tracks**. Move each track earlier or later, then choose **Save order**. New additions go to the end, and uploading a revision keeps the track in place. Select **Listening order** in the sort menu to return to the saved sequence.
-- On a track link with comments enabled, select **Reply** under a note or an earlier response. The conversation stays with the original version and time, even if you keep listening. Whole-track discussions stay off the timeline. The producer can resolve the thread and reopen it later. Anyone with the link can see replies. Guest names are self-reported. The demo workspace keeps these exchanges only until you reload or leave.
-- To send a project in its saved order, sign in, open the project and choose **Share project → Create link for anyone with it**. Anyone with the link can play the latest mixes, including tracks you add later. Reorder the project or upload a revision to update the listening room. Choose **Turn off link → Confirm turn off** to close it. Creating a new link gives you a different URL. In the earlier producer library, the buttons are **Create project link** and **Turn off project link**. On localhost the link works on this machine. Guest projects stay private.
-- In a project listening room, play or scrub to the passage you want to discuss and choose **Copy link to this moment**. The link opens with that exact mix and time cued. The recipient presses Play when ready. If a revision replaces the referenced mix, the room explains the change and lets the listener choose a current recording.
-- Open **Profile** from your name menu to choose a photo and banner. Preview the crop, then save. Public profiles show the saved artwork when published. Unpublishing closes both image URLs. Guests can save a profile on this device. A featured mix needs an active listening link.
-- In **Settings → Appearance**, choose Light, Dark, or System. Your accent palette and reduced-motion preference are separate. System follows your device as it changes.
-- Find tracks by title, tags, BPM, key or unresolved notes. Choose a sort order or select a tag. Returning from a mix or the visualizer restores your search in that tab.
-- Open **Needs review** to search feedback by its wording, author, mix or timestamp. Choosing a note cues its original recording and leaves playback paused. Select the timestamp to hear it. When a mix has no open notes, the conversation links to remaining feedback on the same track.
-- On **Upload revision**, use **What changed?** to tell listeners what to listen for in that mix. You can revise or clear the text under **Edit track details**. Switching mixes in the listening room also switches the handoff.
-- **Feedback addressed** optionally links one existing note to the revision during upload. In the listening room, **Open original note** cues the source recording at the listener’s timestamp. **Back to revision** returns to the mix that addressed it, even after a newer upload. The producer controls the note’s resolution separately.
-- Choose **Approve this mix** to mark the recording you want to keep. Uploading a revision leaves that decision in place. Listeners can use **Open approved mix** from the latest revision. The producer can move approval to another mix or remove it.
-- Share a track with a revocable link. Guests can listen and leave named notes without registering. Notes belong to the mix loaded in the player. Selecting its timestamp or waveform marker plays that moment. Opening the same room after a revision loads the latest mix.
-- Uploading a revision makes it current and preserves earlier mixes, comments and visualizers.
-- Open **Make visualizer**, select a hook, and choose a style, palette, frame, intensity and optional title. Drag the waveform handles, enter exact times or choose a length in seconds. When the source mix has a tempo, choose 1, 2, 4 or 8 four-beat bars within its duration. Select **Full mix** to audition beyond the hook. **Set hook at playhead** moves the whole phrase to that point, fitting it inside the recording.
-- To build a hook around feedback, select a note on the waveform or play its timestamp, then choose **Make visualizer from note**. The hook starts at the saved cue on that recording. A cue in the last half-second uses the final playable half-second, or the whole recording if shorter.
-- Save the visualizer, then choose **Export hook video**. Keep the tab visible while the browser records, then download the clip. A supported browser produces MP4 or WebM with the original hook audio. Reopen the recipe after uploading another revision to use the earlier audio and settings.
+- **Press play first.** The first interface I got from AI was more complicated than I wanted. I went back to what I actually do when someone sends me a beat, which is listen. That decided what goes on the landing page and what waits until you open a project.
+- **Try before signing up.** If I'm asking another producer to try something new, they should hear the difference between two versions and make a video before they make an account. That's why the guest workspace and demos exist.
+- **The visualizer moved up.** I planned it as a stretch goal behind the library and sharing. It ended up at the top of the landing page, because posting a few bars the night I make something is a real part of how I work.
+- **Pushing the AI on the details.** One visualizer look had a CRT screen I liked, but the line barely reacted to the music. I kept the look, described the specific problem, and reviewed each new version with audio playing until the trace followed the track.
+- **Comparing by time has a limit.** If I add four bars to the intro, the hook moves, so the same timestamp is no longer the same moment. That's the first thing on the backlog.
 
-## Development
+## How it's built
 
-Use Node 24 and npm. Local music import and the tests require FFmpeg and ffprobe on PATH.
+| Layer | What it uses |
+| --- | --- |
+| App | Next.js 16, React 19 |
+| Accounts, data, files | Supabase Auth, Postgres, private Storage |
+| Hosting | Vercel, deployed from `main` |
+| Audio and video | Web Audio and Canvas 2D for playback and visuals; [Mediabunny](public/video-licenses.txt) encodes MP4 (H.264 + AAC) in the browser, with WebM as a fallback |
+| Tests | `node:test`, plus browser and database checks in GitHub Actions |
+
+**How the data fits together.** A track has many versions (mixes). Each version has its own audio file, so a revision doesn't create a second copy of the song in search. A note stores its text, playback time and version ID. A listening link points at the track or project, not a file, which is why it can always serve the latest mix. Videos save their source version and timing, so reopening one after a revision still uses the original audio.
+
+### Course concepts in practice
+
+Afterbounce was built for MIS 325, *Building an Application with AI*, at Washington State University. These are the course concepts it uses and the choices they led to:
+
+- **Version control.** The code lives on GitHub. `main` is the production branch, and every push runs the test suite, the database migrations and permission checks against a local Supabase instance, signed-out browser flows and a sharing check in a disposable workspace. A scheduled job checks that the live site and sign-in are reachable.
+- **Deployment.** Vercel builds from the connected GitHub repository. Supabase keys are set as environment variables in Vercel, never committed; the server-only secret key is never exposed to the browser. Audio uploads go straight from the browser to Supabase Storage, because full mixes can exceed Vercel's request size limit.
+- **Databases and security.** Each table has row-level security, so a producer can only read their own rows. Changes go through guarded database functions instead of open writes. Audio sits in a private bucket and plays through short-lived signed URLs. Turning off a link blocks new requests right away.
+- **Building with AI.** I used AI assistants for the interface and the implementation (ChatGPT early on, then Codex and Claude). I set the direction, decided what stayed and what didn't, and checked the results by using the app and listening to it. The commit history and [REVIEW.md](REVIEW.md) show how that went.
+
+## Run it locally
+
+You need Node 24, npm, and FFmpeg with ffprobe on your `PATH`.
 
 ```sh
 npm ci
@@ -69,19 +78,24 @@ npm test
 npm run dev
 ```
 
-The local workspace opens at http://127.0.0.1:3250. Run `npm run preview:review -- 3276 --synthetic` for an isolated preview, then open [the product homepage](http://127.0.0.1:3276/welcome). Without hosted settings it uses SQLite and immutable audio copies in the operating system’s private Afterbounce data directory (on macOS, `~/Library/Application Support/Afterbounce`). Import provenance stays there too. The hosted app reads from a separate Supabase project. Existing private music is never migrated automatically. Import scans run in the browser. The title comes from supported file tags or the filename. The scanner reads tagged tempo, key and mood where available and estimates missing musical details from the signal. Producers can correct the suggestions before saving. Audio uploads support MP3, WAV, M4A, FLAC and OGG up to 50 MB and 10 minutes, subject to browser decoding support in hosted mode.
+The app opens at http://127.0.0.1:3250. Without Supabase settings it runs in local mode: data goes in SQLite and audio copies go in your OS app-data folder (`~/Library/Application Support/Afterbounce` on macOS).
 
-## Connect a hosted project
+To connect your own Supabase project and deploy to Vercel, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-1. Create a dedicated Supabase project. Apply the versioned SQL in [supabase/migrations](supabase/migrations) in filename order. The migration creates the library tables, owner-read policies, guarded mutations and the private `afterbounce-audio` bucket.
-2. Enable email/password authentication in Supabase. Configure the site URL and allow the production auth callback, including return paths for confirmation and recovery. After verifying your sending domain and enabling custom SMTP, install the [signup](supabase/templates/confirmation.html) and [recovery](supabase/templates/recovery.html) templates in Supabase Auth. Each link opens a confirmation page where a button redeems the one-time token. A mail preview can open the page without consuming it. Keep the team-only registration notice until both messages arrive at an external test address and their links work in a fresh browser. Then set AFTERBOUNCE_PUBLIC_EMAIL=1 in Vercel.
-3. Import the GitHub repository into Vercel as a Next.js project, with `main` as the production branch. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and server-only `SUPABASE_SECRET_KEY` in production. The placeholder file [.env.example](.env.example) names the settings. Store live credentials in the provider settings or inject them locally from a private credential store.
-4. Deploy after setting the variables. Subsequent commits to the connected production branch trigger builds. Open the production URL in a signed-out session, import audio in **/try**, reload it, then test registration, login, account upload, shared feedback and link revocation in separate browser sessions.
+## Known limitations
 
-In hosted mode, the browser sends audio directly to private Supabase Storage. The server verifies the producer before completing a revision. Playback uses time-limited signed URLs. Revoking a room blocks new requests immediately. An already issued audio URL can remain usable for up to ten minutes. The download toggle controls the explicit download action. Each new project-room playback request checks the active link, current project membership and latest mix. Its signed audio URL expires after 60 seconds. Audio already buffered by a browser can finish playing.
+- **Guest work is temporary.** The demo and guest projects reset when you reload, and guests can't create share links. Sign in to keep and share tracks. The older guest library at `/try` is the exception: it stays in your browser until you clear site data.
+- **Comparing by timestamp breaks when the arrangement changes.** If the intro gets longer, the same time is a different moment.
+- **Turning off a link isn't instant for audio already handed out.** A track link's audio URL can keep working for up to 10 minutes, and a project room's for up to 60 seconds. Audio already buffered can finish playing.
+- **Video export runs in the browser.** Keep the tab visible while it renders. You get MP4 or WebM depending on the browser.
+- **Uploads are capped** at 50 MB and 10 minutes per file.
+- **Not every flow was verified in production for this release.** Signed-out playback and version switching were checked on the live site. Signed-in access and shared links pass the automated checks against a local Supabase instance but weren't separately re-checked in production.
 
-## Verification and sources
+## More detail
 
-Run `npm test` and `npm run build`. Automated checks cover library and revision integrity, concurrent saves, guest-link boundaries, direct-upload retry, authentication helpers, renderer behavior and exact hook ranges. The IndexedDB regression uses a disposable Chromium profile. Set `AFTERBOUNCE_TEST_CHROME` to your Chromium executable if it is installed outside the standard paths. GitHub runs the checks on pushes and pull requests. [Design references](DESIGN.md) · [Independent reviews and production checks](REVIEW.md).
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): hosted setup, deployment and tests
+- [DESIGN.md](DESIGN.md): interface references and design decisions
+- [REVIEW.md](REVIEW.md): dated verification notes
+- [docs/FEATURES.md](docs/FEATURES.md): the full feature walkthrough, visualizer studies and asset credits
 
-Course references include [Kwon’s Git and GitHub walkthrough](https://wsu.instructure.com/courses/1886734/files/156805672), [Supabase and Vercel walkthrough, slides 25 and 36–43](https://wsu.instructure.com/courses/1886734/files/156864430), [revised guide](https://wsu.instructure.com/courses/1886734/files/156441279) and [Stage 2 form](https://wsu.instructure.com/courses/1886734/files/156441281).
+Made for MIS 325.
