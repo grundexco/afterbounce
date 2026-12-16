@@ -57,6 +57,8 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
     const at = Math.max(0, Number(t) || 0);
     if (el?.readyState && Number.isFinite(el.duration)) {
       const target = Math.min(at, el.duration);
+      // Dragging all the way to the end is a seek, not a request to skip.
+      if (target === el.duration && resume.current) pause();
       // WebKit can acknowledge a seek at HAVE_METADATA, then reset it to
       // zero when decoding the first frame. Verify the cue again at canplay.
       cue.current = el.readyState < 3 ? target : null;
