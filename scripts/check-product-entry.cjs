@@ -178,6 +178,21 @@ async function main() {
     await recovery.waitForFunction(() => document.querySelector(".landing audio").currentTime > 0.15);
     await recovery.getByRole("link", { name: /^Sign in/ }).click();
     await heading(recovery, "Welcome back").waitFor();
+    const password = recovery.getByLabel("Password", { exact: true });
+    await password.fill("temporary input");
+    assert.equal(await password.getAttribute("type"), "password");
+    await button(recovery, "Show password").click();
+    assert.equal(await password.getAttribute("type"), "text");
+    assert.equal(await password.getAttribute("autocomplete"), "current-password");
+    await button(recovery, "Hide password").press("Enter");
+    assert.equal(await password.getAttribute("type"), "password");
+    assert.equal(await password.inputValue(), "temporary input");
+    await button(recovery, "Show password").click();
+    await button(recovery, "Create an account").click();
+    assert.equal(await password.getAttribute("type"), "password");
+    assert.equal(await password.inputValue(), "");
+    await button(recovery, "Back to sign in").click();
+    assert.equal(await password.getAttribute("type"), "password");
     const blocked = await browser.newPage();
     await blocked.addInitScript(() => {
       IDBFactory.prototype.open = () => {

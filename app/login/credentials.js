@@ -34,9 +34,17 @@ export default function Credentials({
 }) {
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    setReady(true);
+    const mask = () => {
+      if (document.hidden) setVisible(false);
+    };
+    document.addEventListener("visibilitychange", mask);
+    return () => document.removeEventListener("visibilitychange", mask);
+  }, []);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState(
@@ -49,6 +57,7 @@ export default function Credentials({
   const view = views[mode];
   const usePassword = mode === "register" || mode === "signin";
   function switchMode(target) {
+    setVisible(false);
     setMode(target);
     setError("");
     setMessage("");
@@ -57,6 +66,7 @@ export default function Credentials({
     event.preventDefault();
     if (busy) return;
     const values = new FormData(event.currentTarget);
+    setVisible(false);
     setBusy(true);
     setError("");
     setMessage("");
@@ -160,26 +170,56 @@ export default function Credentials({
           />
         </label>
         {usePassword && (
-          <label>
-            <span id="password-label">Password</span>
-            <input
-              aria-labelledby="password-label"
-              disabled={!ready || busy}
-              type="password"
-              name="password"
-              required
-              minLength={mode === "register" ? 8 : undefined}
-              autoComplete={
-                mode === "register" ? "new-password" : "current-password"
-              }
-              aria-describedby={
-                mode === "register" ? "password-help" : undefined
-              }
-            />
+          <div className="auth-password">
+            <label htmlFor="login-password">Password</label>
+            <div className="auth-password-field">
+              <input
+                id="login-password"
+                disabled={!ready || busy}
+                type={mode === "signin" && visible ? "text" : "password"}
+                name="password"
+                required
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                minLength={mode === "register" ? 8 : undefined}
+                autoComplete={
+                  mode === "register" ? "new-password" : "current-password"
+                }
+                aria-describedby={
+                  mode === "register" ? "password-help" : undefined
+                }
+              />
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  disabled={!ready || busy}
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  aria-controls="login-password"
+                  onClick={() => setVisible((v) => !v)}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 12Q6 5 12 5t10 7q-4 7-10 7T2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {visible && <path d="M3 3l18 18" />}
+                  </svg>
+                  {visible ? "Hide" : "Show"}
+                </button>
+              )}
+            </div>
             {mode === "register" && (
               <small id="password-help">Use at least 8 characters.</small>
             )}
-          </label>
+          </div>
         )}
         <button className="auth-action" disabled={!ready || busy}>
           {busy ? "Please wait…" : view.action}
