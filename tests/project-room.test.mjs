@@ -14,7 +14,11 @@ test("four ordered public excerpts share a project, independent of new guest ses
   const sandbox = temporaryLibrary(true);
   const [track] = await sandbox.request("library");
   const projects = await sandbox.request("projects");
-  assert.deepEqual(projects[0].track_ids, [track.id]);
+  assert.equal(projects[0].track_ids[0], track.id);
+  assert.deepEqual(
+    projects.map((p) => p.track_ids.length),
+    [3, 2],
+  );
   assert.equal(track.versions.length, 4);
   assert.deepEqual(
     track.versions.map((m) => m.id).reverse(),
@@ -66,4 +70,41 @@ test("artist tags remain legible as part of the existing biography", () => {
   });
   assert.equal(composeBio(text, []), text);
   assert.deepEqual(artistBio("#Guitar"), { text: "#Guitar", tags: [] });
+});
+
+import { nextProjectName, titleFromFilename } from "../lib/project-titles.mjs";
+test("tracks get concise titles and new projects increment without collisions", () => {
+  assert.equal(
+    titleFromFilename("@producer 123bpm Club Type Beat - Night Drive.wav"),
+    "Night Drive",
+  );
+  assert.equal(titleFromFilename("Tape_Deck_101BPM.wav"), "Tape Deck");
+  assert.equal(
+    titleFromFilename("Acoustic - Live Take.wav"),
+    "Acoustic - Live Take",
+  );
+  assert.equal(nextProjectName([]), "New project");
+  assert.equal(
+    nextProjectName([{ name: "New project 1" }, { name: "New Project" }]),
+    "New project 2",
+  );
+});
+import { bounceSketch } from "../lib/demo-beats.mjs";
+test("each extra guest song has a distinct waveform matching its rendered audio", async () => {
+  const s = temporaryLibrary(true),
+    list = await s.request("library");
+  const scores = new Set();
+  for (const t of list.slice(1)) {
+    const v = t.versions[0];
+    assert.equal(v.peaks.length, 160);
+    const { bytes: data, peaks } = bounceSketch(v.sketch);
+    assert.equal(new TextDecoder().decode(data.slice(0, 4)), "RIFF");
+    assert.deepEqual(
+      peaks.map((n) => +n.toFixed(4)),
+      v.peaks,
+    );
+    scores.add(data.byteLength);
+  }
+  assert.equal(scores.size, 4);
+  s.release();
 });

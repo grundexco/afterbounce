@@ -5,6 +5,8 @@ import UploadForm from "../upload/upload-form";
 import { uploadHostedAudio } from "../../lib/hosted-upload";
 import { ProjectForm } from "../library/project-browser";
 import ProjectOrderEditor from "../library/project-order-editor";
+import { nextProjectName } from "../../lib/project-titles.mjs";
+import { EditDetails } from "./track-information";
 import { stamp } from "./store";
 
 function Sharing({ project, track, api, reload, close, deck, version }) {
@@ -203,6 +205,7 @@ export default function Actions({
   const [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
   const last = useRef(null);
+  const [activate, setActivate] = useState(true);
   const [text, setText] = useState(track?.title || "");
   const real = project && project.id !== "unfiled";
   const target = "tracks/" + track?.id;
@@ -249,6 +252,8 @@ export default function Actions({
       />
     );
   }
+  if (mode === "details")
+    return <EditDetails {...{ track, version, api, reload, close }} />;
   if (mode === "new" || mode === "rename")
     return (
       <Dialog
@@ -257,11 +262,7 @@ export default function Actions({
       >
         <ProjectForm
           initial={mode === "rename" ? project.name : ""}
-          suggested={
-            mode === "new"
-              ? "Untitled " + new Date().toLocaleDateString("sv-SE")
-              : ""
-          }
+          suggested={mode === "new" ? nextProjectName(folders) : ""}
           onSave={async (name) => {
             const saved = await api(
               mode === "new" ? "projects" : "projects/" + project.id,
@@ -285,7 +286,19 @@ export default function Actions({
     const revision = mode === "revision";
     return (
       <Dialog title={revision ? "Add a version" : "Add tracks"} onClose={stop}>
+        {revision && (
+          <label className="activate-take">
+            <input
+              type="checkbox"
+              checked={activate}
+              disabled={busy}
+              onChange={(e) => setActivate(e.target.checked)}
+            />{" "}
+            Make this the active version
+          </label>
+        )}
         <UploadForm
+          autoImport={!revision}
           guest={guest}
           track={revision ? track : null}
           feedbackVersions={revision ? track.versions : undefined}
@@ -301,12 +314,36 @@ export default function Actions({
                 ? await api("upload", "POST", form)
                 : (await uploadHostedAudio(form)).track;
               last.current = saved;
+              // An upload and a preference update are separate writes. Never
+              // invite a duplicate upload if only the second write fails.
+              if (revision) {
+                const previous =
+                  track.approved_version_id || track.current_version_id;
+                const desired = activate ? null : previous;
+                if (desired !== (track.approved_version_id || null)) {
+                  try {
+                    await api("tracks/" + track.id + "/approval", "PUT", {
+                      version_id: desired,
+                      expected_version_id: track.approved_version_id || null,
+                    });
+                  } catch {
+                    last.current.preferenceWarning = true;
+                  }
+                }
+              }
               await reload().catch((e) => setErr(e.message));
             } finally {
               setBusy(false);
             }
           }}
           onFinished={() => {
+            if (last.current?.preferenceWarning) {
+              setErr(
+                "Version uploaded. Check the active version in the track before sharing.",
+              );
+              last.current = null;
+              return;
+            }
             if (last.current)
               choose(
                 last.current.versions.find(
@@ -386,6 +423,8 @@ export default function Actions({
             Add {version.label} to queue
           </button>
           <button onClick={() => open("rename-track")}>Rename track</button>
+          <button onClick={() => open("details")}>Edit track details</button>
+          <button onClick={() => open("revision")}>Add a version</button>
           <button onClick={() => open("move")}>Move to project</button>
           {real && (
             <button onClick={() => open("remove")}>Remove from project</button>

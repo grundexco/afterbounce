@@ -1,5 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import SessionPerson from "../session-person";
+import { sessionStamp, storyIndex } from "../../lib/session-story.mjs";
 import { wholeMark, wholeNote, stamp } from "./store";
 
 export default function Comments({
@@ -170,6 +172,15 @@ export default function Comments({
                 </button>
               )}
               {n.resolved && <small>Resolved</small>}
+              <small className="when-note">
+                {new Date(n.created_at).toLocaleString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </small>
             </div>
             <p>{wholeNote(n) ? n.body.slice(wholeMark.length) : n.body}</p>
             {demo && !producer ? (
@@ -191,10 +202,10 @@ export default function Comments({
       })}
       {step && (
         <div className="artist-thread">
-          <b>{artist}</b>
+          <SessionPerson name={artist} />
           <p>{step.artist}</p>
           <div className="response-thread">
-            <b>{step.guest}</b>{" "}
+            <SessionPerson name={step.guest} />{" "}
             <button
               className="moment"
               onClick={() => {
@@ -204,8 +215,11 @@ export default function Comments({
             >
               {stamp(step.time)}
             </button>
+            <small className="when-note">
+              {sessionStamp(storyIndex(step.id), true)}
+            </small>
             <p>{step.idea}</p>
-            <b>{artist}</b>
+            <SessionPerson name={artist} />
             <p>{step.reply}</p>
             {next && (
               <button

@@ -93,6 +93,7 @@ export default function UploadForm({
   projectId,
   destination = "your library",
   onFinished,
+  autoImport = false,
 }) {
   const [items, dispatch] = useReducer(reduce, []);
   const [selected, setSelected] = useState(null),
@@ -343,6 +344,14 @@ export default function UploadForm({
     }
   }
 
+  // Direct project imports use the same validation and retry flow as full edits.
+  const attempted=useRef(new Set());
+  useEffect(()=>{
+    if(!autoImport||revision||busy||next||saving||!candidates.length||blocked.length||saveFailures)return;
+    if(candidates.some(item=>attempted.current.has(item.id))) return;
+    candidates.forEach(item=>attempted.current.add(item.id));
+    formElement.current?.requestSubmit();
+  },[autoImport,revision,busy,next,saving,candidates,blocked,saveFailures]);
   const needsAttention = blocked.length + saveFailures;
   const receipt = savedCount
     ? savedCount + (savedCount === 1 ? " track added to " : " tracks added to ") + destination + "."
@@ -358,6 +367,7 @@ export default function UploadForm({
 
   return (
     <form ref={formElement} className="audio-import" noValidate={batch} onSubmit={save}>
+      {autoImport&&<p className="import-context" role="status">{items.length>0?"Adding "+items.length+(items.length===1?" track":" separate tracks")+" to "+destination+".":"Each file becomes a separate track in "+destination+". You can rename it later."}</p>}
       {revision && (
         <p className="import-context">
           New revision of <strong>{track.title}</strong>
@@ -492,7 +502,7 @@ export default function UploadForm({
           ))}
         </ul>
       )}
-      {active && (
+      {active && (!autoImport || needsAttention || error) && (
         <div className="import-details" key={active.id}>
           {items.length > 1 && <h3>Details for {active.file.name}</h3>}
           {active.error && (

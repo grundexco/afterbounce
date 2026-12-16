@@ -7,6 +7,9 @@ import {
   entrance,
 } from "../../lib/sample-review.mjs";
 import { story } from "../../lib/session-story.mjs";
+import { PrivateNotes, musicalDetails, recorded } from "./track-information";
+import { nextProjectName } from "../../lib/project-titles.mjs";
+import { validateImport } from "../../lib/audio-scan";
 import { useDeck } from "../use-deck";
 import AccountMenu from "../account-menu";
 import { useWorkspacePhoto } from "../account/use-workspace-photo";
@@ -25,6 +28,7 @@ import Comments from "./comments";
 import Actions from "./actions";
 import ClipMaker from "./clip-maker";
 import "./room.css";
+import "./albums.css";
 
 const latest = (t) =>
   t?.versions.find(
@@ -59,12 +63,21 @@ export default function ProjectRoom({
   );
   const [data, setData] = useState(null);
   const [folders, tracks] = data || [[], []];
-  const [projectId, setProjectId] = useState(demo ? sampleProjectId : "");
+  const [projectId, setProjectId] = useState(
+    demo && initial.clip ? sampleProjectId : "",
+  );
   const [current, setCurrent] = useState(
-    demo ? { track: sampleTrackId, mix: initial.mix || story[0].id } : null,
+    demo && initial.clip
+      ? { track: sampleTrackId, mix: initial.mix || story[0].id }
+      : null,
   );
   const [modal, setModal] = useState(initial.create ? "new" : ""),
     [clip, setClip] = useState(!!initial.clip);
+  const [details, setDetails] = useState(!!initial.clip);
+  const privateNotes = useRef(new Map()),
+    entrancePending = useRef(demo && !initial.clip),
+    creating = useRef(false);
+  const [uploading, setUploading] = useState(false);
   const [files, setFiles] = useState([]),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -144,14 +157,20 @@ export default function ProjectRoom({
   const firstVersion = latest(first);
   useEffect(() => {
     if (!current && first && firstVersion)
-      setCurrent({ track: first.id, mix: firstVersion.id });
+      setCurrent({
+        track: first.id,
+        mix: firstVersion.id,
+      });
   }, [current, first, firstVersion]);
   const mix = track?.versions.find((m) => m.id === current.mix);
   const sample = track?.id === sampleTrackId;
   const step = story.find((m) => m.id === mix?.id);
-  const artist = sample
-    ? "Michelangelo"
-    : artistName || account?.displayName || "Guest";
+  const artist =
+    mix?.sketch != null
+      ? "AfterBounce"
+      : sample
+        ? "Michelangelo"
+        : artistName || account?.displayName || "Guest";
   const photo = useWorkspacePhoto(account?.id || null);
   const source = mix ? (guest ? mix.url : "/api/audio/" + mix.id + "?") : "";
   const deck = useDeck(
@@ -164,8 +183,40 @@ export default function ProjectRoom({
     if (!modal && !clip) startFiles(list);
   });
   const canLeave = () => !dirty.current || window.confirm(message);
-  function startFiles(list = []) {
-    if (!canLeave()) return;
+  async function startFiles(list = []) {
+    if (!canLeave() || creating.current) return;
+    if (list.length && !real) {
+      if (
+        !list.some((f) => {
+          try {
+            validateImport(f);
+            return true;
+          } catch {
+            return false;
+          }
+        })
+      ) {
+        setError("Drop a WAV, MP3, FLAC, M4A or OGG file up to 50 MB.");
+        return;
+      }
+      creating.current = true;
+      setUploading(true);
+      try {
+        const saved = await api("projects", "POST", {
+          name: nextProjectName(folders),
+        });
+        await refresh();
+        go(saved.id);
+        setFiles(list);
+        setModal("upload");
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        creating.current = false;
+        setUploading(false);
+      }
+      return;
+    }
     setFiles(list);
     setModal(real ? "upload" : "new");
   }
@@ -177,6 +228,7 @@ export default function ProjectRoom({
     if (!canLeave()) return;
     dirty.current = false;
     setProjectId(id);
+    setDetails(false);
     setError("");
     setSelected("");
     setShared(false);
@@ -184,7 +236,16 @@ export default function ProjectRoom({
     if (id) {
       const folder = groups.find((p) => p.id === id);
       const t = tracks.find((t) => t.id === folder?.track_ids[0]);
-      if (t && !folder.track_ids.includes(track?.id))
+      if (t?.id === sampleTrackId && entrancePending.current) {
+        entrancePending.current = false;
+        choose(
+          t.versions.find((v) => v.id === (initial.mix || story[0].id)) ||
+            latest(t),
+          t,
+          initial.at ?? entrance,
+          false,
+        );
+      } else if (t && !folder.track_ids.includes(track?.id))
         choose(latest(t), t, 0, false);
       else if (!t) {
         deck.pause();
@@ -209,13 +270,33 @@ export default function ProjectRoom({
       play ?? (deck.playing || deck.loading),
     );
     dirty.current = false;
-    setCurrent({ track: t.id, mix: v.id });
+    setCurrent({
+      track: t.id,
+      mix: v.id,
+    });
     setSelected("");
     setError("");
     if (!same && groups.some((f) => f.track_ids.includes(t.id))) {
       const folder = groups.find((f) => f.track_ids.includes(t.id));
       if (projectId && folder.id !== projectId) setProjectId(folder.id);
     }
+  }
+  function openTrack(t) {
+    if (t.id !== track?.id) choose(latest(t), t, 0, false);
+    setDetails(true);
+    requestAnimationFrame(() =>
+      document.querySelector(".song-heading")?.focus(),
+    );
+  }
+  function backToAlbum() {
+    if (!canLeave()) return;
+    dirty.current = false;
+    setDetails(false);
+    setProducer(false);
+    setSelected("");
+    requestAnimationFrame(() =>
+      document.querySelector(".room-row[data-active=true] .row-title")?.focus(),
+    );
   }
   function skip(direction, auto = false) {
     if (dirty.current && auto) return;
@@ -232,6 +313,7 @@ export default function ProjectRoom({
     }
     const order =
       groups.find((p) => p.track_ids.includes(track?.id))?.track_ids || [];
+    if (auto && order.length <= 1) return;
     const list =
       order.length > 1
         ? order
@@ -310,7 +392,7 @@ export default function ProjectRoom({
   return (
     <div className="record-room" {...drop.handlers}>
       <audio {...deck.props} />
-      <div hidden={!!(clip && mix)}>
+      <div className="room-work" hidden={!!(clip && mix)}>
         <header className="room-top">
           <div>
             <a href="/welcome" className="room-brand">
@@ -366,6 +448,7 @@ export default function ProjectRoom({
               <a href="/login?mode=register">Create an account ↗</a>
             </div>
           )}
+          {uploading && <p role="status">Starting your project…</p>}
           {errorText && (
             <p className="room-alert" role="alert">
               {errorText}{" "}
@@ -383,7 +466,16 @@ export default function ProjectRoom({
           {data && !project && (
             <section className="library-grid">
               <div className="project-titlebar">
-                <h1>{shared ? "Shared tracks" : "Projects"}</h1>
+                <div>
+                  <h1>{shared ? "Shared tracks" : "Projects"}</h1>
+                  {!shared && (
+                    <small>
+                      {demo
+                        ? "Open an album to listen, compare versions or make a video."
+                        : "Drop audio to create a project, or start with an empty one."}
+                    </small>
+                  )}
+                </div>
                 {shared ? (
                   <button className="soft-btn" onClick={() => setShared(false)}>
                     All projects
@@ -403,6 +495,7 @@ export default function ProjectRoom({
                         onClick={() => {
                           go(groups.find((p) => p.track_ids.includes(t.id)).id);
                           choose(latest(t), t, 0, false);
+                          setDetails(true);
                         }}
                       >
                         {t.title} →
@@ -452,11 +545,6 @@ export default function ProjectRoom({
                     ))}
                   </div>
                   {!!query && !available.length && <p>No matching projects.</p>}
-                  {groups.length > 0 && (
-                    <p className="drop-tip">
-                      Drop audio anywhere to start a project.
-                    </p>
-                  )}
                 </>
               )}
             </section>
@@ -498,10 +586,13 @@ export default function ProjectRoom({
                       )}
                     </h1>
                     <p>
-                      {artist} · {members.length}{" "}
+                      {project.id === sampleProjectId ||
+                      project.id === "demo-morning"
+                        ? "Demo project"
+                        : artist}{" "}
+                      · {members.length}{" "}
                       {members.length === 1 ? "track" : "tracks"}
                     </p>
-                    {sample && <small>Demo · 20-second excerpts</small>}
                   </div>
                 </div>
                 <div className="project-tools">
@@ -536,6 +627,15 @@ export default function ProjectRoom({
                     </button>
                   )}
                 </div>
+                {real && (
+                  <PrivateNotes
+                    key={project.id}
+                    label="Project"
+                    itemId={project.id}
+                    owner={account?.id}
+                    notes={privateNotes}
+                  />
+                )}
               </section>
               <div className="tracks-column">
                 {!members.length && (
@@ -547,62 +647,102 @@ export default function ProjectRoom({
                     </button>
                   </div>
                 )}
-                {members.map((t, i) => (
-                  <div
-                    key={t.id}
-                    className="room-row"
-                    data-active={t.id === track?.id}
-                  >
-                    <button
-                      onClick={() =>
-                        t.id === track?.id
-                          ? deck.toggle()
-                          : choose(latest(t), t, 0, true)
-                      }
-                      aria-label={
-                        (deck.playing && track?.id === t.id
-                          ? "Pause "
-                          : "Play ") + t.title
-                      }
-                      className="row-play"
-                    >
-                      <Glyph
-                        name={
-                          deck.playing && t.id === track?.id ? "pause" : "play"
-                        }
-                      />
-                    </button>
-                    <button
-                      className="row-title"
-                      onClick={() => choose(latest(t), t)}
-                    >
-                      <b>{t.title}</b>
-                      <small>
-                        {t.versions.length}{" "}
-                        {t.versions.length === 1 ? "version" : "versions"}
-                      </small>
-                    </button>
-                    <small>
-                      {clock(
-                        (track?.id === t.id ? mix : latest(t))?.duration || 0,
-                      )}
-                    </small>
-                    <button
-                      aria-label={"Options for " + t.title}
-                      className="row-more"
-                      onClick={() => {
-                        if (track?.id !== t.id) choose(latest(t), t, 0, false);
-                        setModal("more");
-                      }}
-                    >
-                      •••
-                    </button>
+                {members.length > 0 && (!details || !showing) && (
+                  <div className="album-songs">
+                    <h2>Tracks</h2>
+                    {members.map((t, i) => (
+                      <div
+                        key={t.id}
+                        className="room-row"
+                        data-active={t.id === track?.id}
+                      >
+                        <button
+                          onClick={() =>
+                            t.id === track?.id
+                              ? deck.toggle()
+                              : choose(latest(t), t, 0, true)
+                          }
+                          aria-label={
+                            (deck.playing && track?.id === t.id
+                              ? "Pause "
+                              : "Play ") + t.title
+                          }
+                          className="row-play"
+                        >
+                          <Glyph
+                            name={
+                              deck.playing && t.id === track?.id
+                                ? "pause"
+                                : "play"
+                            }
+                          />
+                        </button>
+                        <button
+                          className="row-title"
+                          onClick={() => openTrack(t)}
+                        >
+                          <b>{t.title}</b>
+                          <small>
+                            {musicalDetails(t, latest(t)) &&
+                              musicalDetails(t, latest(t)) + " · "}
+                            {t.versions.length}{" "}
+                            {t.versions.length === 1 ? "version" : "versions"}
+                          </small>
+                        </button>
+                        <small>
+                          {clock(
+                            (track?.id === t.id ? mix : latest(t))?.duration ||
+                              0,
+                          )}
+                        </small>
+                        <button
+                          aria-label={"Options for " + t.title}
+                          className="row-more"
+                          onClick={() => {
+                            if (track?.id !== t.id)
+                              choose(latest(t), t, 0, false);
+                            setModal("more");
+                          }}
+                        >
+                          •••
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ))}
-                {showing && (
+                )}
+                {showing && details && (
                   <>
+                    <button className="crumb" onClick={backToAlbum}>
+                      <Glyph name="back" size={16} />
+                      All tracks
+                    </button>
+                    <div className="song-titlebar">
+                      <h2 className="song-heading" tabIndex={-1}>
+                        {track.title}
+                      </h2>
+                      <button
+                        className="row-more"
+                        aria-label={"Options for " + track.title}
+                        onClick={() => setModal("more")}
+                      >
+                        •••
+                      </button>
+                    </div>
+                    <div className="song-details">
+                      <small>
+                        {musicalDetails(track, mix) || "No track details yet"}
+                      </small>
+                      <button
+                        className="text-link"
+                        onClick={() => setModal("details")}
+                      >
+                        Edit details
+                      </button>
+                    </div>
                     <div className="version-head">
-                      <h2>Versions</h2>
+                      <h3>
+                        Versions <small>· {track.versions.length}</small>
+                      </h3>
                       <button
                         className="text-link"
                         onClick={() => {
@@ -625,21 +765,22 @@ export default function ProjectRoom({
                           onClick={() => choose(v)}
                         >
                           <small>
-                            {v.day ||
-                              new Date(v.created_at).toLocaleDateString(
-                                "en-US",
-                                { month: "short", day: "numeric" },
-                              )}{" "}
-                            {track.approved_version_id === v.id
-                              ? "★"
+                            {(track.approved_version_id ||
+                              track.current_version_id) === v.id
+                              ? "Active"
                               : v.id === track.current_version_id
-                                ? "· Latest"
-                                : ""}
+                                ? "Latest"
+                                : "V" + (i + 1)}
                           </small>
                           <span>{v.label}</span>
                         </button>
                       ))}
                     </div>
+                    <small className="mix-date">
+                      Uploaded{" "}
+                      <time dateTime={mix.created_at}>{recorded(mix)}</time>
+                      {mix.id === track.current_version_id ? " · Latest" : ""}
+                    </small>
                     <div className="sound-print">
                       <div aria-hidden="true">
                         {mix.peaks.map((value, i, a) => (
@@ -686,35 +827,41 @@ export default function ProjectRoom({
                         <Glyph name="share" size={16} />
                         Share track
                       </button>
-                      <button
-                        className="soft-btn favorite"
-                        title="Choose the version that opens first in this project"
-                        aria-pressed={track.approved_version_id === mix.id}
-                        onClick={() =>
-                          change("tracks/" + track.id + "/approval", "PUT", {
-                            expected_version_id:
-                              track.approved_version_id || null,
-                            version_id:
-                              track.approved_version_id === mix.id
-                                ? null
-                                : mix.id,
-                          })
-                            .then(() =>
-                              setNotice(
-                                track.approved_version_id === mix.id
-                                  ? "Latest version opens first."
-                                  : "Starred version opens first in your project.",
-                              ),
-                            )
-                            .catch((e) => setError(e.message))
-                        }
-                      >
-                        <Glyph name="star" size={16} />
-                        {track.approved_version_id === mix.id
-                          ? "Starred"
-                          : "Star"}
-                      </button>
+                      {(track.approved_version_id ||
+                        track.current_version_id) === mix.id ? (
+                        <span className="active-label">✓ Active version</span>
+                      ) : (
+                        <button
+                          className="soft-btn favorite"
+                          title="Open this version first in your project"
+                          onClick={() =>
+                            change("tracks/" + track.id + "/approval", "PUT", {
+                              expected_version_id:
+                                track.approved_version_id || null,
+                              version_id:
+                                mix.id === track.current_version_id
+                                  ? null
+                                  : mix.id,
+                            })
+                              .then(() =>
+                                setNotice(
+                                  "Active in your project. General links still follow the latest upload.",
+                                ),
+                              )
+                              .catch((e) => setError(e.message))
+                          }
+                        >
+                          Make active
+                        </button>
+                      )}
                     </div>
+                    <PrivateNotes
+                      key={track.id}
+                      label="Track"
+                      itemId={track.id}
+                      owner={account?.id}
+                      notes={privateNotes}
+                    />
                     {recent.some((video) => video.trackId === track.id) && (
                       <section className="session-videos">
                         <h2>Recent videos</h2>
@@ -808,6 +955,7 @@ export default function ProjectRoom({
         )}
         {modal && (
           <Actions
+            key={modal}
             mode={modal}
             close={close}
             open={setModal}

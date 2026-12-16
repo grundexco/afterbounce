@@ -124,10 +124,13 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
       if (ref.current?.getAttribute("src")) failed();
     },
     onEnded: () => {
+      // Dragging to the right edge of a paused waveform also fires ended.
+      // Advance only after playback, never after a paused seek.
+      const wasPlaying = resume.current;
       resume.current = false;
       setPlaying(false);
       if (ref.current) setTime(ref.current.currentTime);
-      onEnd?.();
+      if (wasPlaying) onEnd?.();
     },
   };
   return {

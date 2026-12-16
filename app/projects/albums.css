@@ -1,0 +1,275 @@
+.record-room {
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(
+      ellipse at 76% -120px,
+      color-mix(in srgb, var(--room-accent) 11%, transparent),
+      transparent 58%
+    ),
+    var(--room-bg);
+}
+html[data-mode="light"][data-theme="fern"] .record-room {
+  --room-bg: #f3f6ef;
+  --room-line: #d1dbce;
+}
+html[data-mode="light"][data-theme="graphite"] .record-room {
+  --room-bg: #e9eef6;
+  --room-line: #c1ccde;
+  --room-face: #f9fbff;
+  --room-fg: #182238;
+  --room-quiet: #495571;
+}
+html[data-mode="light"][data-theme="amber"] .record-room {
+  --room-bg: #fbf0df;
+  --room-line: #e1c7a8;
+  --room-face: #fffaf1;
+  --room-fg: #392318;
+  --room-quiet: #714831;
+}
+.record-room:not(:has(.now-playing, .film-room)) {
+  padding-bottom: 0.8rem;
+}
+.room-work {
+  flex: 1;
+}
+.room-main {
+  margin-bottom: 1.5rem;
+}
+.room-credit {
+  margin: 1.5rem auto 0;
+  font-weight: 500;
+}
+.room-top {
+  background: color-mix(in srgb, var(--room-face) 35%, transparent);
+}
+.project-titlebar > div small {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+  max-width: 48ch;
+}
+.project-titlebar .ink-btn {
+  flex-shrink: 0;
+}
+.project-covers button {
+  position: relative;
+}
+.project-covers .project-art {
+  border-radius: 13px;
+  box-shadow: 0 12px 22px -12px #20140455;
+}
+.room-drop {
+  inset: clamp(14px, 8vw, 100px);
+  border-radius: 28px;
+  background: #122b2185;
+  backdrop-filter: blur(3px);
+  text-shadow: 0 2px 7px #000b;
+}
+.room-drop b {
+  font-size: clamp(1.55rem, 4vw, 3.2rem);
+}
+.room-drop:after {
+  inset: 12px;
+}
+.album-songs h2 {
+  margin: 0 0 1.2rem;
+  font-size: 1.45rem;
+}
+.album-songs .room-row {
+  padding-block: 1rem;
+}
+.album-songs .room-row:hover {
+  background: var(--room-tint);
+  border-radius: 12px;
+}
+.album-songs .row-title {
+  min-height: 48px;
+  align-content: center;
+}
+.album-songs .row-title:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.21em;
+}
+.tracks-column {
+  min-width: 0;
+}
+.song-titlebar,
+.song-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+.song-titlebar {
+  margin-top: 0.6rem;
+}
+.record-room .song-heading {
+  font-size: clamp(1.6rem, 3vw, 2.45rem);
+  letter-spacing: -0.05em;
+  line-height: 1.07;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.song-details .text-link {
+  font-size: 0.85rem;
+  flex: none;
+}
+.record-room .version-head {
+  margin: 1rem 0 0.35rem;
+}
+.version-head h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+.version-row {
+  gap: 5px;
+}
+.version-row button {
+  padding: 0.45rem 0.6rem;
+  min-height: 52px;
+  align-content: center;
+  gap: 3px;
+}
+.version-row span {
+  font-size: 0.84rem;
+}
+.version-row small {
+  font-size: 0.72rem;
+}
+.record-room .mix-date {
+  display: block;
+  font-size: 0.78rem;
+  margin-top: 0.6rem;
+}
+.active-label {
+  font-size: 0.87rem;
+  color: var(--room-accent);
+  font-weight: 640;
+}
+.work-notes {
+  margin: 1rem 0 1.4rem;
+  border-block: 1px solid var(--room-line);
+  padding-block: 0.65rem;
+}
+.work-notes summary {
+  cursor: pointer;
+  line-height: 2;
+  font-weight: 620;
+  font-size: 0.95rem;
+}
+.work-notes summary::marker {
+  color: var(--room-accent);
+}
+.work-notes label span {
+  font-size: 0.79rem;
+  color: var(--room-quiet);
+}
+.work-notes textarea {
+  margin-top: 0.45rem;
+  display: block;
+  font: inherit;
+  resize: vertical;
+  width: 100%;
+  border: 1px solid var(--room-line);
+  background: var(--room-face);
+  color: var(--room-fg);
+  padding: 0.8rem;
+  border-radius: 10px;
+}
+.details-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+.record-room .activate-take {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 1rem 0;
+}
+.activate-take input {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 640px) {
+  .album-songs .room-row {
+    padding: 0.6rem 0.4rem;
+    gap: 0.45rem;
+  }
+  .album-songs .row-title b {
+    font-size: 0.98rem;
+  }
+  .album-songs .row-title small {
+    font-size: 0.78rem;
+  }
+  .project-titlebar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .record-room .project-titlebar > div small {
+    font-size: 0.85rem;
+  }
+  .version-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room-drop span {
+    max-width: 80%;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .project-covers button {
+    animation: album-in 0.35s ease-out backwards;
+  }
+  .project-covers button:nth-child(2) {
+    animation-delay: 65ms;
+  }
+}
+@keyframes album-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.version-head h3 small {
+  display: inline;
+}
+@media (min-width: 761px) {
+  .inside-project {
+    grid-template-columns: minmax(225px, clamp(265px, 34svh, 370px)) minmax(
+        0,
+        1fr
+      );
+    gap: clamp(2.5rem, 5.5vw, 6rem);
+  }
+  .project-column {
+    position: static;
+  }
+  .project-tools {
+    margin-top: 0.85rem;
+  }
+  .project-tools .soft-btn {
+    font-size: 0.85rem;
+    padding: 0 0.67rem;
+  }
+  .project-byline h1 {
+    margin-top: 0.8rem;
+  }
+}
+.album-songs .room-row:last-child {
+  margin-bottom: 2rem;
+}
+
+.posted > div {
+  flex-wrap: wrap;
+}
+.record-room .when-note {
+  display: block;
+  font-size: 0.8rem;
+}
+.posted .when-note {
+  margin-left: auto;
+}
+.posted > div > b {
+  overflow-wrap: anywhere;
+}

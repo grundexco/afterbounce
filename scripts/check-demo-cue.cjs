@@ -80,6 +80,11 @@ async function check(browser, base, width, captures) {
     }, label);
     assert.equal(await p.evaluate(() => window.starts), expectedStarts);
   };
+  async function openSample() {
+    await p.getByRole("heading", {name:"Projects",exact:true}).waitFor();
+    await use(button(/After Hours/));
+    await use(button(/^Side Street/));
+  }
   try {
     await p.goto(base + "/");
     // Scrub immediately after a source swap. Check the media after decoding,
@@ -94,12 +99,14 @@ async function check(browser, base, width, captures) {
     }, selector);
     await atCue(".landing-player audio");
     await use(p.getByRole("link", { name: "Try the demo" }));
+    await openSample();
     await atCue(".record-room > audio");
     assert.equal(await p.evaluate(() => window.starts), 0);
     await p.goto(base + "/");
     await snap("home");
     await use(p.getByRole("link", { name: "Try the demo" }));
     await p.waitForURL(base + "/demo/listen");
+    await openSample();
     await parked("Melody");
     await snap("listener");
     assert.equal(await history().getByRole("button").count(), 4);
@@ -134,6 +141,7 @@ async function check(browser, base, width, captures) {
     await advance("percussion.mp3", first);
     await use(button("Pause"));
     await p.goto(base + "/demo/listen");
+    await openSample();
     const hashes = new Set();
     for (const label of ["Melody", "Percussion"]) {
       if (label === "Percussion")
@@ -198,6 +206,7 @@ async function check(browser, base, width, captures) {
     await use(button("Mark resolved"));
     await button("Reopen comment").waitFor();
     await p.reload();
+    await openSample();
     await parked("Melody");
     assert.equal(await p.getByText("The entire melody works").count(), 0);
     await use(history().getByRole("button", { name: /percussion/i }));

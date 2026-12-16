@@ -1,4 +1,11 @@
-import { story } from "../../lib/session-story.mjs";
+import waveforms from "../../lib/demo-peaks.json" with { type: "json" };
+import { sketches } from "../../lib/demo-beats.mjs";
+import {
+  story,
+  featureTitle,
+  demoAlbum,
+  sessionDate,
+} from "../../lib/session-story.mjs";
 import { sampleTrackId, sampleProjectId } from "../../lib/sample-review.mjs";
 import { scanAudioFile } from "../../lib/audio-scan.js";
 import { noteFields, uploadMetadata } from "../../lib/hosted-validation.mjs";
@@ -14,7 +21,7 @@ export function temporaryLibrary(withSample) {
     ? [
         {
           id: sampleProjectId,
-          name: "Melody to master",
+          name: demoAlbum,
           track_ids: [sampleTrackId],
         },
       ]
@@ -23,7 +30,8 @@ export function temporaryLibrary(withSample) {
     ? [
         {
           id: sampleTrackId,
-          title: "Melody to master",
+          title: featureTitle,
+          tags: "Instrumental, Demo",
           share_token: null,
           approved_version_id: null,
           current_version_id: story.at(-1).id,
@@ -35,14 +43,51 @@ export function temporaryLibrary(withSample) {
               visualizers: [],
               duration: 20,
               bpm: 61,
-              created_at:
-                "2026-12-" + ["07", "08", "10", "11"][i] + "T18:00:00Z",
+              created_at: sessionDate(i),
               filename: v.label + (i < 2 ? ".mp3" : ".wav"),
             }))
             .reverse(),
         },
       ]
     : [];
+  if (withSample) {
+    projects.push({
+      id: "demo-morning",
+      name: "Daylight Tapes",
+      track_ids: [],
+    });
+    sketches.forEach(({ title, tag, key, bpm }, i) => {
+      const id = "sketch-" + i,
+        version = id + "-take";
+      projects[i < 2 ? 0 : 1].track_ids.push(id);
+      tracks.push({
+        id,
+        title,
+        tags: tag,
+        share_token: null,
+        approved_version_id: null,
+        current_version_id: version,
+        versions: [
+          {
+            id: version,
+            track_id: id,
+            label: "First take",
+            sketch: i,
+            url: "/demo/audio/loop-" + i,
+            peaks: waveforms[i],
+            duration: (32 * 60) / bpm,
+            bpm,
+            musical_key: key,
+            created_at: sessionDate(i),
+            comments: [],
+            visualizers: [],
+            trim: 0.5,
+            filename: title + ".wav",
+          },
+        ],
+      });
+    });
+  }
   const uuid = () => crypto.randomUUID();
   const now = () => new Date().toISOString();
   const urls = new Set();
@@ -92,6 +137,7 @@ export function temporaryLibrary(withSample) {
         t = {
           id: uuid(),
           title: details.title,
+          tags: details.tags,
           versions: [],
           share_token: null,
           approved_version_id: null,
@@ -121,10 +167,19 @@ export function temporaryLibrary(withSample) {
     if (kind === "tracks") {
       const t = tracks.find((t) => t.id === id);
       if (sub === "approval") t.approved_version_id = data.version_id;
-      else t.title = data.title;
+      else {
+        if (typeof data.title === "string") t.title = data.title;
+        if (typeof data.tags === "string") t.tags = data.tags;
+      }
       return t;
     }
     const mixes = tracks.flatMap((t) => t.versions);
+    if (kind === "versions" && method === "PATCH") {
+      const v = mixes.find((m) => m.id === id);
+      for (const key of ["bpm", "musical_key"])
+        if (Object.hasOwn(data, key)) v[key] = data[key];
+      return v;
+    }
     if (kind === "versions" && sub === "comments") {
       const v = mixes.find((m) => m.id === id);
       const n = {

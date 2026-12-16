@@ -494,6 +494,7 @@ async function runLocal(origin, engine) {
     await button(page,"Create project").click();
     await button(page,"Add existing track").click();
     await page.getByRole("dialog").getByRole("button").last().click();
+    await page.locator(".room-row .row-title").first().click();
     await button(page,"Make a visualizer").waitFor();
     await button(page,"Whole track").click();
     await page.getByLabel("Leave a comment").fill("Whole track check");
@@ -501,6 +502,7 @@ async function runLocal(origin, engine) {
     await page.getByText("Whole track check",{exact:true}).waitFor();
     await page.reload();
     await page.getByRole("button",{name:/Session check/}).click();
+    await page.locator(".room-row .row-title").first().click();
     await page.getByText("Whole track check",{exact:true}).waitFor();
     for(const [control,route] of [["Share project","/listen/"],["Share track","/share/"]]){
       await button(page,control).click();
