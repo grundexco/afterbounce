@@ -45,7 +45,10 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
   function pause() {
     resume.current = false;
     generation.current++;
-    ref.current?.pause();
+    const el = ref.current;
+    if (el && !el.paused && !el.seeking && cue.current === null)
+      setTime(el.currentTime);
+    el?.pause();
     setPlaying(false);
     setLoading(false);
   }
@@ -53,11 +56,14 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
     const el = ref.current;
     const at = Math.max(0, Number(t) || 0);
     if (el?.readyState && Number.isFinite(el.duration)) {
-      el.currentTime = Math.min(at, el.duration);
-      cue.current = null;
+      const target = Math.min(at, el.duration);
+      // WebKit can acknowledge a seek at HAVE_METADATA, then reset it to
+      // zero when decoding the first frame. Verify the cue again at canplay.
+      cue.current = el.readyState < 3 ? target : null;
+      if (Math.abs(el.currentTime - target) > 0.001) el.currentTime = target;
     } else {
       cue.current = at;
-      if(el?.getAttribute("src"))el.currentTime=at;
+      if (el?.getAttribute("src")) el.currentTime = at;
     }
     setTime(at);
   }
@@ -90,15 +96,22 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
     // WebKit can stop at HAVE_METADATA while a paused source is loading.
     // Apply a scrub made during that gap even when canplay never fires.
     onLoadedMetadata: (e) => {
-      if(cue.current != null && Number.isFinite(e.currentTarget.duration))
-        seek(Math.min(cue.current,e.currentTarget.duration));
+      if (cue.current != null && Number.isFinite(e.currentTarget.duration))
+        seek(Math.min(cue.current, e.currentTarget.duration));
     },
     onCanPlay: (e) => {
       if (cue.current != null)
         seek(Math.min(cue.current, e.currentTarget.duration));
     },
     onTimeUpdate: (e) => {
-      if (cue.current === null) setTime(e.currentTarget.currentTime);
+      // WebKit can report a transient zero during a paused source change.
+      // Keep the explicit cue until the new source is actually playing.
+      if (
+        cue.current === null &&
+        !e.currentTarget.paused &&
+        !e.currentTarget.seeking
+      )
+        setTime(e.currentTarget.currentTime);
     },
     onPlaying: () => {
       setPlaying(true);
@@ -113,6 +126,7 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
     onEnded: () => {
       resume.current = false;
       setPlaying(false);
+      if (ref.current) setTime(ref.current.currentTime);
       onEnd?.();
     },
   };
@@ -129,7 +143,11 @@ export function useDeck(source, gain = 1, initial = 0, onEnd) {
     pause,
     seek,
     prepare,
-    position: () => cue.current ?? ref.current?.currentTime ?? 0,
+    position: () =>
+      cue.current ??
+      (ref.current && !ref.current.paused && !ref.current.seeking
+        ? ref.current.currentTime
+        : time),
     toggle: () => (resume.current ? pause() : play()),
   };
 }

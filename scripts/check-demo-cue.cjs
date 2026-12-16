@@ -82,6 +82,21 @@ async function check(browser, base, width, captures) {
   };
   try {
     await p.goto(base + "/");
+    // Scrub immediately after a source swap. Check the media after decoding,
+    // as a slider alone can look correct while WebKit resets audio to zero.
+    await use(button("Bass & percussion"));
+    await p.getByRole("slider", { name: "Sample position" }).fill("6.25");
+    const atCue = (selector) => p.waitForFunction((selector) => {
+      const a = document.querySelector(selector);
+      return a?.readyState >= 3 && a.paused && !a.seeking &&
+        Math.abs(a.currentTime - 6.25) < 0.04 &&
+        new URL(a.currentSrc).pathname.endsWith("/percussion.mp3");
+    }, selector);
+    await atCue(".landing-player audio");
+    await use(p.getByRole("link", { name: "Try the demo" }));
+    await atCue(".record-room > audio");
+    assert.equal(await p.evaluate(() => window.starts), 0);
+    await p.goto(base + "/");
     await snap("home");
     await use(p.getByRole("link", { name: "Try the demo" }));
     await p.waitForURL(base + "/demo/listen");

@@ -18,7 +18,10 @@ export async function GET(request, { params }) {
     "Accept-Ranges": "bytes",
     "Content-Disposition":
       'inline; filename="Melody-to-master-' + filename + '"',
-    "Cache-Control": "public, max-age=86400",
+    // A shared cache can serve a warmed 200 to the next Range probe.
+    // Let the browser reuse the media without caching a full body at the edge.
+    "Cache-Control": "private, max-age=86400",
+    "Vercel-CDN-Cache-Control": "no-store",
   });
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || "");
   if (!range || (!range[1] && !range[2]))
@@ -35,6 +38,5 @@ export async function GET(request, { params }) {
     });
   headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
   headers.set("Content-Length", String(end - start + 1));
-  headers.set("Cache-Control", "private, max-age=86400");
   return new Response(bytes.subarray(start, end + 1), { status: 206, headers });
 }

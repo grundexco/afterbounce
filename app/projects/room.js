@@ -138,6 +138,14 @@ export default function ProjectRoom({
     .map((id) => tracks.find((t) => t.id === id))
     .filter(Boolean);
   const track = tracks.find((t) => t.id === current?.track);
+  // Filing the first track changes membership after the request finishes.
+  // Select from the refreshed project so the previous folder cannot take focus.
+  const first = members[0];
+  const firstVersion = latest(first);
+  useEffect(() => {
+    if (!current && first && firstVersion)
+      setCurrent({ track: first.id, mix: firstVersion.id });
+  }, [current, first, firstVersion]);
   const mix = track?.versions.find((m) => m.id === current.mix);
   const sample = track?.id === sampleTrackId;
   const step = story.find((m) => m.id === mix?.id);

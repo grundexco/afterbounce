@@ -189,10 +189,15 @@ html[data-mode="light"] .record-room {
   color: var(--room-quiet);
   font-size: 0.78rem;
   line-height: 30px;
-  padding: 2rem 0 calc(135px + env(safe-area-inset-bottom));
+  margin-top: 2rem;
+  scroll-margin-bottom: calc(135px + env(safe-area-inset-bottom));
+}
+.record-room:not(:has(.film-room)) {
+  padding-bottom: calc(135px + env(safe-area-inset-bottom));
 }
 .film-room + .room-credit {
   padding: 0;
+  margin-top: 0;
   text-align: center;
 }
 .room-alert,
@@ -924,8 +929,8 @@ html[data-mode] .project-dialog {
     width: 38px;
     min-height: 38px;
   }
-  .room-credit {
-    padding-bottom: 115px;
+  .record-room:not(:has(.film-room)) {
+    padding-bottom: calc(115px + env(safe-area-inset-bottom));
   }
   .project-covers {
     gap: 1.6rem 1rem;

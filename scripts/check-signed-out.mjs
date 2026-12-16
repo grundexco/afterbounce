@@ -97,6 +97,7 @@ for (const path of ["/api/library", "/api/projects"]) {
 for (const mix of ["original", "revision"]) {
   const response = await get("/demo/audio/" + mix);
   assert.equal(response.headers.get("content-type")?.split(";")[0], "audio/wav");
+  assert.match(response.headers.get("cache-control") || "", /private|no-store/, "A full WAV must not mask later range probes in a shared cache");
   const wav = Buffer.from(await response.arrayBuffer());
   assert.equal(wav.toString("ascii", 0, 4), "RIFF");
   assert.equal(wav.toString("ascii", 8, 12), "WAVE");

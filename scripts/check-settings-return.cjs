@@ -46,7 +46,7 @@ async function checkSettingsReturn(page, origin) {
 
   await visitAppearance(page);
   await page.getByRole("radio", { name: "Graphite", exact: true }).check();
-  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.getByRole("link", { name: "Privacy", exact: true }).click();
   await page.getByRole("link", { name: /Back to project/i }).click();
   await page.getByRole("heading", { name: projectName, exact: true }).waitFor();
   assert.equal(params(page).get("project"), projectId);
