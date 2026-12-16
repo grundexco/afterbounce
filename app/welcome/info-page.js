@@ -56,11 +56,11 @@ const pages = {
     items: [
       [
         "From the producer’s chair",
-        "I built Afterbounce after a few years of producing music independently. Some days I’d finish a beat, open a video editor to make a post and lose the rest of the evening.",
+        "I built Afterbounce after a few years of producing music independently. I wanted to share music regularly without opening a video editor after every session.",
       ],
       [
         "The part I wanted to keep",
-        "I liked sending a rough version to a friend and hearing where they thought the drums should come in. A week later, I had to dig through messages to remember which bounce they meant.",
+        "A friend hears a rough mix and knows exactly where the drums should come in. A week and three bounces later, which version were they listening to? I wanted to keep that moment easy to find.",
       ],
       [
         "More time for the next idea",

@@ -94,7 +94,7 @@ export default function StoryPlayer() {
               onChange={(e) => player.seek(+e.target.value)}
             />
           </div>
-          <audio {...player.props} />
+          <audio {...player.props} muted={!volume} />
         </div>
         <div className="sample-level">
           <button
