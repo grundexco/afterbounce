@@ -56,12 +56,12 @@ await invalidRecovery.body?.cancel();
 for (const path of ["/", "/welcome"]) {
   const home = await markup(path);
   assert.match(home, /<h1[^>]*>One link/);
-  assert.match(home, /href="\/demo\/workspace"/);
+  assert.match(home, /href="\/demo\/listen"/);
   assert.match(home, /href="\/login"/);
   assert.match(home, /<button\b(?=[^>]*\bdisabled\b)(?=[^>]*aria-label="Play sample")[^>]*>/);
   assert.doesNotMatch(home, /Add tracks<\/button>/);
   assert.match(home, /Made for MIS325/);
-  if (process.env.AFTERBOUNCE_DEMO_LINK) assert.match(home, /href="\/demo\/studio"/);
+  assert.match(home, /href="\/try\/projects"/);
 }
 const library = await markup("/try");
 assert.match(library, /<button\b[^>]*>Guest library<\/button>/i);

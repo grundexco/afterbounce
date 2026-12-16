@@ -1,78 +1,94 @@
 import { isHostedMode } from "../../lib/supabase/config.js";
-import { demoListeningPath } from "../../lib/demo-listening.js";
-import SamplePlayer from "./sample-player";
+import StoryPlayer from "./story-player";
+import Pressing from "./pressing";
 import "./landing.css";
+import "./release.css";
 
 export default function Landing({ signedIn = false, returnTo = "/" }) {
-  const hosted = isHostedMode();
-  const room = demoListeningPath();
+  const app =
+    signedIn || !isHostedMode()
+      ? "/"
+      : returnTo === "/"
+        ? "/login"
+        : "/login?next=" + encodeURIComponent(returnTo);
   return (
-    <div className="landing">
+    <div className="landing record-shop">
       <header className="landing-header">
-        <a href="/welcome" className="landing-brand" aria-label="Afterbounce home">
+        <a
+          href="/welcome"
+          className="landing-brand"
+          aria-label="Afterbounce home"
+        >
           afterbounce<span>.</span>
         </a>
-        {signedIn || !hosted ? (
-          <a href={signedIn ? "/" : "/?view=all"}>
-            Open library <span aria-hidden="true">↗</span>
+        <nav aria-label="Main">
+          <a href="#the-session">How it works</a>
+          <a className="landing-signin" href={app}>
+            {signedIn ? "Open projects" : "Enter app"}{" "}
+            <span aria-hidden="true">↗</span>
           </a>
-        ) : (
-          <a
-            className="landing-signin"
-            href={returnTo === "/" ? "/login" : "/login?next=" + encodeURIComponent(returnTo)}
-          >
-            Sign in <span aria-hidden="true">↗</span>
-          </a>
-        )}
+        </nav>
       </header>
       <main id="main-content">
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-pitch">
-            <p className="landing-kicker">Mix review for producers</p>
+            <p className="landing-kicker">Music in progress</p>
             <h1 id="landing-title">
               One link.
               <br />
               Every mix<span>.</span>
             </h1>
             <p className="landing-description">
-              Send one listening link. When you upload a revision, the link plays the latest mix and
-              every note stays with the recording it came from.
+              Share a song you’re working on. Friends can point to the exact
+              second they’d change. Post your next version on the same link.
             </p>
             <div className="landing-actions">
               <a className="landing-primary" href="/demo/listen">
-                Compare two mixes <span aria-hidden="true">↗</span>
+                Try the demo <span aria-hidden="true">↗</span>
               </a>
-              <p>No sign-in. Your demo notes stay in this browser.</p>
+              <p>No account needed. Demo comments stay in this browser.</p>
             </div>
           </div>
           <div className="landing-example">
-            <SamplePlayer />
-            {room && (
-              <a className="landing-room" href="/demo/studio">
-                Hear all four mixes in the listening room <span aria-hidden="true">↗</span>
-              </a>
-            )}
+            <StoryPlayer />
           </div>
         </section>
-        <section className="landing-workflow" aria-label="How Afterbounce works">
-          <div>
-            <h2>Share once</h2>
-            <p>Give collaborators one listening link that opens the latest mix.</p>
-          </div>
-          <div>
-            <h2>Hear the exact spot</h2>
-            <p>Open a note right where the listener heard something worth changing.</p>
-          </div>
-          <div>
-            <h2>Post the next mix</h2>
-            <p>Compare revisions and keep the original feedback in context.</p>
-          </div>
+        <Pressing />
+        <section className="last-call">
+          <p className="landing-kicker">Afterbounce</p>
+          <h2>
+            What are you
+            <br />
+            working on?
+          </h2>
+          <a className="landing-primary" href={app}>
+            {signedIn ? "Your projects" : "Sign in"}{" "}
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a className="guest-start" href="/try/projects">
+            Use your own audio as a guest →
+          </a>
         </section>
       </main>
       <footer className="landing-footer">
         <span>Made for MIS325.</span>
-        <a href="/demo/workspace">Explore demo workspace</a>
-        <a href="/try">Open guest library</a>
+        <details>
+          <summary>Privacy & cookies</summary>
+          <p>
+            Demo comments and guest tracks stay in this browser. Clearing site
+            data removes them. Signed-in projects are stored online. A link you
+            enable lets anyone with it listen until you turn it off. Cookies
+            keep you signed in.
+          </p>
+        </details>
+        <details>
+          <summary>Terms of use</summary>
+          <p>
+            Only upload music and images you have permission to use. Ask before
+            sharing someone’s work or posting a clip. Keep private links with
+            the people you trust.
+          </p>
+        </details>
       </footer>
     </div>
   );

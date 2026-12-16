@@ -63,7 +63,8 @@ async function home(page, narrow) {
       .evaluate((disc) => getComputedStyle(disc).transform);
     assert.equal(transform, "none");
   }
-  await page.getByRole("link", { name: "Explore demo workspace" }).click();
+  await page.getByRole("link", { name: "Try the demo" }).waitFor();
+  await page.goto(new URL("/demo/workspace", origin).href);
   await heading(page, "Demo library").waitFor();
 }
 
@@ -155,11 +156,11 @@ async function main() {
       await context.close();
     }
     const recovery = await browser.newPage();
+    await recovery.route("**/lab-audio/melody.mp3", (route) => route.abort());
     await recovery.goto(new URL("/", origin).href);
-    await recovery.route("**/demo/audio/revision?*", (route) => route.abort());
     await button(recovery, "Play sample").click();
     await recovery.getByText("Couldn’t load this mix. Press play to retry.").waitFor();
-    await recovery.unroute("**/demo/audio/revision?*");
+    await recovery.unroute("**/lab-audio/melody.mp3");
     await button(recovery, "Play sample").click();
     await recovery.waitForFunction(() => document.querySelector(".landing audio").currentTime > 0.15);
     await recovery.getByRole("link", { name: /^Sign in/ }).click();
