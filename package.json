@@ -1,6 +1,16 @@
 {
   "name": "afterbounce",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "A producer workspace for mix revisions, timestamped feedback, private sharing and audio-reactive videos.",
+  "license": "MIT",
+  "homepage": "https://afterbounce.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/grundexco/afterbounce.git"
+  },
+  "bugs": {
+    "url": "https://github.com/grundexco/afterbounce/issues"
+  },
   "private": true,
   "type": "module",
   "scripts": {

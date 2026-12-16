@@ -2,6 +2,8 @@
 
 **Every version, from first loop to final bounce.**
 
+[![Checks](https://github.com/grundexco/afterbounce/actions/workflows/check.yml/badge.svg)](https://github.com/grundexco/afterbounce/actions/workflows/check.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [Open the app](https://afterbounce.vercel.app/) · [Try the demo workspace](https://afterbounce.vercel.app/demo/listen) · [Try the visualizer](https://afterbounce.vercel.app/demo/listen?clip=1)
 
 ![The demo workspace: one track, four versions, from melody to final master](docs/images/demo-workspace.png)
@@ -97,5 +99,15 @@ To connect your own Supabase project and deploy to Vercel, see [docs/DEVELOPMENT
 - [DESIGN.md](DESIGN.md): interface references and design decisions
 - [REVIEW.md](REVIEW.md): dated verification notes
 - [docs/FEATURES.md](docs/FEATURES.md): the full feature walkthrough, visualizer studies and asset credits
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and please follow the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in [SECURITY.md](SECURITY.md). Changes are listed in the [changelog](CHANGELOG.md).
+
+## License
+
+The code is released under the [MIT License](LICENSE).
+
+Audio and artwork are not covered by that license and may not be reused without permission. That includes the recordings in `samples/`, `public/lab-audio/` and `public/opening/`, and the images in `public/lab-art/` and `public/welcome/`. Third-party assets keep their own licenses: fonts in `app/fonts/`, icons in `public/icons/lucide/`, the video encoder in [public/video-licenses.txt](public/video-licenses.txt), and the photo credited in [docs/FEATURES.md](docs/FEATURES.md).
 
 Made for MIS 325.
