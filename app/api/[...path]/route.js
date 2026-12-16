@@ -145,6 +145,8 @@ async function handle(req, context) {
       if (method === "PATCH")
         return json(store.updateVisualizer(p[1], await req.json()));
     }
+    if (p[0] === "versions" && p.length === 3 && p[2] === "comments" && method === "GET")
+      return json(store.versionComments(p[1]));
     if (p[0] === "versions" && p[2] === "comments" && method === "POST")
       return json(store.commentOnVersion(p[1], await req.json()));
     if (p[0] === "comments" && method === "PATCH") {

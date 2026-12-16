@@ -284,3 +284,70 @@ test("hosted project link mutations require an explicit enable setting and known
     { share_token: id, share_revision: 1 });
   await assert.rejects(setHostedProjectShare(db, owner, id, {enabled: true, expected_revision: 5}), { status: 409 });
 });
+
+test("hosted replies use token-scoped parent lookup, inherited times and the permission-checked guest insert", async (t) => {
+  process.env.AFTERBOUNCE_MODE = "hosted";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:65431";
+  process.env.SUPABASE_SECRET_KEY = "fake-server-only-test-key";
+  const token = "00000000-0000-4000-8000-000000000002";
+  const parent = "00000000-0000-4000-8000-000000000003";
+  const reply = "00000000-0000-4000-8000-000000000004";
+  const root = {
+    id: parent,
+    version_id: id,
+    body: "Try here",
+    time: 1.25,
+    author: "Producer",
+    created_at: "2026-12-02",
+  };
+  let allow = true,
+    revoked = false,
+    inserts = 0;
+  const rows = [root];
+  t.mock.method(globalThis, "fetch", async (input, options) => {
+    const url = new URL(input.url || input);
+    if (url.pathname === "/rest/v1/ab_versions") {
+      assert.equal(url.searchParams.get("track.share_token"), "eq." + token);
+      assert.equal(url.searchParams.get("id"), "eq." + id);
+      assert.match(url.searchParams.get("select"), /!inner\(allow_comments\)/);
+      return Response.json(
+        revoked ? [] : [{ track: { allow_comments: allow }, comments: rows }],
+      );
+    }
+    if (url.pathname === "/rest/v1/rpc/ab_guest_note") {
+      const value = JSON.parse(options.body);
+      assert.equal(value.token, token);
+      assert.equal(value.mix, id);
+      assert.equal(value.at_seconds, root.time);
+      rows.unshift({
+        ...root,
+        id: reply,
+        author: value.guest,
+        body: value.note,
+        created_at: "2026-12-03",
+      });
+      inserts++;
+      return Response.json(reply);
+    }
+    assert.equal(url.pathname, "/rest/v1/ab_tracks");
+    return Response.json([{ versions: [{ id, comments: rows }] }]);
+  });
+  const send = (target = parent) =>
+    query("shared/" + token + "/comments", "POST", {
+      version_id: id,
+      author: "Listener",
+      body: "Nice change",
+      time: 17,
+      reply_to: target,
+    });
+  assert.equal((await send()).status, 200);
+  const track = await (await query("shared/" + token)).json();
+  assert.equal(track.versions[0].comments.length, 1);
+  assert.equal(track.versions[0].comments[0].replies[0].body, "Nice change");
+  assert.equal((await send(token)).status, 404);
+  allow = false;
+  assert.equal((await send()).status, 403);
+  revoked = true;
+  assert.equal((await send()).status, 404);
+  assert.equal(inserts, 1);
+});

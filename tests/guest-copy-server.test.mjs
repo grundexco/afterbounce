@@ -1,3 +1,4 @@
+import { threadComments } from "../lib/comment-threads.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -114,4 +115,32 @@ test("an incomplete transfer signs one immutable object and skips signing when i
   assert.equal(repeated.alreadyUploaded, true);
   assert.equal(repeated.token, null);
   assert.equal(signedCount, 1);
+});
+
+test("copy remaps each reply target into the destination thread", () => {
+  const track = fixture(),
+    note = track.versions[1].comments[0];
+  const a = {
+    ...note,
+    id: randomUUID(),
+    reply_to: note.id,
+    body: "Answer",
+    resolved: false,
+  };
+  const b = {
+    ...a,
+    id: randomUUID(),
+    reply_to: a.id,
+    body: "Follow-up",
+    created_at: "2026-12-03T01:23:45.000Z",
+  };
+  note.replies = [a, b];
+  const rows = guestCopySnapshot(owner, track).versions[0].comments;
+  const [root] = threadComments(rows);
+  assert.equal(root.replies[0].reply_to, root.id);
+  assert.notEqual(root.replies[0].id, a.id);
+  assert.equal(root.replies[1].reply_to, root.replies[0].id);
+  assert.equal(root.replies[1].body, b.body);
+  b.reply_to = randomUUID();
+  assert.throws(() => guestCopySnapshot(owner, track));
 });

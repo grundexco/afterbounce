@@ -408,3 +408,62 @@ test("a project link streams only current filed recordings in saved order and ca
   assert.equal((await read(fresh.share_token)).status, 200);
   assert.equal(store.getShared(privateTrackLink).current_version_id, mix);
 });
+
+test("shared replies follow the original cue, stay in one thread and honor owner permissions", () => {
+  const track = store.shareTrack(make("Thread test").id);
+  const mix = track.current_version_id;
+  const send = (fields) =>
+    store.commentThroughLink(track.share_token, {
+      version_id: mix,
+      body: "Useful?",
+      time: 1.25,
+      author: "Listener",
+      ...fields,
+    });
+  const root = send({});
+  const second = send({ body: "Another thought at the same time" });
+  const owner = store.commentOnVersion(mix, {
+    author: "Producer",
+    body: "Sure",
+    time: 0,
+    reply_to: root.id,
+  });
+  const follow = send({ body: "Great", time: 99, reply_to: owner.id });
+  const read = () =>
+    store.getShared(track.share_token).versions.find((v) => v.id === mix)
+      .comments;
+  assert.equal(read().length, 2);
+  const current = () => read().find((n) => n.id === root.id);
+  assert.equal(read().find((n) => n.id === second.id).replies, undefined);
+  assert.deepEqual(
+    current().replies.map((r) => [r.id, r.time, r.body, r.reply_to]),
+    [
+      [owner.id, 1.25, "Sure", root.id],
+      [follow.id, 1.25, "Great", owner.id],
+    ],
+  );
+  assert.deepEqual(store.versionComments(mix), read());
+  assert.throws(() =>
+    send({ body: "[ab:reply:1:" + root.id + ":" + root.id + "] Fake" }),
+  );
+  assert.throws(() => send({ body: " ", reply_to: root.id }));
+  assert.throws(() => send({ body: "a".repeat(1901), reply_to: root.id }));
+  const other = store.addAudio({
+    trackId: track.id,
+    bytes: wav(320),
+    filename: "revised.wav",
+  });
+  assert.throws(
+    () => send({ version_id: other.current_version_id, reply_to: root.id }),
+    { status: 404 },
+  );
+  store.resolveComment(root.id, true);
+  assert.throws(() => send({ reply_to: follow.id }), { status: 409 });
+  store.resolveComment(root.id, false);
+  send({ reply_to: root.id, body: "Another thought" });
+  assert.equal(current().replies.length, 3);
+  store.editTrack(track.id, { allow_comments: false });
+  assert.throws(() => send({ reply_to: root.id }), { status: 403 });
+  store.shareTrack(track.id, false);
+  assert.throws(() => send({ reply_to: root.id }), { status: 404 });
+});

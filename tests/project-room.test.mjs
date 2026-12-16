@@ -47,6 +47,35 @@ test("four ordered public excerpts share a project, independent of new guest ses
   assert.deepEqual(await temporaryLibrary(false).request("library"), []);
   sandbox.release();
 });
+test("a guest can join and continue the sample exchange without adding a new cue", async () => {
+  const demo = temporaryLibrary(true);
+  const read = async () => (await demo.request("library"))[0].versions[0];
+  const mix = await read();
+  const post = (target, author, body) =>
+    demo.request("versions/" + mix.id + "/comments", "POST", {
+      reply_to: target,
+      author,
+      body,
+      time: 11,
+    });
+  const listener = await post(
+    mix.example.replies[0].id,
+    "Lee",
+    "Keep the intro",
+  );
+  await post(listener.id, "Michelangelo", "Thanks for listening");
+  const updated = await read();
+  assert.equal(updated.comments.length, 0);
+  assert.equal(updated.example.replies.length, 3);
+  assert.equal(updated.example.replies[2].time, mix.example.time);
+  assert.equal(updated.example.replies[2].reply_to, listener.id);
+  assert.equal(
+    (await temporaryLibrary(true).request("library"))[0].versions[0].example
+      .replies.length,
+    1,
+  );
+});
+
 test("whole-track comments and a note at the first second remain distinguishable", () => {
   assert.equal(wholeNote({ body: "Start here", time: 0 }), false);
   assert.equal(

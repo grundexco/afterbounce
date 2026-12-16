@@ -8,7 +8,8 @@ import {
 } from "../../lib/session-story.mjs";
 import { sampleTrackId, sampleProjectId } from "../../lib/sample-review.mjs";
 import { scanAudioFile } from "../../lib/audio-scan.js";
-import { noteFields, uploadMetadata } from "../../lib/hosted-validation.mjs";
+import { appendComment } from "../../lib/comment-threads.mjs";
+import { uploadMetadata } from "../../lib/hosted-validation.mjs";
 import {
   checkProjectOrder,
   projectOrderFields,
@@ -93,6 +94,38 @@ export function temporaryLibrary(withSample) {
         versions,
       });
     });
+  }
+  // The scripted exchange and new replies share the same temporary thread.
+  // Keep examples separate from user notes and revision pickers.
+  if (withSample) {
+    for (const mix of tracks.flatMap((track) => track.versions)) {
+      const step = sketches[mix.sketch]?.takes[mix.take] ?? mix;
+      const index = mix.take ?? story.findIndex((v) => v.id === mix.id);
+      const id = "example-" + mix.id;
+      mix.example = {
+        id,
+        version_id: mix.id,
+        time: step.time,
+        author: step.guest,
+        body: step.idea,
+        resolved: false,
+        created_at: sessionDate(index, true),
+        replies: [
+          {
+            id: id + "-response",
+            reply_to: id,
+            version_id: mix.id,
+            time: step.time,
+            author: "Michelangelo",
+            body: step.reply,
+            example: true,
+            created_at: new Date(
+              Date.parse(sessionDate(index, true)) + 600000,
+            ).toISOString(),
+          },
+        ],
+      };
+    }
   }
   const uuid = () => crypto.randomUUID();
   const now = () => new Date().toISOString();
@@ -188,15 +221,7 @@ export function temporaryLibrary(withSample) {
     }
     if (kind === "versions" && sub === "comments") {
       const v = mixes.find((m) => m.id === id);
-      const n = {
-        ...noteFields(data),
-        id: uuid(),
-        version_id: id,
-        created_at: now(),
-        resolved: false,
-      };
-      v.comments.push(n);
-      return n;
+      return appendComment(v, data, now());
     }
     if (kind === "comments") {
       const note = mixes.flatMap((m) => m.comments).find((n) => n.id === id);

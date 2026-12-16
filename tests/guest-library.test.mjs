@@ -108,6 +108,9 @@ async function browserCheck() {
       body: "Bring the kick up",
       time: 3,
     });
+    await api("versions/" + first + "/comments", "POST", {
+      author: "Producer", body: "Raised it by 2 dB", reply_to: note.id, time: 0,
+    });
     const recipe = await api("versions/" + first + "/visualizers", "POST", {
       name: "Intro",
       start: 1,
@@ -184,6 +187,9 @@ async function browserCheck() {
     throw Error("Exact-mix handoff after reload");
   if (
     track.versions[1].comments[0].id !== noteId ||
+    track.versions[1].comments.length !== 1 ||
+    track.versions[1].comments[0].replies?.[0].reply_to !== noteId ||
+    track.versions[1].comments[0].replies[0].time !== 3 ||
     track.versions[1].comments[0].resolved ||
     track.versions[0].addressed_comment_id !== noteId ||
     track.versions[1].addressed_comment_id !== null ||
@@ -318,6 +324,7 @@ test(
     const report = Promise.withResolvers();
     const allowed = new Set([
       "/lib/guest-library.mjs",
+      "/lib/comment-threads.mjs",
       "/lib/project-order.mjs",
       "/lib/producer-profile.mjs",
       "/lib/profile-image.mjs",
