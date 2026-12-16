@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, Glyph } from "./controls";
 import UploadForm from "../upload/upload-form";
 import { uploadHostedAudio } from "../../lib/hosted-upload";
@@ -10,6 +10,67 @@ import { EditDetails } from "./track-information";
 import { stamp } from "./store";
 import { linkPlayhead } from "../../lib/track-link.mjs";
 
+function ShareLink({ href, busy }) {
+  const input = useRef(null);
+  const reset = useRef(null);
+  const [state, setState] = useState("idle");
+  useEffect(() => () => clearTimeout(reset.current), []);
+
+  async function copy() {
+    clearTimeout(reset.current);
+    setState("copying");
+    try {
+      await navigator.clipboard.writeText(href);
+      if (!input.current) return;
+      setState("copied");
+      reset.current = setTimeout(() => setState("idle"), 2500);
+    } catch {
+      if (!input.current) return;
+      input.current.focus();
+      input.current.select();
+      setState("manual");
+    }
+  }
+
+  return (
+    <>
+      <input
+        ref={input}
+        value={href}
+        readOnly
+        aria-label="Share link"
+        onFocus={(e) => e.target.select()}
+      />
+      {state === "manual" && (
+        <p role="alert">Link selected. Use your device’s Copy command.</p>
+      )}
+      <div className="share-options">
+        <button
+          type="button"
+          className="ink-btn"
+          onClick={copy}
+          disabled={busy || state === "copying"}
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {state === "copied" ? (
+            <>
+              <Glyph name="check" /> Copied
+            </>
+          ) : state === "copying" ? (
+            "Copying…"
+          ) : (
+            "Copy link"
+          )}
+        </button>
+        <a href={href} target="_blank" rel="noreferrer">
+          Open link ↗
+        </a>
+      </div>
+    </>
+  );
+}
+
 function Sharing({ project, track, api, reload, close, deck, version }) {
   const [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
@@ -18,7 +79,6 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
     [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(null);
   const [failure, setFailure] = useState("");
-  const input = useRef(null);
   const permissions = { ...track, ...pending };
   const item = track || project,
     token = item.share_token;
@@ -84,15 +144,6 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
     } finally {
       setPending(null);
       setBusy(false);
-    }
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(href);
-      setStatus("Link copied.");
-    } catch {
-      input.current?.select();
-      setStatus("Select and copy the link above.");
     }
   }
   return (
@@ -181,21 +232,7 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
                 </p>
               </>
             )}
-            <input
-              ref={input}
-              value={href}
-              readOnly
-              aria-label="Share link"
-              onFocus={(e) => e.target.select()}
-            />
-            <div className="share-options">
-              <button className="ink-btn" onClick={copy} disabled={busy}>
-                Copy link
-              </button>
-              <a href={href} target="_blank" rel="noreferrer">
-                Open link ↗
-              </a>
-            </div>
+            <ShareLink key={href} href={href} busy={busy} />
           </div>
         )}
         {!token ? (

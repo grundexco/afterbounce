@@ -489,6 +489,38 @@ async function checkProjectReplies(owner, href) {
   }
 }
 
+// Simulate a blocked clipboard followed by a successful retry without using the OS clipboard.
+async function checkCopyFeedback(page, url) {
+  await page.evaluate(() => {
+    let blocked = true;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(value) {
+          if (blocked) {
+            blocked = false;
+            throw new Error("Clipboard blocked");
+          }
+          window.copiedUrl = value;
+        },
+      },
+    });
+  });
+  await button(page, "Copy link").click();
+  const fallback = page.getByRole("alert").filter({ hasText: "Link selected" });
+  await fallback.waitFor();
+  assert.ok(await page.getByLabel("Share link", { exact: true }).evaluate(el =>
+    el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length));
+  await button(page, "Copy link").click();
+  await button(page, "Copied").waitFor();
+  await fallback.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => window.copiedUrl), url);
+  await page.evaluate(() => {
+    delete navigator.clipboard;
+    delete window.copiedUrl;
+  });
+}
+
 // With the local app and local Supabase running, pass the app origin and browser name.
 // A hosted smoke runner can import checkGuestCopy and supply its own disposable account.
 async function runLocal(origin, engine) {
@@ -541,6 +573,8 @@ async function runLocal(origin, engine) {
       await button(page,"Create link for anyone with it").click();
       const url=await page.getByLabel("Share link",{exact:true}).inputValue();
       assert.ok(new URL(url).pathname.startsWith(route));
+      await checkCopyFeedback(page, url);
+      if (control === "Share project") await button(page, "Copy link").waitFor({ timeout: 5000 });
       if (control === "Share track") {
         const permission=page.getByRole("checkbox",{name:"Allow downloads"});
         const initial=await permission.isChecked();
@@ -548,6 +582,7 @@ async function runLocal(origin, engine) {
         await page.getByText("Permissions updated.",{exact:true}).waitFor();
         assert.equal(await permission.isChecked(),!initial);
         await page.getByLabel("Where playback starts").selectOption("moment");
+        assert.ok(await button(page, "Copy link").isVisible(), "Copied state persisted on a different link");
         const pinned = new URL(await page.getByLabel("Share link",{exact:true}).inputValue());
         assert.ok(pinned.searchParams.has("mix") && pinned.searchParams.has("at"));
         await page.getByLabel("Where playback starts").selectOption("version");

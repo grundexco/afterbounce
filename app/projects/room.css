@@ -738,6 +738,10 @@ html[data-mode] .project-dialog {
 }
 .share-options {
   margin: 1rem 0;
+  flex-wrap: wrap;
+}
+.share-options .ink-btn {
+  min-width: 7.5rem;
 }
 .studio-list {
   display: grid;

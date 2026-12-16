@@ -14,6 +14,7 @@ const symbols = {
   queue: "M3 5h18M3 11h11M3 17h8M17 13l5 4-5 4z",
   sound: "M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5 6 0 12",
   close: "M5 5l14 14M19 5 5 19",
+  check: "M4 12l5 5L20 6",
   back: "M20 12H4m7-7-7 7 7 7",
   share: "M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7",
   clip: "M4 3h16v18H4zM10 8l5 4-5 4z",
