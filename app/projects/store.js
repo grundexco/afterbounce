@@ -24,6 +24,11 @@ export function groupProjects(tracks, projects) {
       ]
     : projects;
 }
+export const activeMix = (t) =>
+  t?.versions.find(
+    (v) => v.id === (t.approved_version_id || t.current_version_id),
+  ) || t?.versions[0];
+
 export const wholeMark = "[Whole track] ";
 export const wholeNote = (n) => n.time === 0 && n.body.startsWith(wholeMark);
 export const clock = (t) =>

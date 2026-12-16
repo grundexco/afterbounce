@@ -93,7 +93,7 @@ export default function UploadForm({
   projectId,
   destination = "your library",
   onFinished,
-  autoImport = false, initialFeedback,
+  autoImport = false,
 }) {
   const [items, dispatch] = useReducer(reduce, []);
   const [selected, setSelected] = useState(null),
@@ -121,7 +121,7 @@ export default function UploadForm({
       for (const file of files) {
         try {
           validateImport(file);
-          additions.push(queueItem(file, initialFeedback?{...defaults,addressed_comment_id:initialFeedback}:defaults));
+          additions.push(queueItem(file, defaults));
         } catch (err) {
           if (revision) setError(file.name + " — " + err.message);
           else additions.push({
@@ -133,7 +133,7 @@ export default function UploadForm({
       dispatch({ type: "add", items: additions, replace: revision });
       setSelected(additions[0].id);
     },
-    [revision, initialFeedback],
+    [revision],
   );
   const chooseSample = useCallback(async () => {
     sampleRequest.current?.abort();
@@ -314,8 +314,7 @@ export default function UploadForm({
         try {
           const form = uploadData(item);
           dispatch({ id: item.id, patch: { state: "saving", stage: "Saving…", error: "" } });
-          const progress=fraction=>dispatch({id:item.id,patch:{progress:fraction,stage:fraction===1?"Confirming…":"Uploading · "+Math.round(fraction*100)+"%"}});
-          const result = await onSave(form, confirmed, { batch,progress });
+          const result = await onSave(form, confirmed, { batch });
           if (result === false) {
             dispatch({ id: item.id, patch: { state: "ready", stage: "Ready" } });
             return;
@@ -368,13 +367,7 @@ export default function UploadForm({
 
   return (
     <form ref={formElement} className="audio-import" noValidate={batch} onSubmit={save}>
-      {autoImport && (
-        <p className="import-context" role="status">
-          {items.length
-            ? "Adding " + items.length + (items.length === 1 ? " file" : " files") + " to " + destination + "."
-            : "Add tracks to " + destination + ". We’ll ask before grouping a matching version."}
-        </p>
-      )}
+      {autoImport&&<p className="import-context" role="status">{items.length>0?"Adding "+items.length+(items.length===1?" track":" separate tracks")+" to "+destination+".":"Each file becomes a separate track in "+destination+". You can rename it later."}</p>}
       {revision && (
         <p className="import-context">
           New revision of <strong>{track.title}</strong>
@@ -486,11 +479,11 @@ export default function UploadForm({
                   {item.stage}
                 </span>
                 <Waveform peaks={item.peaks} />
-                {(item.state === "scanning" || item.state === "queued"|| item.state === "saving") && (
+                {(item.state === "scanning" || item.state === "queued") && (
                   <progress
                     max="1"
                     value={item.progress}
-                    aria-label={(item.state==="saving"?"Uploading ":"Analyzing ") + item.file.name}
+                    aria-label={"Analyzing " + item.file.name}
                   />
                 )}
               </button>

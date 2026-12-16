@@ -144,7 +144,7 @@ const pages = {
       ],
       [
         "Preferences and local work",
-        "Appearance, artwork, library organization, artist kits, queues, tasks, comment drafts, the older guest library and artist previews can use browser storage. Removing site data can permanently remove these local copies.",
+        "Appearance preferences, local artwork, private notes, the older guest library and artist previews can use browser storage. Removing site data can permanently remove these local copies and drafts saved by earlier versions.",
       ],
       [
         "Temporary work",

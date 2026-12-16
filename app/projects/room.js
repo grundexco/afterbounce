@@ -1,8 +1,7 @@
 "use client";
 
 import useDiscussion from "../use-discussion";
-import dynamic from "next/dynamic";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   sampleProjectId,
   sampleTrackId,
@@ -20,6 +19,7 @@ import { useAudioDrop } from "../library/project-browser";
 import { prepareProfileImage } from "../../lib/profile-image-client.mjs";
 import { temporaryLibrary } from "./sandbox";
 import {
+  activeMix as latest,
   clock,
   groupProjects,
   libraryRequest,
@@ -30,34 +30,11 @@ import { Artwork, Glyph, Transport } from "./controls";
 import Comments from "./comments";
 import Actions from "./actions";
 import TrackOptions from "./track-options";
-import { CreateRoom } from "./rooms";
-import { takeOf } from "../../lib/studio-index.mjs";
-import { QuickPreview } from "./brand";
-const ClipMaker = dynamic(() => import("./clip-maker"), {
-  loading: () => <p role="status">Opening visualizer…</p>,
-});
+import ClipMaker from "./clip-maker";
 import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
 import "./albums.css";
-import Organizer, { useDevice } from "./organizer";
-import { normalize } from "../../lib/studio-index.mjs";
-import "./studio.css";
-const MixComparison = dynamic(() => import("../mix-comparison"), {
-  loading: () => <p role="status">Preparing comparison…</p>,
-});
-import { Dialog } from "./controls";
-import {
-  Activity,
-  RangeTools,
-  Timeline,
-  useListening,
-  Preferences,
-} from "./listening";
 
-const latest = (t) =>
-  t?.versions.find(
-    (v) => v.id === (t.approved_version_id || t.current_version_id),
-  ) || t?.versions[0];
 const message = "Leave this comment without posting it?";
 function coverKey(owner, id) {
   return "afterbounce.cover." + owner + "." + id;
@@ -72,55 +49,6 @@ export default function ProjectRoom({
   const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
   const api = guest ? sandbox.request : libraryRequest;
   const jobs = useExports();
-  const [picks, selectPicks] = useState([]);
-  const [kit, saveKit, kitWarning] = useDevice(
-    account?.id && "afterbounce.kit." + account.id,
-    {},
-  );
-  const [fresh, setFresh] = useState("");
-  const [loop, setLoop] = useState(null),
-    [zoom, setZoom] = useState(1),
-    [prefs, settings] = useState("");
-  const [tasks, saveTasks] = useDevice(
-    account?.id && "afterbounce.tasks." + account.id,
-    [],
-  );
-  const [savedQueue, saveQueue, queueError] = useDevice(
-    account?.id && "afterbounce.queue." + account.id,
-    [],
-  );
-  function toggle(n) {
-    saveTasks(
-      tasks.includes(n.id)
-        ? tasks.filter((id) => id !== n.id)
-        : [...tasks, n.id],
-    );
-  }
-  const [items, update, deviceWarning] = useDevice(
-    account?.id && "afterbounce.organization." + account.id,
-    {},
-  );
-  function visit(t, group, version = latest(t), comment) {
-    if (!group || !version) return;
-    if (version.id !== mix?.id) {
-      if (!canLeave()) return;
-      dirty.current = false;
-    }
-    if (t.id === sampleTrackId) entrancePending.current = false;
-    close();
-    setQuery("");
-    setProjectId(group.id);
-    setDetails(true);
-    choose(version, t, comment?.time, comment ? false : undefined);
-    if (comment) {
-      deck.pause();
-      setSelected(comment.id);
-      requestAnimationFrame(() =>
-        discussion.current?.scrollIntoView({ block: "center" }),
-      );
-    }
-    window.scrollTo(0, 0);
-  }
   const [data, setData] = useState(null);
   const [folders, tracks] = data || [[], []];
   const openSong = demo && !!(initial.clip || initial.feedback);
@@ -202,10 +130,7 @@ export default function ProjectRoom({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
-  const groups = useMemo(
-    () => groupProjects(tracks, folders),
-    [tracks, folders],
-  );
+  const groups = groupProjects(tracks, folders);
   const project = groups.find((p) => p.id === projectId);
   const real = project && project.id !== "unfiled";
   const members = (project?.track_ids || [])
@@ -297,46 +222,8 @@ export default function ProjectRoom({
     source,
     mix?.trim || 1,
     initial.at ?? (demo && !openSong ? entrance : 0),
-    () => {
-      if (loop?.id === mix?.id && loop?.enabled) {
-        deck.seek(loop.start);
-        deck.play();
-      } else skip(1, true);
-    },
+    () => skip(1, true),
   );
-  useListening({ mix, track, deck, modal, clip, skip, loop, open: setModal });
-  const previousEvents = useRef(null);
-  useEffect(() => {
-    if (!data) return;
-    const events = new Map();
-    for (const t of tracks)
-      for (const v of t.versions) {
-        events.set(v.id, "New version · " + t.title);
-        for (const c of v.comments) {
-          events.set(
-            c.id,
-            (c.resolved ? "Resolved" : "Comment") + " · " + t.title,
-          );
-          for (const r of c.replies || [])
-            events.set(r.id, "Reply · " + t.title);
-        }
-      }
-    if (previousEvents.current && !guest && modal !== "activity") {
-      const changes = [...events].filter(
-        ([id, label]) => previousEvents.current.get(id) !== label,
-      );
-      if (changes.length) setNotice(changes.at(-1)[1] + " · See Activity");
-    }
-    previousEvents.current = events;
-  }, [data, modal, guest]);
-  useEffect(() => {
-    if (guest || modal !== "activity") return;
-    refresh().catch(() => {});
-    const timer = setInterval(() => {
-      if (!document.hidden) refresh().catch(() => {});
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [modal, guest, refresh]);
   const drop = useAudioDrop((list) => {
     if (!modal && !clip) startFiles(list);
   });
@@ -412,7 +299,7 @@ export default function ProjectRoom({
     setError("");
     setSelected("");
     setQuery("");
-    if (id && !(track && (deck.playing || deck.loading))) {
+    if (id) {
       const folder = groups.find((p) => p.id === id);
       const t = tracks.find((t) => t.id === folder?.track_ids[0]);
       if (t?.id === sampleTrackId && entrancePending.current) {
@@ -442,8 +329,6 @@ export default function ProjectRoom({
       return;
     }
     if (!canLeave()) return;
-    setLoop(null);
-    setZoom(1);
     const same = t.id === track?.id;
     const position = at ?? (same ? deck.position() : 0);
     deck.prepare(
@@ -460,8 +345,7 @@ export default function ProjectRoom({
     if (!same) setProducer(false);
     if (!same && groups.some((f) => f.track_ids.includes(t.id))) {
       const folder = groups.find((f) => f.track_ids.includes(t.id));
-      if (details && projectId && folder.id !== projectId)
-        setProjectId(folder.id);
+      if (projectId && folder.id !== projectId) setProjectId(folder.id);
     }
   }
   function openTrack(t) {
@@ -522,15 +406,6 @@ export default function ProjectRoom({
   }
   function showNote(n) {
     deck.pause();
-    const region = n.body.match(/^\[Until (\d+):(\d{2}\.\d{2})\] /);
-    const end = region && Number(region[1]) * 60 + Number(region?.[2]);
-    if (region && end > n.time && end <= mix.duration + 0.01)
-      setLoop({
-        id: mix.id,
-        start: n.time,
-        end: Math.min(end, mix.duration),
-        enabled: false,
-      });
     if (!wholeNote(n)) deck.seek(n.time);
     setSelected(n.id);
     setNotice(
@@ -571,10 +446,15 @@ export default function ProjectRoom({
     ) : (
       <Artwork seed={p.id} demo={p.id === sampleProjectId} />
     );
-  const search = normalize(query);
-  const available = search
-    ? groups.filter((p) => normalize(p.name).includes(search))
-    : groups;
+  const available = groups.filter(
+    (p) =>
+      p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+      tracks.some(
+        (t) =>
+          p.track_ids.includes(t.id) &&
+          t.title.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+  );
   return (
     <div className="record-room" {...drop.handlers}>
       <audio {...deck.props} />
@@ -585,83 +465,50 @@ export default function ProjectRoom({
               afterbounce<span>.</span>
             </a>
             {!!projectId && (
-              <button
-                className="crumb"
-                aria-label="Back to projects"
-                onClick={() => go("")}
-              >
+              <button className="crumb" onClick={() => go("")}>
                 <Glyph name="back" size={16} />
                 Projects
               </button>
             )}
           </div>
-          <div className="workspace-actions">
-            {data && (
+          {guest ? (
+            <div>
               <button
-                className="activity-trigger"
-                aria-haspopup="dialog"
-                aria-label="Activity"
-                title="Activity and revision tasks"
-                onClick={() => setModal("activity")}
-              >
-                <Glyph name="bell" size={21} />
-              </button>
-            )}
-            {guest ? (
-              <>
-                <button
-                  className="reset-link"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "Reset guest projects and remove all temporary files and comments?",
-                      )
-                    )
-                      location.reload();
-                  }}
-                >
-                  Reset
-                </button>
-                <a className="ink-btn" href="/login">
-                  Sign in
-                </a>
-              </>
-            ) : (
-              <AccountMenu
-                account={account}
-                name={artistName || account.displayName || "Artist"}
-                photo={photo}
-                onPreferences={(e) => {
+                className="reset-link"
+                onClick={() => {
                   if (
-                    (deck.playing || deck.loading) &&
-                    !e.ctrlKey &&
-                    !e.metaKey
-                  ) {
-                    e.preventDefault();
-                    settings(e.currentTarget.getAttribute("href"));
-                    setModal("preferences");
-                  }
+                    confirm(
+                      "Reset guest projects and remove all temporary files and comments?",
+                    )
+                  )
+                    location.reload();
                 }}
-                quickSignOut
-                allowSignOut={canLeave}
-                onSignedOut={() => deck.pause()}
-              />
-            )}
-          </div>
+              >
+                Reset
+              </button>
+              <a className="ink-btn" href="/login">
+                Sign in
+              </a>
+            </div>
+          ) : (
+            <AccountMenu
+              account={account}
+              name={artistName || account.displayName || "Artist"}
+              photo={photo}
+              quickSignOut
+              allowSignOut={canLeave}
+              onSignedOut={() => deck.pause()}
+            />
+          )}
         </header>
         <main className="room-main">
           {guest && (
             <div className="sandbox-label">
-              <span>
-                <b>
-                  Guest<span className="wide-only"> workspace</span>
-                </b>{" "}
-                · Resets on reload
-              </span>
-              <a href="/login?mode=register">Create account ↗</a>
+              <b>Guest workspace</b>
+              <span>Files and comments reset on reload or exit.</span>{" "}
+              <a href="/login?mode=register">Create an account ↗</a>
             </div>
           )}
-          {deviceWarning && <p role="alert">{deviceWarning}</p>}
           {uploading && <p role="status">Starting your project…</p>}
           {errorText && (
             <p className="room-alert" role="alert">
@@ -680,29 +527,41 @@ export default function ProjectRoom({
           {data && !project && (
             <section className="library-grid">
               <div className="project-titlebar">
-                <h1>Projects</h1>
-                {groups.length > 0 && (
-                  <label className="project-search">
-                    <Glyph name="search" size={18} />
-                    <input
-                      className="find-project"
-                      type="search"
-                      placeholder="Search projects or tracks"
-                      aria-label="Search projects or tracks"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </label>
-                )}
+                <div>
+                  <h1>Projects</h1>
+                  <small>
+                    {demo
+                      ? "Open an album to listen, compare versions or make a video."
+                      : "Drop audio to create a project, or start with an empty one."}
+                  </small>
+                </div>
                 <button className="ink-btn" onClick={() => setModal("new")}>
                   + New project
                 </button>
               </div>
+              {groups.length > 3 && (
+                <input
+                  className="find-project"
+                  type="search"
+                  placeholder="Search projects or tracks"
+                  aria-label="Search projects or tracks"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
               {!groups.length && (
                 <div className="new-start">
                   <Artwork seed="new-record" />
                   <h2>Start your first project</h2>
-                  <p>Drop audio here or choose New project above.</p>
+                  <p>
+                    Drop audio anywhere or choose a name to get started.
+                  </p>
+                  <button
+                    className="ink-btn"
+                    onClick={() => setModal("new")}
+                  >
+                    Create project
+                  </button>
                 </div>
               )}
               <div className="project-covers">
@@ -721,36 +580,7 @@ export default function ProjectRoom({
                   </button>
                 ))}
               </div>
-              {tracks.length > 0 ? (
-                <Organizer
-                  share={
-                    guest
-                      ? undefined
-                      : (list) => {
-                          selectPicks(
-                            list.map((t) => ({
-                              title: t.title,
-                              version: takeOf(t),
-                            })),
-                          );
-                          setModal("pack");
-                        }
-                  }
-                  {...{
-                    tracks,
-                    groups,
-                    items,
-                    update,
-                    api,
-                    query,
-                    guest,
-                    visit,
-                  }}
-                  reload={refresh}
-                />
-              ) : search && !available.length ? (
-                <p>No matching projects.</p>
-              ) : null}
+              {!!query && !available.length && <p>No matching projects.</p>}
             </section>
           )}
           {project && (
@@ -850,17 +680,6 @@ export default function ProjectRoom({
                 {members.length > 0 && (!details || !showing) && (
                   <div className="album-songs">
                     <h2>Tracks</h2>
-                    {showing && fresh === mix.id && (
-                      <QuickPreview
-                        title={track.title}
-                        artist={artist}
-                        kit={kit}
-                        open={() => {
-                          setDetails(true);
-                          makeClip();
-                        }}
-                      />
-                    )}
                     {members.map((t, i) => (
                       <div
                         key={t.id}
@@ -979,82 +798,41 @@ export default function ProjectRoom({
                       <time dateTime={mix.created_at}>{recorded(mix)}</time>
                       {mix.id === track.current_version_id ? " · Latest" : ""}
                     </small>
-                    <div className="wave-window">
-                      <div
-                        className="sound-print"
-                        style={{ width: zoom * 100 + "%" }}
-                      >
-                        {loop?.id === mix.id && (
-                          <span
-                            className="region-highlight"
+                    <div className="sound-print">
+                      <div aria-hidden="true">
+                        {mix.peaks.map((value, i, a) => (
+                          <i
+                            key={i}
+                            data-played={
+                              i / a.length <= deck.time / mix.duration
+                            }
                             style={{
-                              left: (100 * loop.start) / mix.duration + "%",
-                              width:
-                                (100 * (loop.end - loop.start)) / mix.duration +
-                                "%",
+                              height:
+                                Math.max(
+                                  4,
+                                  Math.pow(
+                                    value / Math.max(0.001, ...mix.peaks),
+                                    0.85,
+                                  ) * 100,
+                                ) + "%",
                             }}
                           />
-                        )}
-                        <div aria-hidden="true">
-                          {mix.peaks.map((value, i, a) => (
-                            <i
-                              key={i}
-                              data-played={
-                                i / a.length <= deck.time / mix.duration
-                              }
-                              style={{
-                                height:
-                                  Math.max(
-                                    4,
-                                    Math.pow(
-                                      value / Math.max(0.001, ...mix.peaks),
-                                      0.85,
-                                    ) * 100,
-                                  ) + "%",
-                              }}
-                            />
-                          ))}
-                        </div>
-                        <input
-                          aria-label="Seek in version"
-                          type="range"
-                          min="0"
-                          max={mix.duration}
-                          step=".01"
-                          value={deck.time}
-                          onChange={(e) => deck.seek(+e.target.value)}
-                        />
+                        ))}
                       </div>
-                    </div>
-                    <div className="mix-extras" key={mix.id}>
-                      <details
-                        className="mix-log"
-                        open={loop?.id === mix.id || zoom > 1}
-                      >
-                        <summary>
-                          {loop?.enabled ? "Looping" : "Loop & zoom"}
-                        </summary>
-                        <RangeTools
-                          {...{ mix, deck, loop, setLoop, zoom, setZoom }}
-                        />
-                      </details>
-                      <Timeline {...{ track, mix, choose, change }} />
+                      <input
+                        aria-label="Seek in version"
+                        type="range"
+                        min="0"
+                        max={mix.duration}
+                        step=".01"
+                        value={deck.time}
+                        onChange={(e) => deck.seek(+e.target.value)}
+                      />
                     </div>
                     {mix.change_note && (
                       <p className="change-detail">{mix.change_note}</p>
                     )}
                     <div className="action-strip">
-                      {track.versions.length > 1 && (
-                        <button
-                          className="soft-btn"
-                          onClick={() => {
-                            deck.pause();
-                            setModal("compare");
-                          }}
-                        >
-                          Compare A/B
-                        </button>
-                      )}
                       <button className="ink-btn" onClick={makeClip}>
                         <Glyph name="clip" size={17} />
                         Make a visualizer
@@ -1124,13 +902,6 @@ export default function ProjectRoom({
                         </div>
                       )}
                       <Comments
-                        draftKey={
-                          account?.id &&
-                          "afterbounce.draft." + account.id + "." + mix.id
-                        }
-                        region={loop?.id === mix.id ? loop : null}
-                        tasks={tasks}
-                        toggle={toggle}
                         key={mix.id}
                         mix={mix}
                         track={track}
@@ -1164,15 +935,6 @@ export default function ProjectRoom({
                             fields,
                           );
                           changed();
-                          if (account?.id && !fields.reply_to)
-                            try {
-                              sessionStorage.removeItem(
-                                "afterbounce.draft." +
-                                  account.id +
-                                  "." +
-                                  mix.id,
-                              );
-                            } catch {}
                           // Once the write succeeds, a failed refresh should
                           // not invite a second submit of the same message.
                           await refresh().catch(() =>
@@ -1185,9 +947,7 @@ export default function ProjectRoom({
                         resolve={(n) =>
                           change("comments/" + n.id, "PATCH", {
                             resolved: !n.resolved,
-                          })
-                            .then(changed)
-                            .catch((e) => setError(e.message))
+                          }).then(changed).catch((e) => setError(e.message))
                         }
                       />
                     </div>
@@ -1200,13 +960,6 @@ export default function ProjectRoom({
         </main>
         {mix && (
           <Transport
-            returnToTrack={() =>
-              visit(
-                track,
-                groups.find((p) => p.track_ids.includes(track.id)),
-                mix,
-              )
-            }
             deck={deck}
             cover={withCover(
               groups.find((p) => p.track_ids.includes(track.id)) ?? track,
@@ -1227,71 +980,31 @@ export default function ProjectRoom({
             This version is unavailable. Dismiss
           </button>
         )}
-        {modal === "activity" ? (
-          <Dialog title="Activity" onClose={close}>
-            <Activity {...{ tracks, groups, visit, tasks, toggle, guest }} />
-          </Dialog>
-        ) : modal === "pack" ? (
-          <Dialog title="Share selection" onClose={close}>
-            <CreateRoom picks={picks} artist={artist} />
-          </Dialog>
-        ) : modal === "preferences" ? (
-          <Preferences
-            url={prefs}
-            close={() => {
-              close();
-              refresh().catch((e) => setError(e.message));
-            }}
+        {modal && (!target || actionMix) && (
+          <Actions
+            key={modal}
+            mode={modal}
+            artist={artist}
+            close={close}
+            open={setModal}
+            api={api}
+            reload={refresh}
+            guest={guest}
+            project={project}
+            folders={folders}
+            tracks={tracks}
+            track={actionTrack}
+            version={actionMix}
+            deck={deck}
+            files={files}
+            go={go}
+            choose={choose}
+            onTracksAdded={() => setDetails(false)}
+            queue={queue}
+            enqueue={enqueue}
+            setQueue={setQueue}
+            canLeave={canLeave}
           />
-        ) : modal === "compare" && mix ? (
-          <MixComparison
-            Dialog={Dialog}
-            track={track}
-            version={mix}
-            entry={{
-              sourceId: mix.id,
-              targetId: track.versions.find((v) => v.id !== mix.id)?.id,
-              returnTime: deck.time,
-            }}
-            sourceA={source}
-            volume={deck.volume}
-            onClose={close}
-          />
-        ) : (
-          modal &&
-          (!target || actionMix) && (
-            <Actions
-              artist={artist}
-              key={modal}
-              mode={modal}
-              close={close}
-              open={setModal}
-              api={api}
-              reload={refresh}
-              guest={guest}
-              project={project}
-              folders={folders}
-              tracks={tracks}
-              track={actionTrack}
-              version={actionMix}
-              deck={deck}
-              files={files}
-              go={go}
-              choose={choose}
-              onTracksAdded={(saved) => {
-                setDetails(false);
-                setFresh(saved.current_version_id);
-              }}
-              savedQueue={savedQueue}
-              saveQueue={saveQueue}
-              queueError={queueError}
-              taskId={tasks.includes(selected) ? selected : null}
-              queue={queue}
-              enqueue={enqueue}
-              setQueue={setQueue}
-              canLeave={canLeave}
-            />
-          )
         )}
         {drop.over && !modal && (
           <div className="room-drop">
@@ -1309,7 +1022,6 @@ export default function ProjectRoom({
       </div>
       {clip && mix && (
         <ClipMaker
-          {...{ guest, kit, saveKit, kitWarning }}
           mix={mix}
           title={track.title}
           artist={artist}

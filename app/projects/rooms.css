@@ -1,10 +1,49 @@
+.record-room .studio-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1rem;
+}
+.record-room .studio-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.record-room .studio-tools label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.record-room .studio-pane :is(input, select, textarea) {
+  font-size: 1rem;
+  background: var(--room-face);
+  color: var(--room-fg);
+  border: 1px solid var(--room-line);
+  border-radius: 0.7rem;
+  padding: 0.6rem;
+  min-height: 42px;
+  min-width: 0;
+  max-width: 100%;
+}
+.record-room .studio-tools > * {
+  max-width: 100%;
+}
+.record-room .studio-tools button[aria-pressed="true"] {
+  background: var(--room-tint);
+  border: 1px solid var(--room-accent);
+}
 .room-create label {
   display: grid;
   gap: 0.3rem;
   font-size: 0.94rem;
   font-weight: 580;
 }
-.room-create {
+.record-room .room-create {
   gap: 0.6rem;
 }
 .room-pick {

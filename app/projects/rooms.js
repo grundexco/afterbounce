@@ -192,6 +192,7 @@ export function RoomList() {
       wait(false);
     }
   }
+  if (!rooms.length && !error) return null;
   return (
     <section className="room-index" aria-label="Selected version links">
       <header>
@@ -199,12 +200,6 @@ export function RoomList() {
         <button onClick={load}>Refresh activity</button>
       </header>
       {error && <p role="alert">{error}</p>}
-      {!rooms.length && !error && (
-        <p>
-          Choose Only this version on a track, or use All tracks → Manage tracks
-          in Projects to share a selection.
-        </p>
-      )}
       {rooms.map((r) => {
         const expired = r.expires > 0 && r.expires <= Date.now();
         return (

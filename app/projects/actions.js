@@ -1,7 +1,5 @@
 "use client";
 import { useRef, useState } from "react";
-import { CreateRoom } from "./rooms";
-import { takeOf } from "../../lib/studio-index.mjs";
 import ShareLink from "../share/copy-link";
 import { Dialog, Glyph } from "./controls";
 import UploadForm from "../upload/upload-form";
@@ -10,8 +8,8 @@ import { ProjectForm } from "../library/project-browser";
 import ProjectOrderEditor from "../library/project-order-editor";
 import { nextProjectName } from "../../lib/project-titles.mjs";
 import { EditDetails } from "./track-information";
-import { versionHint } from "../../lib/studio-index.mjs";
-import { stamp } from "./store";
+import { activeMix, stamp } from "./store";
+import { CreateRoom } from "./rooms";
 import { linkPlayhead } from "../../lib/track-link.mjs";
 
 function Sharing({
@@ -31,7 +29,7 @@ function Sharing({
     : project.track_ids
         .map((id) => tracks.find((t) => t.id === id))
         .filter(Boolean)
-        .map((t) => ({ title: t.title, version: takeOf(t) }))
+        .map((t) => ({ title: t.title, version: activeMix(t) }))
         .filter((p) => p.version);
   const [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
@@ -281,19 +279,11 @@ export default function Actions({
   queue,
   enqueue,
   setQueue,
-  savedQueue,
-  saveQueue,
-  queueError,
-  taskId,
   canLeave,
 }) {
   const [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
   const last = useRef(null);
-  // An import iterates before React can give its onSave closure fresh props.
-  // Retain only confirmed titles for this dialog. Never change a retry's target.
-  const imported = useRef(new Map());
-  const choices = useRef(new WeakMap());
   const [activate, setActivate] = useState(true);
   const [text, setText] = useState(track?.title || "");
   const real = project && project.id !== "unfiled";
@@ -389,7 +379,6 @@ export default function Actions({
           </label>
         )}
         <UploadForm
-          initialFeedback={revision ? taskId : null}
           autoImport={!revision}
           guest={guest}
           track={revision ? track : null}
@@ -398,37 +387,13 @@ export default function Actions({
           projectId={!revision && real ? project.id : undefined}
           destination={project?.name}
           busy={busy}
-          onSave={async (form, count, { progress }) => {
+          onSave={async (form) => {
             if (!canLeave()) return false;
             setBusy(true);
             try {
-              if (!revision) {
-                const file = form.get("file");
-                if (!choices.current.has(file)) {
-                  const candidates = new Map(imported.current);
-                  for (const t of tracks)
-                    if (project?.track_ids.includes(t.id)) candidates.set(t.id, t);
-                  const hint = versionHint(file.name, [...candidates.values()]);
-                  const approved =
-                    hint &&
-                    confirm(
-                      "Add " + hint.label + " to " + hint.title +
-                        " as a new version? Existing full-track links include new versions. Cancel to create a separate track.",
-                    );
-                  choices.current.set(file, approved ? hint : null);
-                }
-                const choice = choices.current.get(file);
-                if (choice) {
-                  form.set("trackId", choice.id);
-                  form.set("label", choice.label);
-                  form.delete("projectId");
-                }
-              }
               const saved = guest
                 ? await api("upload", "POST", form)
-                : (await uploadHostedAudio(form, progress)).track;
-              if (!revision)
-                imported.current.set(saved.id, { id: saved.id, title: saved.title });
+                : (await uploadHostedAudio(form)).track;
               last.current = saved;
               // An upload and a preference update are separate writes. Never
               // invite a duplicate upload if only the second write fails.
@@ -460,7 +425,7 @@ export default function Actions({
               last.current = null;
               return;
             }
-            if (last.current && !revision) onTracksAdded(last.current);
+            if (last.current && !revision) onTracksAdded();
             if (last.current)
               choose(
                 last.current.versions.find(
@@ -499,44 +464,6 @@ export default function Actions({
     return (
       <Dialog title="Up next" onClose={close}>
         <div className="studio-list">
-          <small>
-            Space to play or pause · arrows seek 5s · Shift + arrows skip · Q
-            opens queue
-          </small>
-          <div className="studio-tools">
-            <button
-              className="text-link"
-              disabled={!queue.length}
-              onClick={() => {
-                saveQueue(queue.map((v) => v.id));
-                setText("Queue saved");
-              }}
-            >
-              Save queue
-            </button>
-            <button
-              className="text-link"
-              disabled={!savedQueue.length}
-              onClick={() =>
-                setQueue(
-                  savedQueue
-                    .map((id) =>
-                      tracks
-                        .flatMap((t) => t.versions)
-                        .find((v) => v.id === id),
-                    )
-                    .filter(Boolean),
-                )
-              }
-            >
-              Restore queue
-            </button>
-          </div>
-          <small role="status">
-            {queueError ||
-              (text === "Queue saved" &&
-                text + " · " + (guest ? "until you reload" : "on this device"))}
-          </small>
           {queue.length > 0 ? (
             queue.map((item, i) => (
               <div className="q-entry" key={item.id + "-" + i}>
@@ -550,18 +477,6 @@ export default function Actions({
                   <Glyph name="play" />
                   {tracks.find((t) => t.id === item.track_id)?.title} ·{" "}
                   {item.label}
-                </button>
-                <button
-                  disabled={!i}
-                  aria-label={"Move up " + item.label}
-                  onClick={() => {
-                    const next = queue.slice();
-                    next.splice(i, 1);
-                    next.splice(i - 1, 0, item);
-                    setQueue(next);
-                  }}
-                >
-                  ↑
                 </button>
                 <button
                   aria-label="Remove from queue"

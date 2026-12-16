@@ -4,9 +4,6 @@ import { drawVisualizer } from "../../lib/visualizer-renderer.js";
 import { clock } from "./store";
 
 const symbols = {
-  bell: "M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20a2.6 2.6 0 0 0 4 0",
-  search: "M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM16 16l5 5",
-  expand: "m6 9 6 6 6-6",
   play: "M7 4 20 12 7 20Z",
   pause: "M6 4h4v16H6zM14 4h4v16h-4z",
   previous: "M5 4h2v16H5zM19 4 8 12l11 8z",
@@ -144,18 +141,12 @@ export function Transport({
   repeat,
   toggleRepeat,
   cover,
-  returnToTrack,
 }) {
   const { playing, time, volume, setVolume } = deck;
   const [last, setLast] = useState(0.85);
   return (
     <section className="now-playing" aria-label="Music player">
-      <button
-        type="button"
-        className="deck-meta"
-        aria-label={"Open playing track " + title}
-        onClick={returnToTrack}
-      >
+      <div className="deck-meta">
         {cover}
         <div>
           <b>{title}</b>
@@ -163,7 +154,7 @@ export function Transport({
             {artist} · {mix.label}
           </span>
         </div>
-      </button>
+      </div>
       <div className="deck-center">
         <div className="deck-buttons">
           <button

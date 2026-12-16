@@ -5,7 +5,6 @@ import { Artwork } from "../projects/controls";
 import { stamp } from "../projects/store";
 import CommentThread, { useReplyDraft } from "../share/comment-thread";
 import "../projects/room.css";
-import "../projects/studio.css";
 import "../projects/rooms.css";
 async function request(url, body) {
   const response = await fetch(url, {
