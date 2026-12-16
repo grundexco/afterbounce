@@ -1,4 +1,5 @@
 import { PublicHeader, PublicFooter } from "./public-shell";
+import { story } from "../../lib/session-story.mjs";
 
 const pages = {
   features: {
@@ -10,19 +11,19 @@ const pages = {
       [
         "Make a video from a track",
         "Choose a track and Afterbounce pairs it with a moving visual. Trim the section, switch the look, pick a color and download a video with the music already in it. Try portrait for Stories, square for a feed post or landscape for YouTube.",
-        "Try the visualizer",
-        "/demo/listen?clip=1",
+        "Try the visualizer in the demo workspace",
+        "/demo/listen?clip=1&mix=" + story[3].id,
       ],
       [
         "Get notes on the moment",
         "Send a private listening link. A collaborator can point to the second where the bass should come in. Reopen that moment on the mix they heard, make the change and send them back to the same link.",
-        "See a feedback session",
-        "/welcome#the-session",
+        "Try a comment in the demo workspace",
+        "/demo/listen?feedback=1&at=0&mix=" + story[2].id,
       ],
       [
         "Keep every version together",
         "Drop several beats into one project. Each becomes its own track. Add a new version when you revise one song, then pick the take that opens in your workspace. Keep track notes separate from listener comments.",
-        "Explore the demo projects",
+        "Explore the demo workspace",
         "/demo/listen",
       ],
     ],
@@ -31,23 +32,19 @@ const pages = {
     label: "Pricing",
     title: "Start for free.",
     intro:
-      "Explore the demo or keep your music in a free account. No card required.",
+      "Guest access and accounts are free today. Pro and Unlimited are ideas for future plans. There’s no checkout or subscription.",
     items: [
       [
-        "Guest  ·  $0",
-        "Try the sample albums or drop in your own audio. Compare takes, leave a comment and export a clip. Files and comments disappear when you leave or reload.",
-        "Open the guest workspace",
-        "/demo/listen",
+        "Guest · $0",
+        "Explore sample projects, add beats and download videos. A guest session resets on reload. A free account keeps your music and lets you share listening links. Account uploads are limited to 50 MB and ten minutes per file.",
       ],
       [
-        "Free account  ·  $0",
-        "Keep your audio, projects, versions and comments across visits. Share a track or a listen-only project, choose permissions and turn links off. The current upload limit is 50 MB and ten minutes per audio file.",
-        "Create an account",
-        "/login?mode=register",
+        "Pro · Concept",
+        "For producers who post regularly. This could add larger uploads, saved visual styles and a history of video exports across devices.",
       ],
       [
-        "Studio  ·  Concept",
-        "More storage and a longer video history are ideas for a future plan. There’s no paid subscription or checkout today.",
+        "Unlimited · Concept",
+        "For artists and producers working together across releases. Imagine shared project libraries, team permissions and batch exports for several social formats.",
       ],
     ],
   },
@@ -55,21 +52,19 @@ const pages = {
     label: "About",
     title: "Made for the time between releases.",
     intro:
-      "Producers make more music than they post. A half-finished song can be worth sharing long before the master is ready.",
+      "Afterbounce started with a familiar problem. Finishing a beat still left a whole video to make.",
     items: [
       [
-        "A place for work in progress",
-        "An album can start with a folder full of loops. Keep the songs together, add takes as they change and revisit the version that got everyone’s attention.",
+        "From the producer’s chair",
+        "I built Afterbounce after a few years of producing music independently. Some days I’d finish a beat, open a video editor to make a post and lose the rest of the evening.",
       ],
       [
-        "Make the next post easier",
-        "Pick a few bars and give them a visual. The preview, trim controls and export live next to the track, so you can share an idea while you’re still working on it.",
+        "The part I wanted to keep",
+        "I liked sending a rough version to a friend and hearing where they thought the drums should come in. A week later, I had to dig through messages to remember which bounce they meant.",
       ],
       [
-        "Bring people into the process",
-        "A friend can hear a private version, leave a note and follow the change you made. You control the links and whether your artist profile is public.",
-        "See the features",
-        "/features",
+        "More time for the next idea",
+        "I wanted the conversation to stay with the music and a way to turn a few bars into a video while the idea was still fresh. That’s the reason for Afterbounce.",
       ],
     ],
   },
@@ -77,11 +72,11 @@ const pages = {
     label: "Terms of use",
     title: "Sharing your work.",
     intro:
-      "These guidelines cover using the Afterbounce project demo, uploading music and sharing links.",
+      "These terms cover guest sessions, accounts, uploaded music, listening links and video exports.",
     items: [
       [
         "Your music and artwork",
-        "Only upload recordings, samples and images you have the right to use. Get permission from collaborators before you share their work. You keep ownership of your work.",
+        "Only upload recordings, samples and images you have the right to use. Get permission from collaborators before you share their work. You keep ownership of your work. You give Afterbounce permission to store, process and play it as needed to provide the features you choose.",
       ],
       [
         "Links and downloads",
@@ -93,7 +88,7 @@ const pages = {
       ],
       [
         "Your copies",
-        "Keep the originals of your recordings and download finished videos you want to keep. Guest sessions are temporary. Exports depend on your browser and device.",
+        "Keep the originals of your recordings and download finished videos you want to keep. Demo projects are temporary. Browsers and devices differ in export support. Demo collaborators and conversations are fictional.",
       ],
       [
         "Responsible use",
@@ -111,7 +106,7 @@ const pages = {
     items: [
       [
         "Guest sessions",
-        "The demo workspace processes added audio in the current page. Guest files, notes and changes disappear on reset, reload or exit. A video downloaded to your device stays there. The older guest library and profile preview can store data in your browser.",
+        "The demo workspace processes added audio in the current page. Guest files, notes and changes disappear on reset, reload or exit. Video rendering happens on your device. A downloaded video stays there. The older guest library and profile preview can store data in your browser.",
       ],
       [
         "Accounts and projects",
@@ -166,8 +161,10 @@ const pages = {
       "Have feedback on a track, a link or an export? Include the browser you used and what you expected to happen.",
     items: [
       [
-        "contact@afterbounce.example",
-        "This is a demonstration address. The inbox is not monitored. Keep passwords, private links and unreleased recordings out of support messages.",
+        "Report a problem or suggest a feature",
+        "The project’s issue tracker is public. Anyone can read what you post. Leave out contact details, passwords, listening links and unreleased music.",
+        "Open Afterbounce issues on GitHub",
+        "https://github.com/grundexco/afterbounce/issues",
       ],
       [
         "Looking for help?",
@@ -183,7 +180,7 @@ export default function InfoPage({ name }) {
   return (
     <div className="landing record-shop">
       <PublicHeader current={name} />
-      <main className="info-page" id="main-content">
+      <main className="info-page" data-page={name} id="main-content">
         <div>
           <p className="landing-kicker">{p.label}</p>
           <h1>{p.title}</h1>
@@ -198,6 +195,9 @@ export default function InfoPage({ name }) {
               {cta && <a href={path}>{cta} →</a>}
             </section>
           ))}
+          {name === "terms" && (
+            <a href="/video-licenses.txt">Video encoder licenses</a>
+          )}
         </div>
       </main>
       <PublicFooter />
