@@ -176,6 +176,8 @@ async function check(browser, base, width, captures) {
     assert.equal(hashes.size, 4);
     await use(history().getByRole("button", { name: /percussion/i }));
     await parked("Percussion");
+    const makeActive = button("Make active");
+    assert.ok(await makeActive.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12 && el.offsetWidth > 60));
     await use(button(/^At 0:03.71/));
     await use(button("Play"));
     await advance("percussion.mp3", 3.71);
@@ -190,6 +192,23 @@ async function check(browser, base, width, captures) {
     await parked("Percussion", 1);
     assert.equal(await selected().locator("time").innerText(), "0:03.71");
     await snap("producer");
+    // A response belongs to this cue even when the listener and producer
+    // take turns. Sending it must not create another marker or change mixes.
+    await use(selected().getByRole("button", { name: "Reply", exact: true }));
+    await p.getByRole("textbox", { name: "Reply to Reviewer" }).fill("I left it ringing.");
+    await use(button("Post reply"));
+    await selected().getByText("I left it ringing.").waitFor();
+    await use(button("Back to listener"));
+    const answer = selected().locator(".reply-row").filter({ hasText: "I left it ringing." });
+    await use(answer.getByRole("button", { name: "Reply", exact: true }));
+    await p.getByRole("textbox", { name: "Reply to Michelangelo" }).fill("That’s the one.");
+    await use(button("Post reply"));
+    await selected().getByText("That’s the one.").waitFor();
+    assert.equal(await selected().locator(".reply-row").count(), 2);
+    assert.equal(await selected().locator(".moment").count(), 1);
+    await use(selected().getByRole("button", { name: /Open as producer/ }));
+    await parked("Percussion", 1);
+    await snap("conversation");
     await use(history().getByRole("button", { name: /Melody/ }));
     await parked("Melody", 1);
     assert.equal(await p.getByText(note, { exact: true }).count(), 0);
@@ -231,7 +250,7 @@ async function check(browser, base, width, captures) {
     assert.deepEqual(errors, []);
     console.log(
       name,
-      "four mixes, Percussion 0:03.71, producer replay, whole-track comment, reload reset, separate original demo, no autoplay or server writes",
+      "four mixes, Percussion 0:03.71, producer replay and reply exchange, whole-track comment, reload reset, separate original demo, no autoplay or server writes",
     );
   } catch (e) {
     if (captures)

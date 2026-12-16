@@ -457,6 +457,38 @@ async function checkPrivateGallery(page, origin, copy, middle, hashes) {
   assert.equal(new URL(page.url()).searchParams.get("mix"), source.id);
 }
 
+async function checkProjectReplies(owner, href) {
+  const listener = await owner.context().browser().newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await listener.goto(href);
+    const thread = listener.locator(".comment").filter({ hasText: "Whole track check" });
+    const original = owner.locator(".posted").filter({ hasText: "Whole track check" });
+    await button(thread, "Reply").click();
+    await listener.getByLabel("Reply as", { exact: true }).fill("Listener");
+    await listener.locator(".reply-form textarea").fill("How about a quieter intro?");
+    await button(listener, "Post reply").click();
+    const request = original.locator(".reply-row").filter({ hasText: "How about a quieter intro?" });
+    await button(request, "Reply").click();
+    await owner.locator(".reply-form textarea").fill("Try the latest fade.");
+    await button(owner, "Post reply").click();
+    await thread.getByText("Try the latest fade.", { exact: true }).waitFor();
+    await listener.reload();
+    await thread.getByText("Try the latest fade.", { exact: true }).waitFor();
+    assert.equal(await thread.locator(".reply-row").count(), 2);
+    assert.equal(await thread.locator(".reply-to").innerText(), "to Listener");
+    assert.equal(await thread.locator(".timestamp").innerText(), "Whole track");
+    const saved = await listener.request.get(new URL("/api/shared/" + new URL(href).pathname.split("/").pop(), href).href);
+    const version = (await saved.json()).versions.find(mix => mix.id === new URL(href).searchParams.get("mix"));
+    const whole = version.comments.find(c => c.body === "[Whole track] Whole track check");
+    assert.equal(whole.replies.length, 2);
+    assert.equal(whole.replies[1].reply_to, whole.replies[0].id);
+    assert.equal(whole.replies[1].time, 0);
+    console.log("Shared listener reply, producer follow-up, polling and reload passed.");
+  } finally {
+    await listener.close();
+  }
+}
+
 // With the local app and local Supabase running, pass the app origin and browser name.
 // A hosted smoke runner can import checkGuestCopy and supply its own disposable account.
 async function runLocal(origin, engine) {
@@ -524,6 +556,9 @@ async function runLocal(origin, engine) {
         assert.ok(!selected.searchParams.has("at"));
         await page.getByLabel("Where playback starts").selectOption("latest");
         assert.equal(await page.getByLabel("Share link",{exact:true}).inputValue(),url);
+        await button(page,"Close dialog").click();
+        await checkProjectReplies(page, selected.href);
+        await button(page,"Share track").click();
       }
       await button(page,"Turn off link").click();
       await button(page,"Confirm turn off").click();

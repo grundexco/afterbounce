@@ -25,6 +25,7 @@ import { linkedComparisonTarget } from "../lib/revision-brief.mjs";
 import "./review/review-room.css";
 import MixComparison from "./mix-comparison";
 import TrackShareDialog from "./share/track-share-dialog";
+import CommentThread, { useReplyDraft } from "./share/comment-thread";
 import TimelineComments from "./share/timeline-comments";
 import SavedVisualizers from "./visualizer/saved-visualizers";
 import { useWorkspacePhoto } from "./account/use-workspace-photo";
@@ -383,6 +384,8 @@ function WorkspaceView({
     ? workspacePath("/guest-copy/" + track.id, { mix: version.id })
     : null;
   const canComment = sampleRole !== "producer" && (!shared || track?.allow_comments !== false);
+  const replyEditor = useReplyDraft(version?.id);
+  const hasDraft = !!(canComment && note) || replyEditor.dirty;
   const MixSectionHeading = "h2";
   let linkMessage = linkTarget?.message;
   if (linkTarget?.mix && version) {
@@ -446,6 +449,7 @@ function WorkspaceView({
     versionId: version?.id,
     trackId: track?.id,
     body: note,
+    hasDraft,
     cueId,
     sheetOrigin,
   };
@@ -497,7 +501,7 @@ function WorkspaceView({
         if (event && window.history.state?.afterbounceResumeGallery) return;
         if (
           event &&
-          noteScope.current?.body &&
+          noteScope.current?.hasDraft &&
           !window.confirm("Discard the unsent note and leave this mix?")
         ) {
           window.history.pushState({
@@ -693,14 +697,14 @@ function WorkspaceView({
   }, [toast]);
   useEffect(() => {
     const warn = (e) => {
-      if (canComment && note && !leavingNotes.current) {
+      if (hasDraft && !leavingNotes.current) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [note, canComment]);
+  }, [hasDraft]);
   function guardLeave(e, galleryOrigin = null) {
     if (
       e.defaultPrevented ||
@@ -711,7 +715,7 @@ function WorkspaceView({
       e.button > 0
     )
       return false;
-    if (canComment && note && !window.confirm("Leave without saving your note?")) {
+    if (hasDraft && !window.confirm("Leave without saving your note?")) {
       e.preventDefault();
       return false;
     }
@@ -931,7 +935,7 @@ function WorkspaceView({
       }
       return;
     }
-    if (canComment && note && !window.confirm("Discard the unsent note and switch mixes?"))
+    if (hasDraft && !window.confirm("Discard the unsent note and switch mixes?"))
       return;
     if (shared) {
       setLinkTarget(null);
@@ -1134,9 +1138,17 @@ function WorkspaceView({
       (download ? "download=1" : "")
     );
   }
+  async function saveReply(fields) {
+    const path = shareToken ? "shared/" + shareToken : "versions/" + fields.version_id;
+    const saved = await api(path + "/comments", "POST", fields);
+    // The mutation has succeeded. A failed read already sets syncError and
+    // the next poll will retry it, so do not send the same reply again.
+    await refresh().catch(() => {});
+    return saved;
+  }
   async function postNote(e) {
     e.preventDefault();
-    if (!canComment) return;
+    if (!canComment || posting || !note.trim()) return;
     const id = version.id,
       capturedTime = wholeVersion ? 0 : noteTime ?? readPlayhead(),
       body = note;
@@ -1219,7 +1231,7 @@ function WorkspaceView({
   );
   const mixCount = projectTracks.reduce((n, t) => n + t.versions.length, 0);
   const visibleNotes = (version?.comments || []).filter(
-    (c) => showResolved || !c.resolved,
+    (c) => showResolved || !c.resolved || replyEditor.current?.root === c.id,
   );
   const backToSheet = !shared && !browsing && sheetOrigin && (
     <button type="button" className="feedback-link" onClick={returnToSheetNote}>
@@ -1965,13 +1977,13 @@ function WorkspaceView({
                             }}
                           />
                         </div>
-                        <TimelineComments key={version.id} comments={shareToken ? version.comments.filter(c => !wholeNote(c)) : version.comments} duration={version.duration}
+                        <TimelineComments key={version.id} comments={version.comments.filter(c => !wholeNote(c))} duration={version.duration}
                           browsable playbackTime={playing || previewScrub ? time : null} activeNoteId={activeNoteId} onSelect={selectNote} formatTime={formatNoteTime} />
                       </div>
                       {activeNote && (
                         <section className="cue-readout" aria-label="Selected note" aria-describedby="selected-note-time selected-note-author"
                           tabIndex={-1} ref={selectedNotePanel}>
-                          <time id="selected-note-time">{shareToken && wholeNote(activeNote) ? "Whole track" : formatNoteTime(activeNote.time)}</time>
+                          <time id="selected-note-time">{wholeNote(activeNote) ? "Whole track" : formatNoteTime(activeNote.time)}</time>
                           <strong id="selected-note-author">{activeNote.author}{activeNote.resolved ? " · Resolved" : ""}</strong>
                           <button
                             type="button"
@@ -1980,7 +1992,22 @@ function WorkspaceView({
                           >
                             <Icon name="close" size={15} />
                           </button>
-                          <p tabIndex={0}>{shareToken ? listenerText(activeNote) : activeNote.body}</p>
+                          <p tabIndex={0}>{listenerText(activeNote)}</p>
+                          {(!activeNote.resolved || !!activeNote.replies?.length) && (
+                            <button className="cue-thread-link" type="button" onClick={() => {
+                              if (activeNote.resolved) setShowResolved(true);
+                              requestAnimationFrame(() => {
+                                const row = document.getElementById("comment-" + activeNote.id);
+                                if (!row) return;
+                                const button = row.querySelector(".reply-link");
+                                if (button && !activeNote.replies?.length) button.click();
+                                else {
+                                  row.querySelector('.reply-count[aria-expanded="false"]')?.click();
+                                  (button || row).focus();
+                                }
+                              });
+                            }}>{activeNote.replies?.length ? "View conversation" : (canComment || sampleRole === "producer") ? "Reply to note" : "View note"}</button>
+                          )}
                           {sampleRole && <div className="cue-actions">
                             {sampleListener ? (
                               <a className="button primary" onClick={guardLeave}
@@ -2128,7 +2155,7 @@ function WorkspaceView({
                       {sampleRole ? <p className="notes-caption">Demo notes stay in this browser.</p> :
                       <p className="notes-caption">
                         Notes on <strong>{activeMixLabel}</strong> · click a
-                        timestamp to hear the moment.
+                        timestamp to hear the moment.{canComment && " Reply to keep the same cue."}
                       </p>}
                       {!reviewCue && backToSheet}
                       {returnMix && (
@@ -2147,6 +2174,8 @@ function WorkspaceView({
                           {visibleNotes.map((c) => (
                             <article
                               key={c.id}
+                              id={"comment-"+c.id}
+                              tabIndex={-1}
                               className={
                                 "comment " + (c.resolved ? "resolved" : "")
                               }
@@ -2160,22 +2189,26 @@ function WorkspaceView({
                                   <button
                                     className="timestamp"
                                     id={"note-cue-" + c.id}
-                                    aria-label={shareToken && wholeNote(c) ? "Play from the start" : "Play note at " + formatNoteTime(c.time)}
+                                    aria-label={wholeNote(c) ? "Play from the start" : "Play note at " + formatNoteTime(c.time)}
                                     aria-describedby={"note-text-" + c.id}
                                     onClick={event => selectNote(c, event.currentTarget)}
                                   >
-                                    {shareToken && wholeNote(c) ? "Whole track" : formatNoteTime(c.time)}
+                                    {wholeNote(c) ? "Whole track" : formatNoteTime(c.time)}
                                   </button>
                                   <span>{shareToken ? new Date(c.created_at).toLocaleString("en-US", {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : date(c.created_at)}</span>
                                 </div>
                                 {c.id === activeNoteId && compareNoteAction}
-                                <p id={"note-text-" + c.id}>{shareToken ? listenerText(c) : c.body}</p>
+                                <p id={"note-text-" + c.id}>{listenerText(c)}</p>
                                 {c.id === reviewCue?.id && backToSheet}
                                 {!!c.resolved && (
                                   <small className="resolved-label">
                                     Resolved
                                   </small>
                                 )}
+                                <CommentThread note={c} editor={replyEditor} save={saveReply}
+                                  author={sampleRole === "producer" ? "Michelangelo" : author}
+                                  setAuthor={sampleRole === "producer" ? null : setAuthor}
+                                  allowed={canComment || sampleRole === "producer"} />
                               </div>
                               {!shared && !sampleRole && (
                                 <button
@@ -2189,7 +2222,7 @@ function WorkspaceView({
                                   title={
                                     c.resolved ? "Reopen note" : "Resolve note"
                                   }
-                                  disabled={busy}
+                                  disabled={busy || (replyEditor.current?.root === c.id && replyEditor.dirty && !c.resolved)}
                                   onClick={() => changeResolution(c)}
                                 >
                                   <Icon name="check" size={17} />
@@ -2262,6 +2295,7 @@ function WorkspaceView({
                           aria-label="Comment"
                           aria-describedby="draft-cue"
                           required
+                          readOnly={posting}
                           maxLength={wholeVersion ? 1986 : 2000}
                           placeholder="What do you hear?"
                           value={note}

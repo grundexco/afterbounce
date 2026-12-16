@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import SessionPerson from "../session-person";
+import CommentThread, { useReplyDraft } from "../share/comment-thread";
 import { sessionStamp, storyIndex } from "../../lib/session-story.mjs";
 import { wholeMark, wholeNote, stamp } from "./store";
 
@@ -20,15 +21,30 @@ export default function Comments({
   step,
   dirty,
   asProducer,
+  name,
+  setName,
 }) {
-  const [name, setName] = useState("Guest"),
-    [body, setBody] = useState(""),
+  const editor = useReplyDraft(mix.id);
+  const [body, setBody] = useState(""),
     [point, setPoint] = useState(null),
     [whole, setWhole] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const focused = useRef(null);
-  const author = demo && !producer ? name : artist;
+  const listening = demo && !producer;
+  const author = listening ? name : artist;
+  const threadProps = {
+    editor,
+    author,
+    setAuthor: listening ? setName : null,
+    save,
+  };
+  useEffect(() => {
+    dirty.current = !!body.trim() || editor.dirty;
+    return () => {
+      dirty.current = false;
+    };
+  }, [body, editor.dirty, dirty]);
   const notes = [...mix.comments].sort(
     (a, b) =>
       Number(b.id === selected) - Number(a.id === selected) ||
@@ -43,7 +59,7 @@ export default function Comments({
   useEffect(() => {
     if (selected && focused.current)
       focused.current.focus({ preventScroll: true });
-  }, [selected, notes.length]);
+  }, [selected]);
   async function post(e) {
     e.preventDefault();
     if (busy || !body.trim() || !author.trim()) return;
@@ -60,7 +76,6 @@ export default function Comments({
       setPoint(null);
       setBody("");
       setWhole(false);
-      dirty.current = false;
       showNote(saved);
     } catch (err) {
       setError(err.message);
@@ -118,6 +133,7 @@ export default function Comments({
           <textarea
             rows={2}
             maxLength={whole ? 1986 : 2000}
+            readOnly={busy}
             value={body}
             required
             placeholder="What do you hear?"
@@ -126,7 +142,6 @@ export default function Comments({
             }}
             onChange={(e) => {
               setBody(e.target.value);
-              dirty.current = !!e.target.value.trim();
             }}
           />
         </label>
@@ -171,7 +186,7 @@ export default function Comments({
                   <time>{stamp(n.time)}</time>
                 </button>
               )}
-              {n.resolved && <small>Resolved</small>}
+              {!!n.resolved && <small>Resolved</small>}
               <small className="when-note">
                 {new Date(n.created_at).toLocaleString("en-US", {
                   month: "short",
@@ -183,20 +198,35 @@ export default function Comments({
               </small>
             </div>
             <p>{wholeNote(n) ? n.body.slice(wholeMark.length) : n.body}</p>
-            {demo && !producer ? (
-              <button className="text-link" onClick={() => asProducer(n)}>
-                Open as producer →
-              </button>
-            ) : (
-              <button className="text-link" onClick={() => resolve(n)}>
-                {n.resolved ? "Reopen comment" : "Mark resolved"}
-              </button>
-            )}
-            {answer && (
-              <button className="text-link" onClick={() => choose(answer)}>
-                Hear response · {answer.label} →
-              </button>
-            )}
+            <CommentThread note={n} {...threadProps}>
+              {listening ? (
+                <button
+                  className="text-link"
+                  type="button"
+                  onClick={() => asProducer(n)}
+                >
+                  Open as producer →
+                </button>
+              ) : (
+                <button
+                  className="text-link"
+                  type="button"
+                  disabled={editor.current?.root === n.id && editor.dirty}
+                  onClick={() => resolve(n)}
+                >
+                  {n.resolved ? "Reopen comment" : "Mark resolved"}
+                </button>
+              )}
+              {answer && (
+                <button
+                  className="text-link"
+                  type="button"
+                  onClick={() => choose(answer)}
+                >
+                  Hear response · {answer.label} →
+                </button>
+              )}
+            </CommentThread>
           </article>
         );
       })}
@@ -226,8 +256,21 @@ export default function Comments({
               {sessionStamp(mix.take ?? storyIndex(step.id), true)}
             </small>
             <p>{step.idea}</p>
-            <SessionPerson name={artist} />
-            <p>{step.reply}</p>
+            <CommentThread
+              note={mix.example}
+              {...threadProps}
+              profile={(person) => <SessionPerson name={person} />}
+            >
+              {listening && (
+                <button
+                  className="text-link"
+                  type="button"
+                  onClick={() => asProducer(mix.example)}
+                >
+                  Switch to producer
+                </button>
+              )}
+            </CommentThread>
             {next && (next.sketch != null || storyIndex(next.id) >= 0) && (
               <button
                 type="button"

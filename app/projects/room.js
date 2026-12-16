@@ -77,6 +77,7 @@ export default function ProjectRoom({
   const [covers, setCovers] = useState({}),
     [query, setQuery] = useState("");
   const [shared, setShared] = useState(false);
+  const [listenerName, setListenerName] = useState("Guest");
   const sequence = useRef(0),
     dirty = useRef(false),
     pic = useRef(null),
@@ -151,6 +152,54 @@ export default function ProjectRoom({
       });
   }, [current, first, firstVersion]);
   const mix = track?.versions.find((m) => m.id === current.mix);
+  // Refresh only this conversation while it is visible. Loading the entire
+  // library every few seconds would also pull every waveform and saved edit.
+  const watching = !guest && details && !clip && projectId ? mix?.id : null;
+  useEffect(() => {
+    if (!watching) return;
+    let stopped = false,
+      timer,
+      pending = false;
+    async function poll() {
+      if (stopped || pending || document.hidden) return;
+      pending = true;
+      const before = sequence.current;
+      try {
+        const comments = await api("versions/" + watching + "/comments");
+        if (!stopped && before === sequence.current) {
+          setData(([folders, library]) => [
+            folders,
+            library.map((item) =>
+              item.id !== track.id
+                ? item
+                : {
+                    ...item,
+                    versions: item.versions.map((v) =>
+                      v.id === watching ? { ...v, comments } : v,
+                    ),
+                  },
+            ),
+          ]);
+        }
+      } catch {
+        // Leave the last good conversation and any unsent draft in place.
+      } finally {
+        pending = false;
+        if (!stopped && !document.hidden) timer = setTimeout(poll, 5000);
+      }
+    }
+    function onVisibility() {
+      clearTimeout(timer);
+      if (!document.hidden) poll();
+    }
+    poll();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [api, watching, track?.id]);
   const sample =
     demo &&
     (track?.id === sampleTrackId ||
@@ -874,7 +923,13 @@ export default function ProjectRoom({
                           Producer view · Michelangelo{" "}
                           <button
                             className="text-link"
-                            onClick={() => setProducer(false)}
+                            onClick={() => {
+                              if (!dirty.current) setProducer(false);
+                              else
+                                setNotice(
+                                  "Post or cancel your draft before switching roles.",
+                                );
+                            }}
                           >
                             Back to listener
                           </button>
@@ -884,6 +939,8 @@ export default function ProjectRoom({
                         key={mix.id}
                         mix={mix}
                         track={track}
+                        name={listenerName}
+                        setName={setListenerName}
                         demo={sample}
                         step={step}
                         artist={artist}
@@ -895,17 +952,31 @@ export default function ProjectRoom({
                         temporary={guest}
                         choose={choose}
                         asProducer={(n) => {
+                          if (dirty.current) {
+                            setNotice(
+                              "Post or cancel your draft before switching roles.",
+                            );
+                            return;
+                          }
                           setProducer(true);
                           showNote(n);
                           discussion.current.scrollIntoView({ block: "start" });
                         }}
-                        save={(fields) =>
-                          change(
+                        save={async (fields) => {
+                          const saved = await api(
                             "versions/" + mix.id + "/comments",
                             "POST",
                             fields,
-                          )
-                        }
+                          );
+                          // Once the write succeeds, a failed refresh should
+                          // not invite a second submit of the same message.
+                          await refresh().catch(() =>
+                            setError(
+                              "Posted. Reconnecting to the conversation…",
+                            ),
+                          );
+                          return saved;
+                        }}
                         resolve={(n) =>
                           change("comments/" + n.id, "PATCH", {
                             resolved: !n.resolved,

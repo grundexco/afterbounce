@@ -315,6 +315,9 @@ html[data-mode] .listening-room {
     margin: 0 -0.32rem;
     min-width: 0;
   }
+  & .comment-list:has(.reply-row, .reply-form) {
+    max-height: min(68dvh, 720px);
+  }
   & .comment {
     display: flex;
     align-items: flex-start;
@@ -498,6 +501,12 @@ html[data-mode] .listening-room {
   html[data-mode] .listening-room {
     &.shared-shell .workspace-grid {
       max-width: 670px;
+    }
+    /* On phones use the page scroll for a conversation. A second short
+       scroll area cuts off the last message and hides the active editor. */
+    & .comment-list:has(.reply-row, .reply-form) {
+      max-height: none;
+      overflow: visible;
     }
     & .detail {
       grid-template-columns: minmax(0, 1fr);
