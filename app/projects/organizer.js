@@ -6,6 +6,7 @@ import {
   matches,
   libraryUsage,
   restoreIndex,
+  backupIndex,
 } from "../../lib/studio-index.mjs";
 
 export function useDevice(key, initial) {
@@ -43,16 +44,7 @@ async function pack(list, all, items, groups) {
   const { zipSync, strToU8 } = await import("fflate");
   const files = {};
   let bytes = 0;
-  const manifest = {
-    format: "afterbounce-1",
-    items,
-    projects: groups.map(({ id, name, track_ids }) => ({
-      id,
-      name,
-      track_ids,
-    })),
-    tracks: [],
-  };
+  const manifest = backupIndex(list, items, groups);
   for (const t of list) {
     const record = { id: t.id, title: t.title, tags: t.tags, versions: [] };
     manifest.tracks.push(record);

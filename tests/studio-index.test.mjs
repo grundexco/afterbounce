@@ -5,6 +5,7 @@ import {
   versionHint,
   libraryUsage,
   restoreIndex,
+  backupIndex,
 } from "../lib/studio-index.mjs";
 const v = {
   id: "take",
@@ -46,4 +47,17 @@ test("Duplicate hints leave both originals intact and backups ignore unknown fie
     ),
     { a: { stage: "Mixing" } },
   );
+});
+
+test("A selected backup leaves unrelated projects and organizational details out", () => {
+  const result = backupIndex(
+    [t],
+    { a: { genre: "Soul" }, b: { people: "Private credit" } },
+    [
+      { id: "1", name: "Dusk", track_ids: ["b", "a"], share_token: "secret" },
+      { id: "2", name: "Private", track_ids: ["b"] },
+    ],
+  );
+  assert.deepEqual(result.items, { a: { genre: "Soul" } });
+  assert.deepEqual(result.projects, [{ id: "1", name: "Dusk", track_ids: ["a"] }]);
 });
