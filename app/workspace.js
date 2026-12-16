@@ -56,6 +56,7 @@ import { saveSettingsReturn, workspaceResumePlace, workspaceReturnHref } from ".
 import { onboardingPath, workspacePath } from "../lib/supabase/destination.js";
 import { guestResetKey } from "../lib/producer-profile.mjs";
 import { preciseTime } from "../lib/hook-range";
+import { wholeMark } from "./projects/store";
 import { bindDevicePlayback } from "../lib/device-playback.mjs";
 
 const playbackError =
@@ -316,6 +317,8 @@ function WorkspaceView({
     [galleryReturn, setGalleryReturn] = useState(null),
     [fromMixId, setFromMixId] = useState(null),
     [busy, setBusy] = useState(false);
+  const [wholeVersion,setWholeVersion]=useState(false);
+  useEffect(()=>setWholeVersion(false),[versionId]);
   const lastDefaultAuthor = useRef(defaultAuthor);
   useEffect(() => {
     const previous = lastDefaultAuthor.current;
@@ -1061,6 +1064,7 @@ function WorkspaceView({
     return Math.max(0, Math.min(seconds, version.duration));
   }
   function beginTimedNote() {
+    setWholeVersion(false);
     setNoteTime(readPlayhead());
     document.getElementById(author.trim() ? "note-body" : "note-author")?.focus();
   }
@@ -1126,7 +1130,7 @@ function WorkspaceView({
     e.preventDefault();
     if (!canComment) return;
     const id = version.id,
-      capturedTime = noteTime ?? readPlayhead(),
+      capturedTime = wholeVersion ? 0 : noteTime ?? readPlayhead(),
       body = note;
     const submitter = e.nativeEvent.submitter;
     const hadFocus = submitter && document.activeElement === submitter;
@@ -1138,7 +1142,7 @@ function WorkspaceView({
           ? "shared/" + shareToken + "/comments"
           : "versions/" + id + "/comments",
         "POST",
-        { version_id: id, author, body, time: capturedTime },
+        { version_id: id, author, body: (wholeVersion ? wholeMark : "")+body, time: capturedTime },
       );
       if (
         noteScope.current.versionId === id &&
@@ -1148,6 +1152,7 @@ function WorkspaceView({
           noteFocus.current = { mix: id, note: saved.id, trigger: submitter, posted: true };
         setNote("");
         setNoteTime(null);
+        setWholeVersion(false);
         if (sampleListener) {
           audio.current?.pause();
           seek(saved.time);
@@ -1495,7 +1500,7 @@ function WorkspaceView({
               </a>
             )}
             {sampleRole ? <strong>{sampleListener ? "Listener" : "Producer"} view</strong> :
-              shared && <span>{hosted ? "Shared listening room" : "Local listening room"}</span>}
+              shared && <span>{hosted ? "Shared track" : "Local track"}</span>}
           </div>
         </header>
         {sample && !sampleRole && (
@@ -1515,7 +1520,7 @@ function WorkspaceView({
               <div>
                 <h1 ref={collectionHeading} tabIndex={-1}>
                   {shared
-                    ? "Listening room"
+                    ? "Shared track"
                     : currentProject?.name ||
                       (filter === "all"
                         ? sample ? "Demo library" : "Your library"
@@ -1761,7 +1766,7 @@ function WorkspaceView({
                 <div className="track-intro">
                   <Cover track={track} />
                   <div className="track-title">
-                    <div className="eyebrow">{shared ? "Listening room" : "Producer workspace"} <span aria-hidden="true">/</span> Mix {track.versions.length - track.versions.indexOf(version)}</div>
+                    <div className="eyebrow">{shared ? "Shared track" : "Producer workspace"} <span aria-hidden="true">/</span> Mix {track.versions.length - track.versions.indexOf(version)}</div>
                     {!shared && !sample && (
                       <button
                         className="track-folder"
@@ -2237,13 +2242,14 @@ function WorkspaceView({
                           </label>
                           <span className="composer-mix">{version.label}</span>
                         </div>
+                        <label htmlFor="note-body" className="comment-label">Leave a comment</label>
                         <textarea
                           id="note-body"
                           aria-label="Comment"
                           aria-describedby="draft-cue"
                           required
-                          maxLength={2000}
-                          placeholder={sampleRole ? "What should change here?" : "What’s working? What needs another take?"}
+                          maxLength={wholeVersion ? 1986 : 2000}
+                          placeholder="What do you hear?"
                           value={note}
                           onFocus={() => {
                             const position = readPlayhead();
@@ -2254,17 +2260,18 @@ function WorkspaceView({
                         <div className="composer-bottom">
                           <div className="composer-cue">
                             <div className="cue-stamp" id="draft-cue">
-                              <span>{noteTime === null ? "Playhead" : "Pinned"}</span>
-                              <time>{preciseTime(noteTime ?? time)}</time>
+                              {wholeVersion?<span>Whole track</span>:<><span>{noteTime === null ? "At" : "Pinned"}</span>
+                              <time>{preciseTime(noteTime ?? time)}</time></>}
                             </div>
                             <button
                               type="button"
                               className="use-playhead"
                               aria-describedby="draft-cue"
-                              onClick={() => setNoteTime(readPlayhead())}
+                              onClick={() => {setWholeVersion(false);setNoteTime(readPlayhead());}}
                             >
-                              Use playhead
+                              Use current time
                             </button>
+                            <button className="use-playhead" type="button" aria-pressed={wholeVersion} onClick={()=>setWholeVersion(true)}>Whole track</button>
                           </div>
                           <button
                             className="button primary"

@@ -4,10 +4,11 @@ import PrivateSession from "../private-session";
 import "./settings.css";
 
 const destinations = [
-  ["/profile", "Profile"],
   ["/settings/account", "Account"],
+  ["/settings/privacy", "Privacy"],
   ["/settings/appearance", "Appearance"],
   ["/settings/subscription", "Subscription"],
+  ["/settings/language", "Language"],
 ];
 
 export default function SettingsShell({ viewer, current, returnId, children }) {
@@ -18,7 +19,11 @@ export default function SettingsShell({ viewer, current, returnId, children }) {
   if (token) params.set("workspace", token);
   const query = params.size ? "?" + params : "";
   const content = (
-    <div className="preferences">
+    <div
+      className={
+        current === "/profile" ? "preferences artist-profile" : "preferences"
+      }
+    >
       <header className="preferences-bar">
         <a
           className="brand"
@@ -36,17 +41,19 @@ export default function SettingsShell({ viewer, current, returnId, children }) {
         <SettingsBack owner={viewer.account?.id || viewer.mode} token={token} />
       </header>
       <div className="preferences-body">
-        <nav className="preferences-nav" aria-label="Workspace preferences">
-          {destinations.map(([path, name]) => (
-            <a
-              key={path}
-              href={path + query}
-              aria-current={current === path ? "page" : undefined}
-            >
-              {name}
-            </a>
-          ))}
-        </nav>
+        {current !== "/profile" && (
+          <nav className="preferences-nav" aria-label="Workspace preferences">
+            {destinations.map(([path, name]) => (
+              <a
+                key={path}
+                href={path + query}
+                aria-current={current === path ? "page" : undefined}
+              >
+                {name}
+              </a>
+            ))}
+          </nav>
+        )}
         <main className="preferences-main">{children}</main>
       </div>
       <footer>Made for MIS325.</footer>

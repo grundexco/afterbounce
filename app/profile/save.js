@@ -44,7 +44,7 @@ export async function saveProfile(accountId, revision, draft) {
   const { data, error } = await statement.select("revision").maybeSingle();
   if (error?.code === "23505") {
     if (error.message.includes("ab_profiles_handle_key"))
-      return { error: "That handle is already in use. Try another." };
+      return { error: "That username is already in use. Try another." };
     return {
       error: "Your profile changed in another tab. Reload before saving.",
     };

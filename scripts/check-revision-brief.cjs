@@ -26,7 +26,7 @@ async function check(base, dir) {
     const d = owner.getByRole("dialog");
     await d.getByLabel("Track link access").selectOption("link");
     await btn(d,"Create listening link").click();
-    const link = d.getByRole("link",{name:"Open listening room"});
+    const link = d.getByRole("link",{name:"Open track"});
     await link.waitFor();
     const url = new URL(await link.getAttribute("href"),base);
     assert.equal(url.search,"");

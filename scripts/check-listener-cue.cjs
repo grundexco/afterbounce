@@ -96,7 +96,7 @@ async function checkListenerCue(page, shareUrl) {
   await draft.and(page.locator(":focus")).waitFor();
   await draft.fill("Check the synthetic pickup " + sample);
   await seek.fill("4");
-  const retime = page.locator(".composer").getByRole("button", { name: /playhead/i });
+  const retime = page.locator(".composer").getByRole("button", { name: /use current time/i });
   const revisedTime = await captureWhilePlaying(page, retime, touch);
   await postAt(await draft.inputValue(), revisedTime);
 }
@@ -119,7 +119,7 @@ async function main() {
     const access = dialog.getByLabel("Track link access");
     await access.selectOption("link");
     await dialog.getByRole("button", { name: "Create listening link" }).click();
-    const path = await dialog.getByRole("link", { name: "Open listening room" }).getAttribute("href");
+    const path = await dialog.getByRole("link", { name: "Open track" }).getAttribute("href");
     try {
       await checkListenerCue(listener, new URL(path, origin).href);
     } finally {

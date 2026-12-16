@@ -9,6 +9,8 @@ import "../../login/auth.css";
 
 const sections = {
   account: "Account",
+  privacy: "Privacy",
+  language: "Language",
   appearance: "Appearance",
   subscription: "Subscription",
 };
@@ -36,6 +38,53 @@ export default async function SettingsPage({ params, searchParams }) {
   if (recovery && viewer.mode === "guest")
     redirect("/login?next=" + encodeURIComponent("/account?reset=1"));
   let content;
+  if (section === "privacy")
+    content = (
+      <>
+        <h1>Privacy</h1>
+        <p className="pref-lede">
+          Projects are private until you create a link. Anyone you send a link
+          to can pass it on.
+        </p>
+        <dl className="plan-details">
+          <div>
+            <dt>Project links</dt>
+            <dd>
+              Listen only. Open a project and choose Share project to turn off
+              its link.
+            </dd>
+          </div>
+          <div>
+            <dt>Track links</dt>
+            <dd>
+              Choose Share track, then Link settings to control comments and
+              downloads.
+            </dd>
+          </div>
+          <div>
+            <dt>Artist page</dt>
+            <dd>
+              Visibility is independent of your tracks.{" "}
+              <a
+                href={viewer.mode === "guest" ? "/profile?guest=1" : "/profile"}
+              >
+                Edit profile visibility →
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </>
+    );
+  if (section === "language")
+    content = (
+      <>
+        <h1>Language</h1>
+        <p className="pref-lede">
+          Afterbounce is currently available in English. Artist names and
+          comments can use any language.
+        </p>
+      </>
+    );
   if (section === "appearance") content = <Appearance />;
   if (section === "subscription")
     content = (
@@ -53,7 +102,8 @@ export default async function SettingsPage({ params, searchParams }) {
           </div>
         </dl>
         <p className="pref-note">
-          Paid subscriptions are planned for a future release.
+          Concept only · A future Studio plan could include more audio storage
+          and longer access to exported videos. No paid plan is available.
         </p>
       </>
     );
@@ -89,7 +139,11 @@ export default async function SettingsPage({ params, searchParams }) {
       );
   }
   return (
-    <SettingsShell viewer={viewer} current={path} returnId={recovery ? null : query.workspace}>
+    <SettingsShell
+      viewer={viewer}
+      current={path}
+      returnId={recovery ? null : query.workspace}
+    >
       {content}
     </SettingsShell>
   );

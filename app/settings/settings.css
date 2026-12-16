@@ -516,3 +516,11 @@ html[data-mode="light"] .palette-amber .palette-sample {
 .starting-intensity label { display: flex; gap: 12px; justify-content: space-between; font-size: 14px; }
 .starting-intensity input { min-height: 32px; width: 100%; accent-color: var(--mint); }
 .starting-intensity p { font-size: 13px; color: var(--muted); }
+html[data-mode="light"] .preferences {
+ --bg:#f6f6f1;--surface:#fffffb;--panel:#f0f1ed;--navigation-face:#fffffb;--line:#cfd5ca;--glass-rim:#d5dacf;--glass-shadow:none;
+ background:var(--bg)
+}
+html[data-mode="light"] .preferences .pref-field :is(input,textarea,select){background:#fffffb;border:1px solid #777f77}
+html[data-mode="light"] .preferences .plan-details{background:var(--surface)}
+.preferences .plan-details a{color:var(--mint);text-decoration:underline}
+@media(max-width:850px){.preferences .preferences-nav{display:flex;align-items:center;flex-wrap:wrap;position:static}.preferences-nav a{flex:auto;justify-content:center}}

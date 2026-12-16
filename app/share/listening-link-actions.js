@@ -16,7 +16,7 @@ export default function ListeningLinkActions({ hosted, token, title, project = f
   }
   const path = (project ? "/listen/" : "/share/") + encodeURIComponent(token) + (query.size ? "?" + query : "");
   useEffect(() => setMessage(""), [path]);
-  const openLabel = project ? "Open project player" : "Open listening room";
+  const openLabel = project ? "Open project player" : "Open track";
   const url = origin ? new URL(path, origin).href : "";
   const payload = { title, url };
   const showShare = hosted && Boolean(url) && typeof navigator.share === "function" &&

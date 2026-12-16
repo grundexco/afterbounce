@@ -1,7 +1,7 @@
 import ProjectListener from "../project-listener";
 
 export const metadata = {
-  title: "Project listening room · Afterbounce",
+  title: "Shared project · Afterbounce",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

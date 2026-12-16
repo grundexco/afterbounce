@@ -14,7 +14,7 @@ function returnLabel(destination) {
   if (destination.startsWith("/profile")) return "Continue to your profile";
   if (destination.startsWith("/settings/")) return "Continue to settings";
   if (destination.startsWith("/account")) return "Continue to your account";
-  if (destination === "/") return "Go to library";
+  if (destination === "/") return "Open projects";
   return destination.includes("track=")
     ? "Continue to your mix"
     : "Continue to your library";
@@ -139,14 +139,14 @@ export default function Welcome({ account, next, workspace, replay = false }) {
       </ol>
       {step === 1 ? (
         <>
-          <h1>Set your producer name</h1>
+          <h1>Choose your artist name</h1>
           <p className="auth-lede">
-            Use the name you want on your mix notes. You can change it in your
+            This name appears on your comments and videos. You can change it in your
             profile.
           </p>
           <form method="post" className="auth-form" onSubmit={confirmName}>
             <label>
-              Producer name
+              Artist name
               <input
                 ref={nameInput}
                 name="name"
@@ -204,11 +204,10 @@ export default function Welcome({ account, next, workspace, replay = false }) {
       ) : (
         <>
           <h1 ref={heading} tabIndex={-1}>
-            Start your first mix
+            Make it yours
           </h1>
           <p className="auth-lede">
-            Pick your own audio or start with the drum arrangement from Melody to master. You can
-            add a revision after saving the track.
+            Set up your artist page or start a private project. You can add a username, a photo and a short bio at any time.
           </p>
           <div
             className="welcome-start"
@@ -236,8 +235,8 @@ export default function Welcome({ account, next, workspace, replay = false }) {
                 <path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
               </svg>
               <span>
-                <strong>Upload a mix</strong>
-                <small>Choose an audio file from your device</small>
+                <strong>Start a project</strong>
+                <small>Give the project a name, then drop in your audio</small>
               </span>
               <span className="welcome-arrow" aria-hidden="true">
                 →
@@ -247,7 +246,7 @@ export default function Welcome({ account, next, workspace, replay = false }) {
               type="button"
               className="welcome-choice"
               disabled={saving}
-              onClick={() => finish("/?start=demo")}
+              onClick={() => finish("/profile")}
             >
               <svg
                 aria-hidden="true"
@@ -266,8 +265,8 @@ export default function Welcome({ account, next, workspace, replay = false }) {
                 />
               </svg>
               <span>
-                <strong>Try the demo beat</strong>
-                <small>Melody to master · 20-second excerpt</small>
+                <strong>Set up your profile</strong>
+                <small>Choose a username, photo and genres</small>
               </span>
               <span className="welcome-arrow" aria-hidden="true">
                 →

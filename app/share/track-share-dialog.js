@@ -84,7 +84,7 @@ export default function TrackShareDialog({
         </label>
         <p className="share-hint" id="share-access-hint">
           {enabled
-            ? requested ? (hosted ? "Anyone with the track link can open the listening room." : "This listening room opens on this Mac.")
+            ? requested ? (hosted ? "Anyone with the track link can listen to this track." : "This track opens on this Mac.")
               : "The link stays active until you choose Turn off track link. This also closes every mix and timestamp link for this track."
             : requested ? "The track stays restricted until you choose Create listening link."
               : "This track has no listening link."}

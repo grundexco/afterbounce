@@ -160,7 +160,7 @@ export default function ProjectListener({ token }) {
         {project ? (
           <>
             <header className="listen-title">
-              <p>Project listening room</p>
+              <p>Shared project</p>
               <h1 ref={heading} tabIndex={-1} aria-describedby={momentNotice ? "listen-link-status" : undefined}>{project.name}</h1>
               <span>{count} {count === 1 ? "track" : "tracks"}{count > 0 && " · " + formatCueTime(duration)}</span>
               <p className="listen-status" id="listen-link-status" role="status">{momentNotice}</p>

@@ -2094,3 +2094,8 @@ html[data-mode] .player .transport .play-button {
 @font-face { font-family: "AB Manrope"; src: url("./fonts/titles/manrope.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "AB Barlow"; src: url("./fonts/titles/barlow-semi-condensed.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "AB Bodoni"; src: url("./fonts/titles/bodoni.woff2") format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
+
+.composer .comment-label {display:block;font-weight:650;margin:.7rem 0 .3rem}
+.composer .composer-cue {flex-wrap:wrap}
+.composer .use-playhead[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+.composer textarea::placeholder{color:var(--muted);opacity:.85}

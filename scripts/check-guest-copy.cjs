@@ -175,7 +175,7 @@ async function checkGuestCopy(page, origin, signIn) {
   const consent = url => url.pathname === "/guest-copy/" + source.id && url.searchParams.get("mix") === selectedMix;
   await page.waitForURL(url => consent(url) || url.pathname === "/onboarding");
   if (new URL(page.url()).pathname === "/onboarding") {
-    await page.getByLabel("Producer name").fill("QA Producer");
+    await page.getByLabel("Artist name").fill("QA Producer");
     await button(page, "Continue").press("Enter");
     await page.getByRole("button", { name: /^Review guest track/i }).press("Enter");
     await page.waitForURL(consent);
@@ -270,7 +270,7 @@ async function checkGuestCopy(page, origin, signIn) {
     await access.selectOption("link");
     assert.equal((await privateLibrary())[0].share_token, null);
     await button(share, "Create listening link").press("Enter");
-    const open = link(share, "Open listening room");
+    const open = link(share, "Open track");
     await open.waitFor();
     const listeningUrl = new URL(await open.getAttribute("href"), origin);
     await button(share, "Close dialog").click();

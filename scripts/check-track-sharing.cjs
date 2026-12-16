@@ -48,7 +48,7 @@ async function checkTrackSharing(owner, listener, origin) {
   const accessStatus = dialog.locator("#share-current-access");
   const role = dialog.getByLabel("Listener role");
   const download = dialog.getByLabel("Allow file downloads");
-  const open = dialog.getByRole("link", { name: "Open listening room" });
+  const open = dialog.getByRole("link", { name: "Open track" });
   const enable = button(dialog, "Create listening link");
   const changePermission = async action => {
     const saved = owner.waitForResponse(r => r.url() === trackUrl && r.request().method() === "PATCH");

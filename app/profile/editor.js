@@ -8,13 +8,20 @@ import {
   photoChangeChannel,
   guestResetKey,
   profileValues,
-  sleeves,
 } from "../../lib/producer-profile.mjs";
 import { saveProfile } from "./save";
 import ArtistCard from "./artist-card";
 import ArtworkFields from "./artwork-fields";
 import { prepareProfileImage } from "../../lib/profile-image-client.mjs";
 import "./artist.css";
+import "./artist-editor.css";
+import {
+  artistBio,
+  composeBio,
+  roles,
+  genres,
+  places,
+} from "../../lib/artist-details.mjs";
 
 export default function ProfileEditor({
   mode,
@@ -35,6 +42,8 @@ export default function ProfileEditor({
   const imageJob = useRef(null);
   const saving = useRef(false);
   const guestEpoch = useRef(null);
+  const bio = artistBio(draft.bio);
+  const bioLimit = 360 - composeBio(" ", bio.tags).length + 1;
   const dirty = Object.keys(draft).some(
     (field) => draft[field] !== saved[field],
   );
@@ -222,7 +231,7 @@ export default function ProfileEditor({
       <p className="pref-lede">
         {local
           ? "Shape your artist page and save a preview in this browser."
-          : "Choose how listeners see you and which mix they hear first."}{" "}
+          : "Edit your artist page. You decide when to make it public."}{" "}
         <a className="pref-preview-jump" href="#artist-preview">
           See preview
         </a>
@@ -230,6 +239,17 @@ export default function ProfileEditor({
       <div className="pref-layout">
         <form className="pref-form" onSubmit={save}>
           <fieldset disabled={!ready || busy}>
+            <ArtworkFields
+              draft={draft}
+              preparing={preparing}
+              error={imageError}
+              onChoose={chooseImage}
+              onRemove={(field) => {
+                setImageError("");
+                set(field, null);
+              }}
+            />
+
             <label className="pref-field">
               Artist name
               <input
@@ -241,9 +261,9 @@ export default function ProfileEditor({
               />
             </label>
             <label className="pref-field">
-              Profile handle
+              Username
               <input
-                aria-label="Profile handle"
+                aria-label="Username"
                 aria-describedby="profile-handle-address"
                 autoCapitalize="none"
                 autoCorrect="off"
@@ -262,30 +282,88 @@ export default function ProfileEditor({
                 Role
                 <input
                   maxLength={60}
-                  placeholder="Producer, artist, engineer…"
+                  list="artist-roles"
+                  placeholder="Choose or type a role"
                   value={draft.role}
                   onChange={(e) => set("role", e.target.value)}
                 />
+                <datalist id="artist-roles">
+                  {roles.map((role) => (
+                    <option value={role} key={role} />
+                  ))}
+                </datalist>
               </label>
               <label className="pref-field">
                 Based in
                 <input
                   maxLength={80}
-                  placeholder="City or region"
+                  list="artist-places"
+                  placeholder="Find a city"
                   value={draft.location}
-                  onChange={(e) => set("location", e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    e.target.setCustomValidity(
+                      value &&
+                        value !== saved.location &&
+                        !places.includes(value)
+                        ? "Choose a city from the list or leave this blank."
+                        : "",
+                    );
+                    set("location", value);
+                  }}
                 />
+                <datalist id="artist-places">
+                  {places.map((place) => (
+                    <option value={place} key={place} />
+                  ))}
+                </datalist>
               </label>
             </div>
+            <fieldset className="pref-group">
+              <legend>Genres · {bio.tags.length} of 5</legend>
+              <div className="genre-list">
+                {genres.map((tag) => {
+                  const active = bio.tags.includes(tag);
+                  const next = composeBio(
+                    bio.text,
+                    active
+                      ? bio.tags.filter((t) => t !== tag)
+                      : [...bio.tags, tag],
+                  );
+                  return (
+                    <button
+                      type="button"
+                      key={tag}
+                      aria-pressed={active}
+                      disabled={
+                        !active && (bio.tags.length >= 5 || next.length > 360)
+                      }
+                      onClick={() => set("bio", next)}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
+              <small className="pref-note">
+                Selected tags appear below your bio and count toward its 360
+                characters.
+              </small>
+            </fieldset>
             <label className="pref-field">
               Bio
               <textarea
                 rows={3}
-                maxLength={360}
+                maxLength={bioLimit}
                 placeholder="A little about your sound."
-                value={draft.bio}
-                onChange={(e) => set("bio", e.target.value)}
+                value={bio.text}
+                onChange={(e) =>
+                  set("bio", composeBio(e.target.value, bio.tags))
+                }
               />
+              <small>
+                {bio.text.length} / {bioLimit}
+              </small>
             </label>
             <label className="pref-field">
               Website
@@ -297,55 +375,20 @@ export default function ProfileEditor({
                 onChange={(e) => set("website", e.target.value)}
               />
             </label>
-            <ArtworkFields
-              draft={draft}
-              preparing={preparing}
-              error={imageError}
-              onChoose={chooseImage}
-              onRemove={(field) => {
-                setImageError("");
-                set(field, null);
-              }}
-            />
-            <fieldset className="pref-group">
-              <legend>Sleeve color</legend>
-              <div className="pref-sleeves">
-                {Object.entries(sleeves).map(([key, label]) => (
-                  <label className={"sleeve-" + key} key={key}>
-                    <input
-                      name="sleeve"
-                      type="radio"
-                      value={key}
-                      checked={draft.sleeve === key}
-                      onChange={() => set("sleeve", key)}
-                    />
-                    <i aria-hidden="true" />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             {!local && (
               <>
-                <label className="pref-field">
-                  Featured track
-                  <select
-                    value={featured ? draft.featured_token : ""}
-                    onChange={(e) => set("featured_token", e.target.value)}
-                  >
-                    <option value="">No featured track</option>
-                    {sharedTracks.map((track) => (
-                      <option key={track.share_token} value={track.share_token}>
-                        {track.title}
-                      </option>
-                    ))}
-                  </select>
-                  <small>
-                    {sharedTracks.length
-                      ? "Turning off its listening link removes the track from your page."
-                      : "Share a track from your library to feature it here."}
-                  </small>
-                </label>
+                {featured && (
+                  <div>
+                    <span>Currently linked · {featured.title}</span>{" "}
+                    <button
+                      type="button"
+                      className="remove-feature"
+                      onClick={() => set("featured_token", "")}
+                    >
+                      Remove from profile
+                    </button>
+                  </div>
+                )}
                 <label className="pref-toggle">
                   <input
                     type="checkbox"

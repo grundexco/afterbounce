@@ -1,9 +1,12 @@
 import { safeWebsite, sleeves } from "../../lib/producer-profile.mjs";
 
+import { artistBio } from "../../lib/artist-details.mjs";
+
 export default function ArtistCard({ profile, featured, preview = false }) {
   const color = Object.hasOwn(sleeves, profile.sleeve)
     ? profile.sleeve
     : "fern";
+  const bio = artistBio(profile.bio);
   const website = safeWebsite(profile.website);
   const artistName = profile.artist_name.trim() || "Artist name";
   const initials = artistName
@@ -41,7 +44,14 @@ export default function ArtistCard({ profile, featured, preview = false }) {
             {[profile.role, profile.location].filter(Boolean).join(" · ")}
           </p>
         )}
-        {profile.bio && <p className="artist-bio">{profile.bio}</p>}
+        {bio.text && <p className="artist-bio">{bio.text}</p>}
+        {bio.tags.length > 0 && (
+          <div className="artist-genres">
+            {bio.tags.map((g) => (
+              <span key={g}>#{g}</span>
+            ))}
+          </div>
+        )}
         {website && (
           <a
             className="artist-link"

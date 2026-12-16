@@ -1,0 +1,172 @@
+.artist-profile .preferences-body {
+  display: block;
+  max-width: 1200px;
+  padding-top: clamp(1.8rem, 4vw, 3.5rem);
+}
+.artist-profile .pref-layout {
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: clamp(2.2rem, 6vw, 6rem);
+}
+.artist-profile .pref-form fieldset {
+  min-width: 0;
+}
+.picture-stack {
+  position: relative;
+  margin-bottom: 3.1rem;
+}
+.picture-picker {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(125deg, #253c37, #687c5d, #bf7953);
+  font-size: 0.86rem;
+}
+.picture-picker img,
+.picture-picker input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  cursor: pointer;
+}
+.picture-picker input {
+  opacity: 0;
+}
+.picture-picker b {
+  font-size: 2.2rem;
+  align-self: flex-start;
+  margin-top: 13%;
+}
+.picture-picker span {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  line-height: 1.25;
+  border-radius: 20px;
+  padding: 0.45rem 0.85rem;
+  background: #101813c9;
+  white-space: nowrap;
+  font-weight: 590;
+}
+.picture-picker:focus-within {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+.banner_image {
+  width: 100%;
+  aspect-ratio: 3;
+  border-radius: 15px;
+  background:
+    radial-gradient(ellipse at 15% 95%, #e7bd8a, transparent 60%),
+    repeating-radial-gradient(
+      ellipse at 95% 95%,
+      #253b36 8px,
+      #899887 10px,
+      #314840 11px,
+      #486359 30px
+    );
+}
+.avatar_image {
+  position: absolute;
+  bottom: -42px;
+  left: 5%;
+  border-radius: 50%;
+  outline: 5px solid var(--bg);
+  width: clamp(93px, 12vw, 122px);
+  aspect-ratio: 1;
+}
+.avatar_image span {
+  width: 100%;
+  text-align: center;
+  right: 0;
+  bottom: 0;
+  padding: 0.35rem 0.1rem 0.85rem;
+  border-radius: 0;
+  font-size: 0.76rem;
+}
+.remove-images {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+.remove-images button,
+.remove-feature {
+  font-size: 0.9rem;
+  text-decoration: underline;
+  background: none;
+  color: var(--mint);
+  border: 0;
+  min-height: 36px;
+  padding: 0;
+}
+.artist-profile .pref-form .pref-field :is(input, textarea, select) {
+  border-radius: 10px;
+  font-size: 1rem;
+  padding: 0.8rem 0.9rem;
+  width: 100%;
+}
+.artist-profile .pref-row > * {
+  min-width: 0;
+}
+.artist-profile .genre-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.genre-list button {
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  padding: 0.35rem 0.7rem;
+  min-height: 36px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+}
+.genre-list button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--bg);
+}
+.genre-list button:disabled {
+  cursor: not-allowed;
+}
+.artist-genres {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--mint);
+  margin-top: 0.7rem;
+  font-size: 0.93rem;
+}
+.artist-profile .pref-note {
+  display: block;
+  margin: 0.4rem 0;
+}
+@media (max-width: 920px) {
+  .artist-profile .pref-layout {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .artist-profile .pref-form .pref-row {
+    grid-template-columns: 1fr;
+  }
+  .artist-profile .pref-preview {
+    position: static;
+  }
+  .artist-profile .pref-preview-jump {
+    display: inline-flex;
+  }
+}
+@media (max-width: 520px) {
+  .picture-picker span {
+    font-size: 0.68rem;
+  }
+  .banner_image span {
+    right: 8px;
+    bottom: 8px;
+  }
+}
