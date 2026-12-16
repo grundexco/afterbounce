@@ -314,7 +314,8 @@ export default function UploadForm({
         try {
           const form = uploadData(item);
           dispatch({ id: item.id, patch: { state: "saving", stage: "Saving…", error: "" } });
-          const result = await onSave(form, confirmed, { batch });
+          const progress=fraction=>dispatch({id:item.id,patch:{progress:fraction,stage:fraction===1?"Confirming…":"Uploading · "+Math.round(fraction*100)+"%"}});
+          const result = await onSave(form, confirmed, { batch,progress });
           if (result === false) {
             dispatch({ id: item.id, patch: { state: "ready", stage: "Ready" } });
             return;
@@ -479,11 +480,11 @@ export default function UploadForm({
                   {item.stage}
                 </span>
                 <Waveform peaks={item.peaks} />
-                {(item.state === "scanning" || item.state === "queued") && (
+                {(item.state === "scanning" || item.state === "queued"|| item.state === "saving") && (
                   <progress
                     max="1"
                     value={item.progress}
-                    aria-label={"Analyzing " + item.file.name}
+                    aria-label={(item.state==="saving"?"Uploading ":"Analyzing ") + item.file.name}
                   />
                 )}
               </button>

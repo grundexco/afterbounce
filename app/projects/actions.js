@@ -394,7 +394,7 @@ export default function Actions({
           projectId={!revision && real ? project.id : undefined}
           destination={project?.name}
           busy={busy}
-          onSave={async (form) => {
+          onSave={async (form, count, { progress }) => {
             if (!canLeave()) return false;
             setBusy(true);
             try {
@@ -420,7 +420,7 @@ export default function Actions({
               }
               const saved = guest
                 ? await api("upload", "POST", form)
-                : (await uploadHostedAudio(form)).track;
+                : (await uploadHostedAudio(form, progress)).track;
               last.current = saved;
               // An upload and a preference update are separate writes. Never
               // invite a duplicate upload if only the second write fails.
