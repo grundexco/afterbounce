@@ -273,3 +273,13 @@ html[data-mode="light"][data-theme="amber"] .record-room {
 .posted > div > b {
   overflow-wrap: anywhere;
 }
+.room-top .identity-trigger{color:var(--room-fg);width:auto;min-width:0}
+.room-top .identity-trigger .identity-label small{color:var(--room-quiet)}
+.room-top .workspace-exit{white-space:nowrap;text-decoration:underline;text-underline-offset:4px;padding:.5rem 0;color:var(--room-fg);font-size:.9rem}
+.room-top .identity-menu{gap:.8rem;min-width:0}
+.room-top .identity-error{position:absolute;right:0;top:100%;background:var(--room-face);min-width:210px}
+@media(max-width:620px){
+ .room-top .identity-menu{gap:.4rem}
+ .room-top .workspace-exit{font-size:.8rem}
+ .room-top .identity-trigger .identity-chevron,.room-top .identity-trigger .identity-label{display:none}
+}

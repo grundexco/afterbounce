@@ -1,3 +1,4 @@
+export const contactKey = (owner) => "afterbounce.contact." + owner;
 export const signOutEvent = "afterbounce.accountSignedOut";
 
 export async function changeAccount(accountId, action, value) {
@@ -13,6 +14,7 @@ export async function changeAccount(accountId, action, value) {
     );
   }
   if (action === "signout") {
+    try { sessionStorage.removeItem(contactKey(accountId)); } catch {}
     // The request clears the session cookie. Other player tabs should close immediately.
     try {
       localStorage.setItem(

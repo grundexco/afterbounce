@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ContactDetails from "./contact-details";
 import { changeAccount } from "./request";
 
 export default function Settings({ account, recovery }) {
@@ -60,7 +61,10 @@ export default function Settings({ account, recovery }) {
   return (
     <>
       <h1>{editingPassword ? "Set a new password" : "Account"}</h1>
-      <p className="auth-lede">{account.email}</p>
+      <div className="account-summary">
+        <div><small>Sign-in email</small><strong>{account.email}</strong></div>
+        {!editingPassword && <a href="/profile">Edit artist profile ↗</a>}
+      </div>
       {error && (
         <p className="auth-alert" role="alert">
           {error}
@@ -131,6 +135,10 @@ export default function Settings({ account, recovery }) {
               : "Save producer name"}
         </button>
       </form>
+      {!editingPassword && <>
+        <ContactDetails owner={account.id} />
+        <h2 className="account-security">Password & session</h2>
+      </>}
       <div className="auth-actions">
         <button
           className="auth-inline"

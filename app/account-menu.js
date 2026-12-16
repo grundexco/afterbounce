@@ -70,6 +70,7 @@ export default function AccountMenu({
   onPreferences,
   allowSignOut,
   onSignedOut,
+  quickSignOut = false,
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -204,6 +205,12 @@ export default function AccountMenu({
           />
         </svg>
       </button>
+      {quickSignOut && account && !open && (
+        <button className="workspace-exit" type="button" onClick={signOut} disabled={busy}>
+          {busy ? "Signing out…" : "Sign out"}
+        </button>
+      )}
+      {quickSignOut && !open && error && <p className="identity-error" role="alert">{error}</p>}
       {open && (
         <div className="identity-panel">
           <div className="identity-head">

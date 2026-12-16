@@ -423,6 +423,7 @@ export default function ProjectRoom({
                   setShared(true);
                 }
               }}
+              quickSignOut
               allowSignOut={canLeave}
               onSignedOut={() => deck.pause()}
             />

@@ -54,7 +54,15 @@ export default function SettingsShell({ viewer, current, returnId, children }) {
             ))}
           </nav>
         )}
-        <main className="preferences-main">{children}</main>
+        <main className="preferences-main">
+          {children}
+          {current !== "/profile" && <nav className="policy-links" aria-label="About your data">
+            <a href="/privacy">Privacy policy</a>
+            <a href="/cookies">Cookies</a>
+            <a href="/terms">Terms of use</a>
+            <a href="/contact">Contact us</a>
+          </nav>}
+        </main>
       </div>
       <footer>Made for MIS325.</footer>
     </div>

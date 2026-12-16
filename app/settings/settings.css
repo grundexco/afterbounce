@@ -511,11 +511,6 @@ html[data-mode="light"] .palette-amber .palette-sample {
   }
 }
 
-.starting-intensity { display: grid; gap: 8px; min-width: 0; border: 0; margin: 24px 0 0; padding: 0; }
-.starting-intensity legend { margin-bottom: 8px; font-weight: 650; }
-.starting-intensity label { display: flex; gap: 12px; justify-content: space-between; font-size: 14px; }
-.starting-intensity input { min-height: 32px; width: 100%; accent-color: var(--mint); }
-.starting-intensity p { font-size: 13px; color: var(--muted); }
 html[data-mode="light"] .preferences {
  --bg:#f6f6f1;--surface:#fffffb;--panel:#f0f1ed;--navigation-face:#fffffb;--line:#cfd5ca;--glass-rim:#d5dacf;--glass-shadow:none;
  background:var(--bg)
@@ -524,3 +519,25 @@ html[data-mode="light"] .preferences .pref-field :is(input,textarea,select){back
 html[data-mode="light"] .preferences .plan-details{background:var(--surface)}
 .preferences .plan-details a{color:var(--mint);text-decoration:underline}
 @media(max-width:850px){.preferences .preferences-nav{display:flex;align-items:center;flex-wrap:wrap;position:static}.preferences-nav a{flex:auto;justify-content:center}}
+
+html[data-mode="light"][data-theme="fern"] .preferences {
+  --bg:#eff5ec; --surface:#fbfff9; --navigation-face:#dfebdf; --glass-rim:#bdcebe; --line:#bcccbc;
+}
+html[data-mode="light"][data-theme="graphite"] .preferences {
+  --bg:#e8eef8; --surface:#f9fbff; --navigation-face:#d3deef; --glass-rim:#b6c5dc; --line:#b7c5d9;
+  --text:#192742; --muted:#425675; --control-line:#506589;
+}
+html[data-mode="light"][data-theme="amber"] .preferences {
+  --bg:#fcf0de; --surface:#fffcf5; --navigation-face:#f1debe; --glass-rim:#d3b996; --line:#d3bc9f;
+  --text:#3c2918; --muted:#6d4930; --control-line:#805836;
+}
+.preferences .palette-choice:has(:checked){outline:2px solid var(--mint);outline-offset:2px}
+.preferences .policy-links{display:flex;flex-wrap:wrap;gap:.7rem 1.4rem;border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem;font-size:.85rem;color:var(--muted)}
+.policy-links a,.account-summary a{text-decoration:underline;text-underline-offset:4px;padding-block:.25rem}
+.account-summary{margin:1.25rem 0 1.5rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;justify-content:space-between;overflow-wrap:anywhere}
+.account-summary small,.account-contacts p{color:var(--muted);line-height:1.5}
+.account-summary strong{display:block}
+.account-summary a,.account-contacts p{font-size:.9rem}
+.account-contacts {margin:1.5rem 0;border-block:1px solid var(--line);padding:1rem 0}
+.account-contacts summary{font-weight:620;cursor:pointer}
+.account-security{font-size:1.08rem;letter-spacing:-.02em}

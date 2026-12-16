@@ -115,7 +115,7 @@ const pages = {
       ],
       [
         "Accounts and projects",
-        "Signed-in projects, tracks, versions, metadata and listener comments use online account storage. Project covers and private project and track notes in this workspace stay on the current browser. Keep your device access private.",
+        "Signed-in projects, tracks, versions, metadata and listener comments use online account storage. Project covers and private project and track notes in this workspace stay on the current browser. Optional phone and backup email details stay in the current tab and do not change sign-in or recovery. Keep your device access private.",
       ],
       [
         "Listening links",

@@ -77,10 +77,8 @@ async function run(){
     await page.waitForURL("**/*recipe=*");
     const saved=page.url();
     await page.goto(base+"/settings/appearance?guest=1");
-    const preferred=page.getByRole("slider",{name:"Starting intensity"});
-    await preferred.press("Home");
-    for(let i=0;i<10;i++)await preferred.press("ArrowRight");
-    await page.goto(url);assert.equal(await intensity.inputValue(),"0.5");
+    assert.equal(await page.getByRole("slider",{name:"Starting intensity"}).count(),0);
+    await page.goto(url);assert.equal(await intensity.inputValue(),"0.7");
     await page.goto(saved);assert.equal(await intensity.inputValue(),"0.35");
     await page.setViewportSize({width:320,height:640});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
