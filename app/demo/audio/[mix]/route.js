@@ -1,22 +1,40 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-export const dynamic = "force-static";
-export const dynamicParams = false;
-export function generateStaticParams() {
-  return [{ mix: "original" }, { mix: "revision" }];
-}
-export async function GET(_request, { params }) {
-  const { mix } = await params;
-  if (mix !== "original" && mix !== "revision")
-    return new Response(null, { status: 404 });
-  const stem = mix === "revision" ? "final-master" : "drum-arrangement";
-  const bytes = await readFile(path.join(process.cwd(), "samples", stem + ".wav"));
-  return new Response(bytes, {
-    headers: {
-      "Content-Type": "audio/wav",
-      "Content-Length": String(bytes.length),
-      "Content-Disposition": `inline; filename="Melody-to-master-${stem}.wav"`,
-      "Cache-Control": "public, max-age=86400",
-    },
+
+// WebKit probes with bytes=0-1 before it will seek or even start a WAV.
+// Only the two public excerpts are addressable. Never use a requested file path.
+const files = new Map([
+  ["original", "drum-arrangement.wav"],
+  ["revision", "final-master.wav"],
+]);
+export async function GET(request, { params }) {
+  const filename = files.get((await params).mix);
+  if (!filename) return new Response(null, { status: 404 });
+  const bytes = await readFile(path.join(process.cwd(), "samples", filename));
+  const size = bytes.length;
+  const headers = new Headers({
+    "Content-Type": "audio/wav",
+    "Content-Length": String(size),
+    "Accept-Ranges": "bytes",
+    "Content-Disposition":
+      'inline; filename="Melody-to-master-' + filename + '"',
+    "Cache-Control": "public, max-age=86400",
   });
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || "");
+  if (!range || (!range[1] && !range[2]))
+    return new Response(bytes, { headers });
+  const start = range[1]
+    ? Number(range[1])
+    : Math.max(0, size - Number(range[2]));
+  const end =
+    range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+  if (start > end || start >= size)
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": "bytes */" + size },
+    });
+  headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+  headers.set("Content-Length", String(end - start + 1));
+  headers.set("Cache-Control", "private, max-age=86400");
+  return new Response(bytes.subarray(start, end + 1), { status: 206, headers });
 }

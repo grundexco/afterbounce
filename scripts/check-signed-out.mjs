@@ -101,6 +101,10 @@ for (const mix of ["original", "revision"]) {
   assert.equal(wav.toString("ascii", 0, 4), "RIFF");
   assert.equal(wav.toString("ascii", 8, 12), "WAVE");
   assert.ok(wav.length > 44, "The demo mix must include audio frames");
+  const probe=await fetch(new URL("/demo/audio/"+mix,origin),{ headers: {Range: "bytes=0-1"} });
+  assert.equal(probe.status,206);
+  assert.equal(probe.headers.get("content-range"), "bytes 0-1/"+wav.length);
+  assert.deepEqual(Buffer.from(await probe.arrayBuffer()),wav.subarray(0,2));
 }
 
 console.log("Passed signed-out entry, guest settings and studio, redirects, private library boundaries, and demo audio.");
