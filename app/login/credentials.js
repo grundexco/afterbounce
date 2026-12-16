@@ -114,12 +114,16 @@ export default function Credentials({
           );
         }
       } else {
-        const { error } = await auth.signInWithPassword({
+        const { data, error } = await auth.signInWithPassword({
           email: address,
           password: values.get("password"),
         });
         if (error) throw error;
-        window.location.replace(next);
+        window.location.replace(
+          data.user?.factors?.some((f) => f.status === "verified")
+            ? "/login?verify=1&next=" + encodeURIComponent(next)
+            : next,
+        );
       }
     } catch (err) {
       setError(err.message || "We couldn’t connect. Please try again.");

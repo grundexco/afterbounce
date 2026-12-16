@@ -24,6 +24,12 @@ export async function POST(request) {
   const session = await verifiedAccount(change.accountId);
   if (session.error) return reply(session.error, session.status);
 
+  if (change.action === "others") {
+    const { error } = await session.auth.signOut({ scope: "others" });
+    return reply(
+      error ? "Other sessions could not be ended. Try signing in again." : null,
+    );
+  }
   if (change.action === "signout") {
     const { error } = await session.auth.signOut({ scope: "local" });
     return reply(error ? "Couldn’t sign out. Try again." : null);

@@ -1,0 +1,30 @@
+.security-panel {
+  margin: 1.5rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  max-width: 40rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.security-panel h2 {
+  font-size: 1.24rem;
+  margin: 1rem 0 0.5rem;
+  letter-spacing: -0.04em;
+}
+.security-panel p {
+  margin: 0.4rem 0 0.8rem;
+}
+.security-panel details {
+  margin: 0.7rem 0;
+}
+.security-panel summary {
+  cursor: pointer;
+}
+.security-panel img {
+  background: white;
+  padding: 10px;
+  border-radius: 10px;
+}
+.security-panel button {
+  max-width: 100%;
+}

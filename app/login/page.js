@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { hasPublicConfig, isHostedMode } from "../../lib/supabase/config.js";
 import { authDestination } from "../../lib/supabase/destination.js";
+import { SignInChallenge } from "../account/security";
 import AuthShell from "./auth-shell";
 import Credentials from "./credentials";
 
@@ -12,7 +13,9 @@ export default async function LoginPage({ searchParams }) {
   const query = await searchParams;
   return (
     <AuthShell>
-      {hasPublicConfig() ? (
+      {hasPublicConfig() && query.verify === "1" ? (
+        <SignInChallenge next={authDestination(query.next)} />
+      ) : hasPublicConfig() ? (
         <Credentials
           next={authDestination(query.next)}
           publicEmailEnabled={process.env.AFTERBOUNCE_PUBLIC_EMAIL === "1"}

@@ -15,6 +15,8 @@ export async function settingsViewer(
   try {
     account = await requireAccount();
   } catch (error) {
+    if (error.challenge)
+      redirect("/login?verify=1&next=" + encodeURIComponent(path));
     if (error.status === 401) return { mode: "guest" };
     throw error;
   }
