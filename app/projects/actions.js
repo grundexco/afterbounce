@@ -413,7 +413,7 @@ export default function Actions({
               last.current = null;
               return;
             }
-            if (last.current && !revision) onTracksAdded();
+            if (last.current && !revision) onTracksAdded(last.current);
             if (last.current)
               choose(
                 last.current.versions.find(

@@ -28,6 +28,7 @@ import { Artwork, Glyph, Transport } from "./controls";
 import Comments from "./comments";
 import Actions from "./actions";
 import TrackOptions from "./track-options";
+import { QuickPreview } from "./brand";
 import ClipMaker from "./clip-maker";
 import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
@@ -63,6 +64,11 @@ export default function ProjectRoom({
   const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
   const api = guest ? sandbox.request : libraryRequest;
   const jobs = useExports();
+  const [kit, saveKit, kitWarning] = useDevice(
+    account?.id && "afterbounce.kit." + account.id,
+    {},
+  );
+  const [fresh, setFresh] = useState("");
   const [loop, setLoop] = useState(null),
     [zoom, setZoom] = useState(1),
     [prefs, settings] = useState("");
@@ -562,7 +568,11 @@ export default function ProjectRoom({
               afterbounce<span>.</span>
             </a>
             {!!projectId && (
-              <button className="crumb" aria-label="Back to projects" onClick={() => go("")}>
+              <button
+                className="crumb"
+                aria-label="Back to projects"
+                onClick={() => go("")}
+              >
                 <Glyph name="back" size={16} />
                 Projects
               </button>
@@ -816,6 +826,17 @@ export default function ProjectRoom({
                 {members.length > 0 && (!details || !showing) && (
                   <div className="album-songs">
                     <h2>Tracks</h2>
+                    {showing && fresh === mix.id && (
+                      <QuickPreview
+                        title={track.title}
+                        artist={artist}
+                        kit={kit}
+                        open={() => {
+                          setDetails(true);
+                          makeClip();
+                        }}
+                      />
+                    )}
                     {members.map((t, i) => (
                       <div
                         key={t.id}
@@ -1205,7 +1226,10 @@ export default function ProjectRoom({
               files={files}
               go={go}
               choose={choose}
-              onTracksAdded={() => setDetails(false)}
+              onTracksAdded={(saved) => {
+                setDetails(false);
+                setFresh(saved.current_version_id);
+              }}
               savedQueue={savedQueue}
               saveQueue={saveQueue}
               queueError={queueError}
@@ -1233,6 +1257,7 @@ export default function ProjectRoom({
       </div>
       {clip && mix && (
         <ClipMaker
+          {...{ guest, kit, saveKit, kitWarning }}
           mix={mix}
           title={track.title}
           artist={artist}

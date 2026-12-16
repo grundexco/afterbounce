@@ -10,6 +10,7 @@ import StyleSample from "../visualizer/style-sample";
 import { Glyph } from "./controls";
 import { stamp } from "./store";
 import "./clip.css";
+import { Brand, formats, directions, useLogo } from "./brand";
 const fonts = {
   disc: "bricolage",
   halation: "bodoni",
@@ -47,15 +48,33 @@ const looks = [
   "ribbon",
   "filings",
   "cymatics",
+  "phase",
+  "bars",
+  "orbit",
 ];
 
-export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
+export default function ClipMaker({
+  mix,
+  source,
+  title,
+  artist,
+  close,
+  jobs,
+  kit,
+  saveKit,
+  kitWarning,
+  guest,
+}) {
   const { duration } = mix;
   const player = useRef(null),
     canvas = useRef(null),
     graph = useRef(null);
-  const [style, setStyle] = useState("disc"),
-    [palette, setPalette] = useState("ember"),
+  const [font, setFont] = useState(kit.font || ""),
+    [credit, setCredit] = useState(kit.credit ?? artist),
+    [logo, setLogo] = useState(kit.logo || "");
+  const brandLogo = useLogo(logo);
+  const [style, setStyle] = useState(kit.style || "disc"),
+    [palette, setPalette] = useState(kit.palette || "ember"),
     [aspect, setAspect] = useState("9:16");
   const [text, toggleText] = useState(true),
     [showBpm, toggleTempo] = useState(false),
@@ -83,14 +102,27 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
       intensity: 0.83,
       edgeToEdge: true,
       film: true,
-      font: fonts[style],
+      font: font || fonts[style] || "bricolage",
+      brandLogo,
       response: "dynamic",
       title: title.slice(0, 80),
-      subtitle: artist.slice(0, 80),
+      subtitle: credit.slice(0, 80),
       showTitle: text,
       musicInfo: mixMusic(mix, { showBpm, showKey }),
     }),
-    [style, palette, aspect, title, artist, mix, text, showBpm, showKey],
+    [
+      style,
+      palette,
+      aspect,
+      title,
+      credit,
+      font,
+      brandLogo,
+      mix,
+      text,
+      showBpm,
+      showKey,
+    ],
   );
   const recipe = useMemo(
     () => ({ settings, start, end }),
@@ -188,6 +220,36 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
       setError("Preview couldn’t start. Try playing again.");
     }
   }
+  const pendingLogo = !!logo && !brandLogo;
+  function batch() {
+    if (
+      !format ||
+      pendingLogo ||
+      output ||
+      jobs.videos.some((v) => !v.url && !v.error)
+    )
+      return;
+    player.current.pause();
+    const alternatives = directions.filter((d) => d[1] !== style).slice(0, 2);
+    for (const [, look, color, face] of alternatives) {
+      jobs.enqueue({
+        recipe: {
+          ...recipe,
+          settings: {
+            ...settings,
+            style: look,
+            palette: color,
+            font: font || face,
+          },
+        },
+        format,
+        source,
+        title,
+        mix,
+      });
+    }
+    select(jobs.enqueue({ recipe, format, source, title, mix }));
+  }
   function record() {
     if (!format || jobs.full || output) return;
     player.current.pause();
@@ -209,7 +271,7 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
           <button
             className="ink-btn"
             onClick={record}
-            disabled={!format || jobs.full}
+            disabled={!format || jobs.full || pendingLogo}
           >
             Export video
           </button>
@@ -344,6 +406,12 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
         </div>
         {output ? (
           <section className="export-panel" aria-label="Video export">
+            {jobs.videos.length > 1 && (
+              <p>
+                Find all exports under Recent videos on this track. Keep the tab
+                visible until they finish.
+              </p>
+            )}
             <div>
               <p className="export-meta">
                 {output.style} · {aspect} · {output.duration}s
@@ -423,6 +491,49 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
             <p>
               {artist} · {mix.label}
             </p>
+            <div className="film-presets">
+              <select
+                aria-label="Social format"
+                value=""
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  const [, size, max] = formats[Number(e.target.value) - 1];
+                  setAspect(size);
+                  const from =
+                    max === Infinity ? 0 : Math.min(start, duration - gap);
+                  setStart(from);
+                  setEnd(Math.min(duration, from + max));
+                  seek(from);
+                }}
+              >
+                <option value="">Social format · choose a preset</option>
+                {formats.map(([label, r, limit], i) => (
+                  <option value={i + 1} key={r + label}>
+                    {label}
+                    {Number.isFinite(limit) ? " · " + limit + "s" : ""}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Art direction"
+                value=""
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  const [, look, color, face] =
+                    directions[Number(e.target.value) - 1];
+                  setStyle(look);
+                  setPalette(color);
+                  setFont(face);
+                }}
+              >
+                <option value="">Art direction</option>
+                {directions.map(([label], i) => (
+                  <option key={label} value={i + 1}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="shape-tabs" role="group" aria-label="Frame shape">
               {Object.keys(frameSizes).map((r) => (
                 <button
@@ -483,6 +594,22 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
                 </label>
               )}
             </div>
+            <Brand
+              {...{ font, setFont, credit, setCredit, logo, setLogo, guest }}
+              warning={kitWarning}
+              save={() => saveKit({ font, credit, logo, style, palette })}
+            />
+            <button
+              className="soft-btn batch-video"
+              disabled={
+                !format ||
+                pendingLogo ||
+                jobs.videos.some((v) => !v.error && !v.url)
+              }
+              onClick={batch}
+            >
+              Export 3 variations
+            </button>
             <div className="film-styles">
               {looks.map((id) => (
                 <button
