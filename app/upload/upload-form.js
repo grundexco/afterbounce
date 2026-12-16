@@ -368,7 +368,13 @@ export default function UploadForm({
 
   return (
     <form ref={formElement} className="audio-import" noValidate={batch} onSubmit={save}>
-      {autoImport&&<p className="import-context" role="status">{items.length>0?"Adding "+items.length+(items.length===1?" track":" separate tracks")+" to "+destination+".":"Each file becomes a separate track in "+destination+". You can rename it later."}</p>}
+      {autoImport && (
+        <p className="import-context" role="status">
+          {items.length
+            ? "Adding " + items.length + (items.length === 1 ? " file" : " files") + " to " + destination + "."
+            : "Add tracks to " + destination + ". We’ll ask before grouping a matching version."}
+        </p>
+      )}
       {revision && (
         <p className="import-context">
           New revision of <strong>{track.title}</strong>

@@ -32,6 +32,11 @@ test("Version suggestions require an explicit suffix and an unambiguous match", 
   assert.equal(versionHint("Moon_glow_V2.wav", [t]).id, t.id);
   assert.equal(versionHint("Moon_glow_V2.wav", [t, t]), null);
   assert.equal(versionHint("Moon_glow.wav", [t]), null);
+  const first = { ...t, title: "Moon Glow v1" };
+  assert.equal(versionHint("Moon_glow_V2.wav", [first]).id, first.id);
+  assert.equal(versionHint("Moon_glow_v1.wav", [first]), null);
+  assert.equal(versionHint("Moon glow 2.wav", [first]), null);
+  assert.equal(versionHint("Moon_glow_v3.wav", [first, { id: "b", title: "Moon Glow v2" }]), null);
 });
 test("Duplicate hints leave both originals intact and backups ignore unknown fields", () => {
   const stats = libraryUsage([t, t]);

@@ -33,6 +33,11 @@ export function useDevice(key, initial) {
   }
   return [value, save, warning];
 }
+function audioSize(bytes) {
+  return bytes < 1048576
+    ? Math.ceil(bytes / 1024) + " KB"
+    : (bytes / 1048576).toFixed(1) + " MB";
+}
 function saveFile(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -201,8 +206,10 @@ export default function Organizer({
       <div className="studio-head">
         <h1>Library</h1>
         <small>
-          {usage.versions} versions · {(usage.bytes / 1048576).toFixed(1)} MB of
-          audio
+          {usage.versions} {usage.versions === 1 ? "version" : "versions"}
+          {guest && !usage.bytes
+            ? " · Demo library"
+            : " · " + audioSize(usage.bytes) + (guest ? " added this visit" : " of audio")}
         </small>
       </div>
       <div className="studio-tools">
@@ -211,12 +218,18 @@ export default function Organizer({
           aria-label="Search library"
           placeholder="Track, project, tag, BPM, key or collaborator"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            select([]);
+            setQuery(e.target.value);
+          }}
         />
         <select
           aria-label="Collection"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            select([]);
+            setFilter(e.target.value);
+          }}
         >
           <option value="">All collections</option>
           {collections.map((c) => (
@@ -292,7 +305,9 @@ export default function Organizer({
                 select(e.target.checked ? list.map((t) => t.id) : [])
               }
             />{" "}
-            All ({chosen.length})
+            {chosen.length
+              ? chosen.length + " of " + list.length + " selected"
+              : "Select all (" + list.length + ")"}
           </label>
           <select
             aria-label="Bulk action"
@@ -406,7 +421,7 @@ export default function Organizer({
               </small>
             </button>
             <small>
-              {info.stage || stages[0]} · {(size(t) / 1048576).toFixed(1)} MB
+              {info.stage || stages[0]} · {guest && !size(t) ? "Demo" : audioSize(size(t))}
             </small>
           </div>
         );

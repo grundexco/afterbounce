@@ -290,6 +290,10 @@ export default function Actions({
   const [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
   const last = useRef(null);
+  // An import iterates before React can give its onSave closure fresh props.
+  // Retain only confirmed titles for this dialog. Never change a retry's target.
+  const imported = useRef(new Map());
+  const choices = useRef(new WeakMap());
   const [activate, setActivate] = useState(true);
   const [text, setText] = useState(track?.title || "");
   const real = project && project.id !== "unfiled";
@@ -398,29 +402,33 @@ export default function Actions({
             if (!canLeave()) return false;
             setBusy(true);
             try {
-              const hint =
-                !revision &&
-                versionHint(
-                  form.get("file").name,
-                  tracks.filter((t) => project?.track_ids.includes(t.id)),
-                );
-              if (
-                hint &&
-                confirm(
-                  "Add " +
-                    hint.label +
-                    " to " +
-                    hint.title +
-                    " as a new version? Existing full-track links include new versions. Cancel to create a separate track.",
-                )
-              ) {
-                form.set("trackId", hint.id);
-                form.set("label", hint.label);
-                form.delete("projectId");
+              if (!revision) {
+                const file = form.get("file");
+                if (!choices.current.has(file)) {
+                  const candidates = new Map(imported.current);
+                  for (const t of tracks)
+                    if (project?.track_ids.includes(t.id)) candidates.set(t.id, t);
+                  const hint = versionHint(file.name, [...candidates.values()]);
+                  const approved =
+                    hint &&
+                    confirm(
+                      "Add " + hint.label + " to " + hint.title +
+                        " as a new version? Existing full-track links include new versions. Cancel to create a separate track.",
+                    );
+                  choices.current.set(file, approved ? hint : null);
+                }
+                const choice = choices.current.get(file);
+                if (choice) {
+                  form.set("trackId", choice.id);
+                  form.set("label", choice.label);
+                  form.delete("projectId");
+                }
               }
               const saved = guest
                 ? await api("upload", "POST", form)
                 : (await uploadHostedAudio(form, progress)).track;
+              if (!revision)
+                imported.current.set(saved.id, { id: saved.id, title: saved.title });
               last.current = saved;
               // An upload and a preference update are separate writes. Never
               // invite a duplicate upload if only the second write fails.

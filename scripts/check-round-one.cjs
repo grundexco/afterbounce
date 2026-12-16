@@ -21,6 +21,7 @@ async function run(base, engine) {
       const label = (name) => p.getByLabel(name, { exact: true });
       await p.goto(base + "/demo/listen?feedback=1");
       await btn("Library").click();
+      await p.getByText(/versions · Demo library/).waitFor();
       await label("Search library").fill("side street");
       const row = p.locator(".studio-line").first();
       await row.locator("input").check();
@@ -79,6 +80,38 @@ async function run(base, engine) {
       await p.reload();
       await btn("Make a visualizer").waitFor();
       assert.equal(await p.getByText(/Listen for the kick/).count(), 0);
+      // One FileList, three uploads. Accept one proposed revision and
+      // deliberately keep the next as a separate recording.
+      if (width === 375) {
+        const { demoWav } = await import("../lib/demo-audio.js");
+        const prompts = [];
+        p.on("dialog", (dialog) => {
+          prompts.push(dialog.message());
+          return prompts.length === 1 ? dialog.accept() : dialog.dismiss();
+        });
+        await btn("+ Add tracks").click();
+        await p.locator('input[type="file"][name="file"]').setInputFiles(
+          ["Moon_Glow.wav", "Moon_Glow_v2.wav", "Moon_Glow_v3.wav"].map(
+            (name, i) => ({ name, mimeType: "audio/wav", buffer: demoWav(i > 0) }),
+          ),
+        );
+        await p.locator(".preview-ready").waitFor();
+        assert.equal(prompts.length, 2);
+        assert.match(prompts[0], /Add v2 to Moon Glow/);
+        assert.match(prompts[1], /Add v3 to Moon Glow/);
+        await btn("Library").click();
+        await p.getByText(/added this visit/).waitFor();
+        await label("Search library").fill("moon glow");
+        const results = p.locator(".studio-line");
+        assert.equal(await results.count(), 2);
+        await results.first().locator("input").check();
+        await label("Search library").fill("moon glow v3");
+        assert.equal(await results.count(), 1);
+        assert.equal(await results.locator("input").isChecked(), false);
+        await label("Search library").fill("moon glow");
+        await p.getByText("Moon Glow", { exact: true }).first().click();
+        await p.getByRole("group", {name:"Mix history"}).getByText("v2", { exact: true }).waitFor();
+      }
       assert.deepEqual(errors, []);
       assert.deepEqual(writes, []);
       await p.close();
