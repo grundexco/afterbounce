@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { exportHook, recordingFormat } from "../../lib/export-hook.js";
+import { exportHook, preferredFormat } from "../../lib/export-hook.js";
 
 export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl, onRecording }) {
   const [format, setFormat] = useState(null);
@@ -9,7 +9,7 @@ export default function ExportPanel({ recipe, dirty, pausePreview, sourceUrl, on
   const [download, setDownload] = useState(null);
   const active = useRef(null);
   useEffect(() => {
-    setFormat(recordingFormat());
+    preferredFormat().then(setFormat);
     const hidden = () => {
       if (document.hidden) active.current?.abort();
     };

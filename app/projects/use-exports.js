@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { exportHook } from "../../lib/export-hook";
+import { exportHook, recordingFormat } from "../../lib/export-hook";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 
 // Keep the encoder alive when the editor closes. Only one canvas and audio
@@ -57,8 +57,17 @@ export function useExports() {
       job.state = "ready";
     } catch (error) {
       if (controller.signal.aborted) return;
-      job.error = error.message || "Recording stopped. Try a shorter clip.";
-      job.state = "failed";
+      const backup = recordingFormat();
+      if (job.format.includes("mp4") && backup?.includes("webm")) {
+        job.state = "queued";
+        job.progress = 0;
+        job.format = backup;
+        job.ext = "webm";
+        job.fallback = true;
+      } else {
+        job.error = error.message || "Recording stopped. Try a shorter clip.";
+        job.state = "failed";
+      }
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -166,6 +175,7 @@ export function TrackVideos({ jobs, trackId }) {
             </strong>{" "}
             <small>
               {v.label} · {v.duration}s
+              {v.fallback && " · MP4 unavailable, using WebM"}
             </small>
           </div>
           {v.url ? (

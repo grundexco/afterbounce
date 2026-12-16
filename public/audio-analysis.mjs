@@ -68,7 +68,7 @@ function tempoFromEnvelope(envelope, framesPerSecond) {
 }
 
 // Hann-windowed radix-2 FFT. Only a bounded number of windows is needed for a key estimate.
-function spectrum(samples, start, window, real, imag) {
+export function spectrum(samples, start, window, real, imag) {
   const n = window.length;
   imag.fill(0);
   for (let i = 0, j = 0; i < n; i++) {

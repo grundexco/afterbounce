@@ -4,7 +4,7 @@ import { drawVisualizer, PALETTES } from "../../lib/visualizer-renderer.js";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import { readyTitleFont } from "../../lib/visualizer-titles.mjs";
 import { mixMusic } from "../../lib/visualizer-music.mjs";
-import { frameSizes, recordingFormat } from "../../lib/export-hook";
+import { frameSizes, preferredFormat } from "../../lib/export-hook";
 import { audioFrames } from "../../lib/audio-response.mjs";
 import StyleSample from "../visualizer/style-sample";
 import { Glyph } from "./controls";
@@ -70,7 +70,9 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
   const output = jobs.videos.find((item) => item.id === selection);
   const busy = output && !output.url && !output.error;
   const current = !!output?.url;
-  const fileType = format?.includes("mp4") ? "MP4" : "WebM";
+  const fileType = (output ? output.ext === "mp4" : format?.includes("mp4"))
+    ? "MP4"
+    : "WebM";
   const [w, h] = frameSizes[aspect];
   const gap = Math.min(duration, 0.5);
   const settings = useMemo(
@@ -97,7 +99,7 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    setFormat(recordingFormat());
+    preferredFormat().then(setFormat);
     player.current.volume = 0.85 * (mix.trim || 1);
     const el = player.current;
     return () => {
@@ -348,6 +350,11 @@ export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
               </p>
               <h2>{title}</h2>
             </div>
+            {output.fallback && (
+              <small role="status">
+                MP4 encoding failed on this device. Using WebM for this clip.
+              </small>
+            )}
             {busy && (
               <>
                 <div role="status">
