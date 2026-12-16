@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   blankProfile,
+  sleeves,
   guestProfileKey,
   localProfileKey,
   photoChangeChannel,
@@ -375,8 +376,45 @@ export default function ProfileEditor({
                 onChange={(e) => set("website", e.target.value)}
               />
             </label>
+            <label className="pref-field">
+              Profile color
+              <select
+                aria-label="Profile color"
+                value={draft.sleeve}
+                onChange={(e) => set("sleeve", e.target.value)}
+              >
+                {Object.entries(sleeves).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
             {!local && (
               <>
+                <label className="pref-field">
+                  Featured track
+                  <select
+                    aria-label="Featured track"
+                    value={draft.featured_token || ""}
+                    onChange={(e) => set("featured_token", e.target.value)}
+                  >
+                    <option value="">No featured track</option>
+                    {sharedTracks.map((t, i) => (
+                      <option key={t.share_token} value={t.share_token}>
+                        {t.title}
+                        {sharedTracks.filter((other) => other.title === t.title)
+                          .length > 1
+                          ? " · " + (i + 1)
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <small>
+                    Only general track links are eligible. Publishing a featured
+                    track shares that link with everyone who opens your profile.
+                  </small>
+                </label>
                 {featured && (
                   <div>
                     <span>Currently linked · {featured.title}</span>{" "}
