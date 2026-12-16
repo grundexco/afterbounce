@@ -26,6 +26,19 @@ async function home(page, narrow) {
       path: snapshots + (narrow ? "/home-phone.png" : "/home-desktop.png"),
       fullPage: true,
     });
+  const gap = await page.evaluate(() => {
+    const text = document.createRange();
+    text.selectNodeContents(document.querySelector(".landing-track h2"));
+    return document.querySelector(".landing-turntable").getBoundingClientRect().left -
+      text.getBoundingClientRect().right;
+  });
+  assert.ok(gap > 0, "The record must never sit behind the title");
+  const level = page.getByRole("slider", { name: "Sample volume" });
+  await level.fill("0.42");
+  await button(page, "Mute sample").click();
+  assert.equal(await level.inputValue(), "0");
+  await button(page, "Unmute sample").click();
+  assert.equal(await level.inputValue(), "0.42");
   const play = button(page, "Play sample");
   await page.locator(".landing-transport button:enabled").waitFor();
   await play.focus();
@@ -86,7 +99,7 @@ async function sampleTrack(page) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ["--mute-audio"] });
   try {
     for (const narrow of [false, true]) {
       const context = await browser.newContext({

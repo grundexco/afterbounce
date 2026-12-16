@@ -13,6 +13,7 @@ export default async function DemoProject({ searchParams }) {
         mix: mix?.id,
         at: target?.at != null && target.at < 20 ? target.at : undefined,
         clip: query.clip === "1",
+        feedback: query.feedback === "1",
       }}
     />
   );

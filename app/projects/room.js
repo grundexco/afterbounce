@@ -51,19 +51,16 @@ export default function ProjectRoom({
   const jobs = useExports();
   const [data, setData] = useState(null);
   const [folders, tracks] = data || [[], []];
-  const [projectId, setProjectId] = useState(
-    demo && initial.clip ? sampleProjectId : "",
-  );
+  const openSong = demo && !!(initial.clip || initial.feedback);
+  const [projectId, setProjectId] = useState(openSong ? sampleProjectId : "");
   const [current, setCurrent] = useState(
-    demo && initial.clip
-      ? { track: sampleTrackId, mix: initial.mix || story[0].id }
-      : null,
+    openSong ? { track: sampleTrackId, mix: initial.mix || story[0].id } : null,
   );
   const [modal, setModal] = useState(initial.create ? "new" : ""),
     [clip, setClip] = useState(!!initial.clip);
-  const [details, setDetails] = useState(!!initial.clip);
+  const [details, setDetails] = useState(openSong);
   const privateNotes = useRef(new Map()),
-    entrancePending = useRef(demo && !initial.clip),
+    entrancePending = useRef(demo && !openSong),
     creating = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [files, setFiles] = useState([]),
@@ -164,7 +161,7 @@ export default function ProjectRoom({
   const deck = useDeck(
     source,
     mix?.trim || 1,
-    initial.at ?? (demo ? entrance : 0),
+    initial.at ?? (demo && !openSong ? entrance : 0),
     () => skip(1, true),
   );
   const drop = useAudioDrop((list) => {

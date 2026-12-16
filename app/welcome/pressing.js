@@ -1,13 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import SessionPerson from "../session-person";
-import { stamp } from "../projects/store";
-import { story, sessionStamp, featureTitle } from "../../lib/session-story.mjs";
+import { story, featureTitle } from "../../lib/session-story.mjs";
 import { drawVisualizer } from "../../lib/visualizer-renderer.js";
 
 export default function Pressing({ listen, playing, current, pause }) {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const reel = useRef(null);
   useEffect(() => {
     const el = reel.current;
@@ -16,10 +13,11 @@ export default function Pressing({ listen, playing, current, pause }) {
       matchMedia("(prefers-reduced-motion: reduce)").matches ||
       document.documentElement.dataset.motion === "reduce";
     let frame,
+      started,
       last = -1000;
     function draw(now) {
       if (now - last > 85) {
-        const time = now / 1000;
+        const time = started == null ? 0 : (now - started) / 1000;
         covers.forEach((canvas, i) => {
           const loud = story[3].peaks[Math.floor(time * 8) % 160] || 0.5;
           drawVisualizer(canvas.getContext("2d"), {
@@ -40,11 +38,16 @@ export default function Pressing({ listen, playing, current, pause }) {
         });
         last = now;
       }
-      if (!reduce && !paused) frame = requestAnimationFrame(draw);
+      if (!reduce && started != null && now - started < 4200)
+        frame = requestAnimationFrame(draw);
     }
     const observer = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
-      if (entry.isIntersecting) draw(performance.now());
+      if (entry.isIntersecting && !reduce) {
+        started ??= performance.now();
+        if (performance.now() - started < 4200)
+          frame = requestAnimationFrame(draw);
+      }
     });
     draw(0);
     cancelAnimationFrame(frame);
@@ -53,29 +56,7 @@ export default function Pressing({ listen, playing, current, pause }) {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [paused]);
-  const step = story[index];
-  const follow = index === story.length - 1 ? 0 : index + 1;
-  const [show, setShow] = useState(false);
-  const feedback = useRef(null);
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setShow(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.18 },
-    );
-    observer.observe(feedback.current);
-    return () => observer.disconnect();
   }, []);
-  const audition = (i) => {
-    if (playing && i === current) pause();
-    else listen(i, step.time);
-  };
-
   return (
     <>
       <section className="release-cut cut-video">
@@ -95,84 +76,80 @@ export default function Pressing({ listen, playing, current, pause }) {
             download a clip for YouTube, TikTok or Instagram.
           </p>
           <a href={"/demo/listen?mix=" + story[3].id + "&clip=1"}>
-            Open the video editor →
+            Open the demo editor →
           </a>
-          <button className="reel-stop" onClick={() => setPaused(!paused)}>
-            {paused ? "Animate covers" : "Pause motion"}
-          </button>
         </div>
       </section>
-      <section
-        className="release-cut feedback-cut"
-        id="the-session"
-        ref={feedback}
-        data-show={show}
-      >
+      <section className="release-cut feedback-cut" id="the-session">
         <div>
           <p className="landing-kicker">02 / Feedback</p>
           <h2>
             Leave a note.
             <br />
-            Hear the change.
+            Reply with a mix.
           </h2>
           <p>
-            Send one link to your collaborators. They can comment on the moment
-            they mean. Play the same few seconds on the next version to hear the
-            difference.
+            Share one listening link. Your collaborators can pin a thought to
+            the exact beat. Upload your next mix and they can hear what changed
+            on the same link.
           </p>
-          <div className="cue-actions">
-            <button onClick={() => audition(index)}>
-              {playing && current === index ? "Pause" : "Play"}{" "}
-              {step.label.toLowerCase()} · {stamp(step.time)}
-            </button>
-            <button onClick={() => audition(follow)}>
-              {playing && current === follow
-                ? "Pause"
-                : follow === 0
-                  ? "Compare"
-                  : "Hear"}{" "}
-              {story[follow].label.toLowerCase()}
-            </button>
-          </div>
+          <a href={"/demo/listen?mix=" + story[2].id + "&at=0&feedback=1"}>
+            Try feedback in the demo workspace →
+          </a>
         </div>
-        <div className="cut-history">
-          <div className="cut-days" role="group" aria-label="Feedback by day">
-            {story.map((mix, i) => (
-              <button
-                key={mix.id}
-                onClick={() => {
-                  setIndex(i);
-                  if (playing) pause();
-                }}
-                aria-pressed={index === i}
-              >
-                <span>
-                  {mix.day.slice(0, 3)} {7 + [0, 1, 3, 4][i]}
-                </span>
-                <i style={{ background: mix.color }} />
-              </button>
-            ))}
+        <div
+          className="exchange"
+          aria-label="Side Street intro comparison"
+          role="group"
+        >
+          <div className="exchange-title">
+            <b>Side Street</b>
+            <span>Intro · 0:00</span>
           </div>
-          <div key={index} className="cut-sheets">
-            <div>
-              <small>
-                Version 0{index + 1} · {sessionStamp(index)}
-              </small>
-              <h3>{step.label}</h3>
-              <SessionPerson name={step.guest} />{" "}
-              <button
-                type="button"
-                className="feedback-jump"
-                onClick={() => listen(index, step.time)}
+          {[2, 3].map((i) => {
+            const version = story[i],
+              active = playing && current === i,
+              label = i === 2 ? "V3 · Drums" : "V4 · Master";
+            return (
+              <div
+                className="exchange-turn"
+                key={version.id}
+                style={{ "--version": version.color }}
               >
-                {stamp(step.time)}
-              </button>
-              <p>{step.idea}</p>
-              <hr />
-              <SessionPerson name="Michelangelo" />
-              <p>{step.reply}</p>
-            </div>
-          </div>
+                <SessionPerson name={i === 2 ? "June Park" : "Michelangelo"} />
+                <p>
+                  {i === 2
+                    ? "What if the drums crept in over the first few seconds?"
+                    : "Just uploaded V4. Listen to how it opens now."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (active ? pause() : listen(i, 0))}
+                  aria-label={
+                    active ? "Pause " + label : "Play " + label + " from the start"
+                  }
+                  data-active={active}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={active ? "landing-pause" : "landing-play"}
+                  />
+                  <b>{label}</b>
+                  <span className="reply-wave" aria-hidden="true">
+                    {version.peaks.slice(0, 40).map((v, j) => (
+                      <i
+                        key={j}
+                        style={{
+                          height:
+                            6 + (94 * v) / Math.max(...version.peaks) + "%",
+                        }}
+                      />
+                    ))}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
         </div>
       </section>
     </>

@@ -45,7 +45,7 @@ async function check(base, engine) {
   try {
     await p.goto(base + "/");
     await p
-      .getByRole("link", { name: "Make a visualizer", exact: true })
+      .getByRole("link", { name: "Try the visualizer", exact: true })
       .click();
     await btn("Halation").click();
     await btn("Violet").click();

@@ -24,3 +24,9 @@ supabase/.branches/
 
 !public/lab-audio/melody.mp3
 !public/lab-audio/percussion.mp3
+
+# Twenty-second opening clips for the public Side Street player.
+!samples/opening/drum-arrangement.wav
+!samples/opening/final-master.wav
+!public/opening/lab-audio/melody.mp3
+!public/opening/lab-audio/percussion.mp3

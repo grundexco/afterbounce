@@ -75,7 +75,7 @@ async function check(browser, base, width, captures) {
         a.paused &&
         Math.abs(a.currentTime - 3.71) < 0.012 &&
         new URL(a.currentSrc).pathname ===
-          "/lab-audio/" + label.toLowerCase() + ".mp3"
+          "/opening/lab-audio/" + label.toLowerCase() + ".mp3"
       );
     }, label);
     assert.equal(await p.evaluate(() => window.starts), expectedStarts);
@@ -169,7 +169,7 @@ async function check(browser, base, width, captures) {
         );
       }, file);
       const bytes = await (
-        await p.request.get(base + "/demo/audio/" + file)
+        await p.request.get(await p.locator(".record-room > audio").evaluate(a => a.currentSrc))
       ).body();
       hashes.add(createHash("sha256").update(bytes).digest("hex"));
     }

@@ -13,9 +13,13 @@ export async function GET(request, { params }) {
   const { mix } = await params;
   let filename = files.get(mix),
     bytes;
-  if (filename)
-    bytes = await readFile(path.join(process.cwd(), "samples", filename));
-  else {
+  if (filename) {
+    const intro =
+      new URL(request.url).searchParams.get("edition") === "opening";
+    bytes = await readFile(
+      path.join(process.cwd(), "samples", intro ? "opening" : "", filename),
+    );
+  } else {
     const index = sketches.findIndex((_, i) => mix === "loop-" + i);
     if (index < 0) return new Response(null, { status: 404 });
     if (!demoLoops.has(index)) demoLoops.set(index, bounceSketch(index).bytes);

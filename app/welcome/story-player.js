@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Glyph } from "../projects/controls";
 import Pressing from "./pressing";
 import SessionPerson from "../session-person";
 import { stamp } from "../projects/store";
@@ -8,10 +9,13 @@ import { useDeck } from "../use-deck";
 
 export default function StoryPlayer() {
   const [index, select] = useState(0);
+  const [auditioned, markSelection] = useState(false);
   const mix = story[index];
   const player = useDeck(mix.url, mix.trim);
-  const { playing, time } = player;
+  const { playing, time, volume, setVolume } = player;
+  const [previous, remember] = useState(0.85);
   function listen(i, at) {
+    markSelection(true);
     if (index === i) {
       player.seek(at);
       player.play();
@@ -54,7 +58,10 @@ export default function StoryPlayer() {
             type="button"
             disabled={!player.ready}
             aria-label={playing ? "Pause sample" : "Play sample"}
-            onClick={player.toggle}
+            onClick={() => {
+              markSelection(true);
+              player.toggle();
+            }}
           >
             <span
               aria-hidden="true"
@@ -86,14 +93,33 @@ export default function StoryPlayer() {
               value={time}
               onChange={(e) => player.seek(+e.target.value)}
             />
-            <div className="landing-time">
-              <span>
-                {player.loading ? "Loading audio…" : sessionStamp(index)}
-              </span>
-              <span>0:{String(Math.floor(time)).padStart(2, "0")} / 0:20</span>
-            </div>
           </div>
           <audio {...player.props} />
+        </div>
+        <div className="sample-level">
+          <button
+            type="button"
+            aria-label={volume ? "Mute sample" : "Unmute sample"}
+            onClick={() => {
+              if (volume) remember(volume);
+              setVolume(volume ? 0 : previous);
+            }}
+          >
+            <Glyph name="sound" size={18} />
+            {!volume && <i aria-hidden="true" />}
+          </button>
+          <input
+            type="range"
+            aria-label="Sample volume"
+            aria-valuetext={Math.round(volume * 100) + " percent"}
+            min={0}
+            max={1}
+            step=".01"
+            value={volume}
+            onChange={(e) => setVolume(+e.target.value)}
+          />
+          <span>{player.loading ? "Loading…" : sessionStamp(index)}</span>
+          <time>0:{String(Math.floor(time)).padStart(2, "0")} / 0:20</time>
         </div>
         <div
           className="landing-mix-selector"
@@ -106,6 +132,7 @@ export default function StoryPlayer() {
               title={sessionStamp(i) + (i === 3 ? " · Latest" : "")}
               aria-pressed={index === i}
               onClick={() => {
+                markSelection(true);
                 if (index !== i) {
                   player.prepare(
                     player.position() >= 19.98 ? 0 : player.position(),
@@ -135,6 +162,10 @@ export default function StoryPlayer() {
             <small>{sessionStamp(index, true)}</small>
           </div>
           <p>{mix.idea}</p>
+          <div className="producer-answer">
+            <SessionPerson name="Michelangelo" />
+            <p>{mix.reply}</p>
+          </div>
         </div>
         {player.error && (
           <p className="landing-audio-error" role="alert">
@@ -155,7 +186,6 @@ export default function StoryPlayer() {
       : "/demo/listen";
   return (
     <>
-      {" "}
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-pitch">
           <p className="landing-kicker">
@@ -173,14 +203,18 @@ export default function StoryPlayer() {
           <div className="landing-actions">
             <a
               className="landing-primary"
-              href={"/demo/listen?mix=" + mix.id + "&clip=1"}
+              href={
+                "/demo/listen?mix=" +
+                (time || auditioned ? mix : story[3]).id +
+                "&clip=1"
+              }
             >
-              Make a visualizer <span aria-hidden="true">↗</span>
+              Try the visualizer <span aria-hidden="true">↗</span>
             </a>
             <a className="demo-visit" href={projectPath}>
-              Try the demo <span aria-hidden="true">↗</span>
+              Try the demo workspace <span aria-hidden="true">↗</span>
             </a>
-            <p>No account needed. Guest changes reset on reload.</p>
+            <p>No sign-up. Both demos reset when you reload.</p>
           </div>
         </div>
         <div className="landing-example">{playerSurface}</div>
