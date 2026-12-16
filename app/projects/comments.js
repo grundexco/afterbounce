@@ -1,0 +1,224 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import { wholeMark, wholeNote, stamp } from "./store";
+
+export default function Comments({
+  mix,
+  track,
+  artist,
+  producer,
+  temporary,
+  demo,
+  deck,
+  selected,
+  showNote,
+  save,
+  resolve,
+  choose,
+  step,
+  dirty,
+  asProducer,
+}) {
+  const [name, setName] = useState("Guest"),
+    [body, setBody] = useState(""),
+    [point, setPoint] = useState(null),
+    [whole, setWhole] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const focused = useRef(null);
+  const author = demo && !producer ? name : artist;
+  const notes = [...mix.comments].sort(
+    (a, b) =>
+      Number(b.id === selected) - Number(a.id === selected) ||
+      b.created_at.localeCompare(a.created_at),
+  );
+  const cue = () =>
+    Math.min(mix.duration, Math.round(deck.position() * 100) / 100);
+  function pin() {
+    setWhole(false);
+    setPoint(cue());
+  }
+  useEffect(() => {
+    if (selected && focused.current)
+      focused.current.focus({ preventScroll: true });
+  }, [selected, notes.length]);
+  async function post(e) {
+    e.preventDefault();
+    if (busy || !body.trim() || !author.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const time = whole ? 0 : (point ?? cue());
+      const saved = await save({
+        time,
+        body: (whole ? wholeMark : "") + body.trim(),
+        author: author.trim().slice(0, 60),
+        version_id: mix.id,
+      });
+      setPoint(null);
+      setBody("");
+      setWhole(false);
+      dirty.current = false;
+      showNote(saved);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const next =
+    track.versions[track.versions.findIndex((v) => v.id === mix.id) - 1];
+  return (
+    <section className="discussion" aria-labelledby="discussion-title">
+      <h2 id="discussion-title">
+        Comments <small>on {mix.label}</small>
+      </h2>
+      <form className="speak" onSubmit={post}>
+        <div className="post-top">
+          {demo && !producer ? (
+            <label>
+              Your name
+              <input
+                required
+                maxLength={60}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="off"
+              />
+            </label>
+          ) : (
+            <strong>{artist}</strong>
+          )}
+          <div className="comment-scope">
+            <button
+              type="button"
+              aria-pressed={!whole}
+              onClick={pin}
+              title="Use the current playback time"
+            >
+              {point !== null && !whole ? "Pinned " : "At "}
+              <time>{stamp(point !== null && !whole ? point : deck.time)}</time>
+            </button>
+            <button
+              type="button"
+              aria-pressed={whole}
+              onClick={() => {
+                setWhole(true);
+                setPoint(null);
+              }}
+            >
+              Whole track
+            </button>
+          </div>
+        </div>
+        <label className="message-field">
+          Leave a comment
+          <textarea
+            rows={2}
+            maxLength={whole ? 1986 : 2000}
+            value={body}
+            required
+            placeholder="What do you hear?"
+            onFocus={() => {
+              if (!whole && point === null) pin();
+            }}
+            onChange={(e) => {
+              setBody(e.target.value);
+              dirty.current = !!e.target.value.trim();
+            }}
+          />
+        </label>
+        <div className="post-bottom">
+          <small>
+            {temporary
+              ? "Temporary · resets on reload"
+              : whole
+                ? "Applies to this version as a whole"
+                : "Attached to this version and time"}
+          </small>
+          <button
+            className="ink-btn"
+            disabled={busy || !body.trim() || !author.trim()}
+          >
+            {busy ? "Posting…" : "Post comment"}
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </form>
+      {notes.map((n) => {
+        const active = n.id === selected;
+
+        const answer = track.versions.find(
+          (v) => v.addressed_comment_id === n.id,
+        );
+        return (
+          <article
+            className="posted"
+            key={n.id}
+            tabIndex={active ? -1 : undefined}
+            ref={active ? focused : null}
+            aria-label={active ? "Selected comment" : undefined}
+            data-active={active}
+          >
+            <div>
+              <b>{n.author}</b>
+              {wholeNote(n) ? (
+                <small>Whole track</small>
+              ) : (
+                <button className="moment" onClick={() => showNote(n)}>
+                  <time>{stamp(n.time)}</time>
+                </button>
+              )}
+              {n.resolved && <small>Resolved</small>}
+            </div>
+            <p>{wholeNote(n) ? n.body.slice(wholeMark.length) : n.body}</p>
+            {demo && !producer ? (
+              <button className="text-link" onClick={() => asProducer(n)}>
+                Open as producer →
+              </button>
+            ) : (
+              <button className="text-link" onClick={() => resolve(n)}>
+                {n.resolved ? "Reopen comment" : "Mark resolved"}
+              </button>
+            )}
+            {answer && (
+              <button className="text-link" onClick={() => choose(answer)}>
+                Hear response · {answer.label} →
+              </button>
+            )}
+          </article>
+        );
+      })}
+      {step && (
+        <div className="artist-thread">
+          <b>{artist}</b>
+          <p>{step.artist}</p>
+          <div className="response-thread">
+            <b>{step.guest}</b>{" "}
+            <button
+              className="moment"
+              onClick={() => {
+                deck.seek(step.time);
+                deck.play();
+              }}
+            >
+              {stamp(step.time)}
+            </button>
+            <p>{step.idea}</p>
+            <b>{artist}</b>
+            <p>{step.reply}</p>
+            {next && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => choose(next)}
+              >
+                Hear {next.label} →
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

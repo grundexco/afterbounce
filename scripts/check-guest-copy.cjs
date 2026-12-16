@@ -487,6 +487,32 @@ async function runLocal(origin, engine) {
       await button(login, "Sign in").click();
       return email;
     });
+    // Exercise the default account entry, in the disposable local stack only.
+    await page.goto(origin + "/");
+    await button(page,"+ New project").click();
+    await page.getByLabel("Project name").fill("Session check");
+    await button(page,"Create project").click();
+    await button(page,"Add existing track").click();
+    await page.getByRole("dialog").getByRole("button").last().click();
+    await button(page,"Make a visualizer").waitFor();
+    await button(page,"Whole track").click();
+    await page.getByLabel("Leave a comment").fill("Whole track check");
+    await button(page,"Post comment").click();
+    await page.getByText("Whole track check",{exact:true}).waitFor();
+    await page.reload();
+    await page.getByRole("button",{name:/Session check/}).click();
+    await page.getByText("Whole track check",{exact:true}).waitFor();
+    for(const [control,route] of [["Share project","/listen/"],["Share track","/share/"]]){
+      await button(page,control).click();
+      await button(page,"Create link for anyone with it").click();
+      const url=await page.getByLabel("Share link",{exact:true}).inputValue();
+      assert.ok(new URL(url).pathname.startsWith(route));
+      await button(page,"Manage access · Turn off link").click();
+      await button(page,"Turn off link").click();
+      await page.getByText("Link turned off.",{exact:true}).waitFor();
+      await button(page,"Close dialog").click();
+    }
+    console.log("Private account project, persistent whole-track comment, track/project link creation and revocation passed.");
     console.log("Guest copy passed across consent, retry, revision history, privacy and sharing.");
   } finally {
     await browser.close();

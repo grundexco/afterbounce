@@ -1,0 +1,154 @@
+import { story } from "../../lib/session-story.mjs";
+import { sampleTrackId, sampleProjectId } from "../../lib/sample-review.mjs";
+import { scanAudioFile } from "../../lib/audio-scan.js";
+import { noteFields, uploadMetadata } from "../../lib/hosted-validation.mjs";
+import {
+  checkProjectOrder,
+  projectOrderFields,
+} from "../../lib/project-order.mjs";
+
+// An isolated, page-lifetime library. Never pass guest files to fetch, browser
+// storage, or the signed-in upload path. A reload creates an entirely new store.
+export function temporaryLibrary(withSample) {
+  const projects = withSample
+    ? [
+        {
+          id: sampleProjectId,
+          name: "Melody to master",
+          track_ids: [sampleTrackId],
+        },
+      ]
+    : [];
+  const tracks = withSample
+    ? [
+        {
+          id: sampleTrackId,
+          title: "Melody to master",
+          share_token: null,
+          approved_version_id: null,
+          current_version_id: story.at(-1).id,
+          versions: story
+            .map((v, i) => ({
+              ...v,
+              track_id: sampleTrackId,
+              comments: [],
+              visualizers: [],
+              duration: 20,
+              bpm: 61,
+              created_at:
+                "2026-12-" + ["07", "08", "10", "11"][i] + "T18:00:00Z",
+              filename: v.label + (i < 2 ? ".mp3" : ".wav"),
+            }))
+            .reverse(),
+        },
+      ]
+    : [];
+  const uuid = () => crypto.randomUUID();
+  const now = () => new Date().toISOString();
+  const urls = new Set();
+  function move(id, project) {
+    for (const p of projects) p.track_ids = p.track_ids.filter((t) => t !== id);
+    if (project) project.track_ids.push(id);
+  }
+  async function request(path, method = "GET", data = {}) {
+    const [kind, id, sub, member] = path.split("/");
+    if (method === "GET" && (kind === "projects" || kind === "library"))
+      return structuredClone(kind === "projects" ? projects : tracks);
+    if (kind === "projects") {
+      const p = projects.find((p) => p.id === id);
+      if (!id && method === "POST") {
+        const fresh = { id: uuid(), name: data.name, track_ids: [] };
+        projects.unshift(fresh);
+        return fresh;
+      }
+      if (p && method === "PATCH") {
+        p.name = data.name;
+        return p;
+      }
+      if (p && sub === "tracks") {
+        move(member, method === "PUT" ? p : null);
+        return p;
+      }
+      if (p && sub === "order") {
+        const fields = projectOrderFields(data);
+        checkProjectOrder(p.track_ids, fields);
+        p.track_ids = fields.track_ids;
+        return p;
+      }
+    }
+    if (kind === "upload") {
+      const file = data.get("file"),
+        fields = Object.fromEntries(data);
+      const { duration, peaks } = await scanAudioFile(file);
+      const details = uploadMetadata({
+        ...fields,
+        duration,
+        peaks,
+        filename: file.name,
+        size: file.size,
+      });
+      let t = tracks.find((t) => t.id === fields.trackId);
+      if (!t) {
+        t = {
+          id: uuid(),
+          title: details.title,
+          versions: [],
+          share_token: null,
+          approved_version_id: null,
+        };
+        tracks.unshift(t);
+        move(
+          t.id,
+          projects.find((p) => p.id === fields.projectId),
+        );
+      }
+      const url = URL.createObjectURL(file);
+      urls.add(url);
+      const mix = {
+        ...details,
+        id: uuid(),
+        url,
+        track_id: t.id,
+        created_at: now(),
+        comments: [],
+        visualizers: [],
+        label: details.label || "Version " + (t.versions.length + 1),
+      };
+      t.versions.unshift(mix);
+      t.current_version_id = mix.id;
+      return structuredClone(t);
+    }
+    if (kind === "tracks") {
+      const t = tracks.find((t) => t.id === id);
+      if (sub === "approval") t.approved_version_id = data.version_id;
+      else t.title = data.title;
+      return t;
+    }
+    const mixes = tracks.flatMap((t) => t.versions);
+    if (kind === "versions" && sub === "comments") {
+      const v = mixes.find((m) => m.id === id);
+      const n = {
+        ...noteFields(data),
+        id: uuid(),
+        version_id: id,
+        created_at: now(),
+        resolved: false,
+      };
+      v.comments.push(n);
+      return n;
+    }
+    if (kind === "comments") {
+      const note = mixes.flatMap((m) => m.comments).find((n) => n.id === id);
+      note.resolved = data.resolved;
+      return note;
+    }
+    throw new Error("That action needs an account.");
+  }
+  return {
+    request,
+    release() {
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.clear();
+    },
+  };
+}

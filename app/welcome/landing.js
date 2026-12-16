@@ -46,7 +46,7 @@ export default function Landing({ signedIn = false, returnTo = "/" }) {
               <a className="landing-primary" href="/demo/listen">
                 Try the demo <span aria-hidden="true">↗</span>
               </a>
-              <p>No account needed. Demo comments stay in this browser.</p>
+              <p>No account needed. Guest changes reset on reload.</p>
             </div>
           </div>
           <div className="landing-example">
@@ -75,10 +75,9 @@ export default function Landing({ signedIn = false, returnTo = "/" }) {
         <details>
           <summary>Privacy & cookies</summary>
           <p>
-            Demo comments and guest tracks stay in this browser. Clearing site
-            data removes them. Signed-in projects are stored online. A link you
-            enable lets anyone with it listen until you turn it off. Cookies
-            keep you signed in.
+            Demo files and comments reset when you reload. Signed-in projects
+            are stored online. A link you enable lets anyone with it listen
+            until you turn it off. Cookies keep you signed in.
           </p>
         </details>
         <details>

@@ -68,7 +68,6 @@ export default function AccountMenu({
   onShared,
   onNavigate,
   onPreferences,
-  guideHref,
   allowSignOut,
   onSignedOut,
 }) {
@@ -257,12 +256,6 @@ export default function AccountMenu({
               )}
             </div>
             <div className="identity-group" role="none">
-              {!guest && (
-                <a {...item} href={guideHref} onClick={onPreferences}>
-                  <MenuIcon name="guide" />
-                  <span>Getting started</span>
-                </a>
-              )}
               {guest && canSignIn && (
                 <a {...item} href="/login" onClick={onNavigate}>
                   <MenuIcon name="logout" />

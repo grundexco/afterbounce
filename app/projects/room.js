@@ -1,0 +1,813 @@
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  sampleProjectId,
+  sampleTrackId,
+  entrance,
+} from "../../lib/sample-review.mjs";
+import { story } from "../../lib/session-story.mjs";
+import { useDeck } from "../use-deck";
+import AccountMenu from "../account-menu";
+import { useWorkspacePhoto } from "../account/use-workspace-photo";
+import { useAudioDrop } from "../library/project-browser";
+import { prepareProfileImage } from "../../lib/profile-image-client.mjs";
+import { temporaryLibrary } from "./sandbox";
+import {
+  clock,
+  groupProjects,
+  libraryRequest,
+  wholeNote,
+  stamp,
+} from "./store";
+import { Artwork, Glyph, Transport } from "./controls";
+import Comments from "./comments";
+import Actions from "./actions";
+import ClipMaker from "./clip-maker";
+import "./room.css";
+
+const latest = (t) =>
+  t?.versions.find(
+    (v) => v.id === (t.approved_version_id || t.current_version_id),
+  ) || t?.versions[0];
+const message = "Leave this comment without posting it?";
+function coverKey(owner, id) {
+  return "afterbounce.cover." + owner + "." + id;
+}
+export default function ProjectRoom({
+  account = null,
+  artistName = "",
+  demo = false,
+  initial = {},
+}) {
+  const guest = !account;
+  const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
+  const api = guest ? sandbox.request : libraryRequest;
+  const [data, setData] = useState(null);
+  const [folders, tracks] = data || [[], []];
+  const [projectId, setProjectId] = useState(demo ? sampleProjectId : "");
+  const [current, setCurrent] = useState(
+    demo ? { track: sampleTrackId, mix: initial.mix || story[0].id } : null,
+  );
+  const [modal, setModal] = useState(initial.create ? "new" : ""),
+    [clip, setClip] = useState(!!initial.clip);
+  const [files, setFiles] = useState([]),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState(""),
+    [producer, setProducer] = useState(false);
+  const [queue, setQueue] = useState([]),
+    [repeat, setRepeat] = useState(false),
+    [shuffle, setShuffle] = useState(false);
+  const [covers, setCovers] = useState({}),
+    [query, setQuery] = useState("");
+  const [shared, setShared] = useState(false);
+  const sequence = useRef(0),
+    dirty = useRef(false),
+    pic = useRef(null),
+    discussion = useRef(null);
+  const refresh = useCallback(async () => {
+    const ticket = ++sequence.current;
+    const [projects, library] = await Promise.all([
+      api("projects"),
+      api("library"),
+    ]);
+    if (ticket === sequence.current) {
+      setData([projects, library]);
+      if (!guest) {
+        const existing = {};
+        try {
+          for (const project of projects) {
+            const art = localStorage.getItem(coverKey(account.id, project.id));
+            if (art?.startsWith("data:image/jpeg;base64,"))
+              existing[project.id] = art;
+          }
+        } catch {}
+        setCovers(existing);
+      }
+    }
+  }, [api, guest, account?.id]);
+  useEffect(() => {
+    const load = () => refresh().catch((e) => setError(e.message));
+    load();
+    const resetFromCache = (e) => {
+      if (e.persisted) window.location.reload();
+    };
+    if (guest) window.addEventListener("pageshow", resetFromCache);
+    else window.addEventListener("focus", load);
+    return () => {
+      sequence.current++;
+      window.removeEventListener("focus", load);
+      window.removeEventListener("pageshow", resetFromCache);
+      sandbox?.release();
+    };
+  }, [refresh, guest, sandbox]);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 4500);
+    return () => clearTimeout(t);
+  }, [notice]);
+  useEffect(() => {
+    const warn = (e) => {
+      if (dirty.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+  const groups = groupProjects(tracks, folders);
+  const project = groups.find((p) => p.id === projectId);
+  const real = project && project.id !== "unfiled";
+  const members = (project?.track_ids || [])
+    .map((id) => tracks.find((t) => t.id === id))
+    .filter(Boolean);
+  const track = tracks.find((t) => t.id === current?.track);
+  const mix = track?.versions.find((m) => m.id === current.mix);
+  const sample = track?.id === sampleTrackId;
+  const step = story.find((m) => m.id === mix?.id);
+  const artist = sample
+    ? "Michelangelo"
+    : artistName || account?.displayName || "Guest";
+  const photo = useWorkspacePhoto(account?.id || null);
+  const source = mix ? (guest ? mix.url : "/api/audio/" + mix.id + "?") : "";
+  const deck = useDeck(
+    source,
+    mix?.trim || 1,
+    initial.at ?? (demo ? entrance : 0),
+    () => skip(1, true),
+  );
+  const drop = useAudioDrop((list) => {
+    if (!modal && !clip) startFiles(list);
+  });
+  const canLeave = () => !dirty.current || window.confirm(message);
+  function startFiles(list = []) {
+    if (!canLeave()) return;
+    setFiles(list);
+    setModal(real ? "upload" : "new");
+  }
+  function close() {
+    setModal("");
+    setFiles([]);
+  }
+  function go(id) {
+    if (!canLeave()) return;
+    dirty.current = false;
+    setProjectId(id);
+    setError("");
+    setSelected("");
+    setShared(false);
+    setQuery("");
+    if (id) {
+      const folder = groups.find((p) => p.id === id);
+      const t = tracks.find((t) => t.id === folder?.track_ids[0]);
+      if (t && !folder.track_ids.includes(track?.id))
+        choose(latest(t), t, 0, false);
+      else if (!t) {
+        deck.pause();
+        deck.prepare(0, false);
+        setCurrent(null);
+      }
+    }
+    window.scrollTo(0, 0);
+  }
+  function choose(v, t = tracks.find((t) => t.id === v?.track_id), at, play) {
+    if (!v || !t) return;
+    if (v.id === mix?.id) {
+      if (at != null) deck.seek(at);
+      if (play) deck.play();
+      return;
+    }
+    if (!canLeave()) return;
+    const same = t.id === track?.id;
+    const position = at ?? (same ? deck.position() : 0);
+    deck.prepare(
+      position >= v.duration ? 0 : position,
+      play ?? (deck.playing || deck.loading),
+    );
+    dirty.current = false;
+    setCurrent({ track: t.id, mix: v.id });
+    setSelected("");
+    setError("");
+    if (!same && groups.some((f) => f.track_ids.includes(t.id))) {
+      const folder = groups.find((f) => f.track_ids.includes(t.id));
+      if (projectId && folder.id !== projectId) setProjectId(folder.id);
+    }
+  }
+  function skip(direction, auto = false) {
+    if (dirty.current && auto) return;
+    if (auto && repeat) {
+      deck.seek(0);
+      deck.play();
+      return;
+    }
+    if (direction > 0 && queue.length) {
+      const queued = queue[0];
+      setQueue(queue.slice(1));
+      choose(queued, undefined, 0, true);
+      return;
+    }
+    const order =
+      groups.find((p) => p.track_ids.includes(track?.id))?.track_ids || [];
+    const list =
+      order.length > 1
+        ? order
+            .map((id) => latest(tracks.find((t) => t.id === id)))
+            .filter(Boolean)
+        : [...track.versions].reverse();
+    let index =
+      order.length > 1
+        ? order.indexOf(track.id)
+        : list.findIndex((v) => v.id === mix.id);
+    if (auto && !shuffle && index === list.length - 1) return;
+    index =
+      shuffle && list.length > 1
+        ? (index + 1 + Math.floor(Math.random() * (list.length - 1))) %
+          list.length
+        : (index + direction + list.length) % list.length;
+    choose(list[index], undefined, 0, true);
+  }
+  function enqueue(item) {
+    setQueue((q) => [...q, item]);
+    close();
+    setNotice(item.label + " added to queue.");
+  }
+  function showNote(n) {
+    deck.pause();
+    if (!wholeNote(n)) deck.seek(n.time);
+    setSelected(n.id);
+    setNotice(
+      wholeNote(n)
+        ? "Whole track · " + mix.label
+        : mix.label + " · " + stamp(n.time),
+    );
+  }
+  async function change(path, method, fields) {
+    const saved = await api(path, method, fields);
+    await refresh();
+    return saved;
+  }
+  async function cover(file) {
+    if (!file) return;
+    try {
+      const image = await prepareProfileImage(file, "avatar_image");
+      if (!guest) localStorage.setItem(coverKey(account.id, project.id), image);
+      setCovers((old) => ({ ...old, [project.id]: image }));
+      setNotice(
+        guest
+          ? "Cover updated for this session."
+          : "Cover saved on this device.",
+      );
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  const errorText = error || deck.error;
+  function makeClip() {
+    deck.pause();
+    setClip(true);
+  }
+  const showing = project && members.some((t) => t.id === track?.id) && mix;
+  const withCover = (p) =>
+    covers[p.id] ? (
+      <img className="project-art" alt="" src={covers[p.id]} />
+    ) : (
+      <Artwork seed={p.id} demo={p.id === sampleProjectId} />
+    );
+  const available = groups.filter(
+    (p) =>
+      p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+      tracks.some(
+        (t) =>
+          p.track_ids.includes(t.id) &&
+          t.title.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+  );
+  const list = shared ? tracks.filter((t) => t.share_token) : [];
+  return (
+    <div className="record-room" {...drop.handlers}>
+      <audio {...deck.props} />
+      <div hidden={!!(clip && mix)}>
+        <header className="room-top">
+          <div>
+            <a href="/welcome" className="room-brand">
+              afterbounce<span>.</span>
+            </a>
+            {!!projectId && (
+              <button className="crumb" onClick={() => go("")}>
+                <Glyph name="back" size={16} />
+                Projects
+              </button>
+            )}
+          </div>
+          {guest ? (
+            <div>
+              <button
+                className="reset-link"
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Reset guest projects and remove all temporary files and comments?",
+                    )
+                  )
+                    location.reload();
+                }}
+              >
+                Reset
+              </button>
+              <a className="ink-btn" href="/login">
+                Sign in
+              </a>
+            </div>
+          ) : (
+            <AccountMenu
+              account={account}
+              name={artistName || account.displayName || "Artist"}
+              photo={photo}
+              onShared={() => {
+                if (canLeave()) {
+                  go("");
+                  setShared(true);
+                }
+              }}
+              allowSignOut={canLeave}
+              onSignedOut={() => deck.pause()}
+            />
+          )}
+        </header>
+        <main className="room-main">
+          {guest && (
+            <div className="sandbox-label">
+              <b>Guest workspace</b>
+              <span>Files and comments reset on reload or exit.</span>{" "}
+              <a href="/login?mode=register">Create an account ↗</a>
+            </div>
+          )}
+          {errorText && (
+            <p className="room-alert" role="alert">
+              {errorText}{" "}
+              <button
+                className="text-link"
+                onClick={() => {
+                  setError("");
+                  refresh().catch((e) => setError(e.message));
+                }}
+              >
+                Retry
+              </button>
+            </p>
+          )}
+          {data && !project && (
+            <section className="library-grid">
+              <div className="project-titlebar">
+                <h1>{shared ? "Shared tracks" : "Projects"}</h1>
+                {shared ? (
+                  <button className="soft-btn" onClick={() => setShared(false)}>
+                    All projects
+                  </button>
+                ) : (
+                  <button className="ink-btn" onClick={() => setModal("new")}>
+                    + New project
+                  </button>
+                )}
+              </div>
+              {shared ? (
+                <div className="studio-list">
+                  {list.length ? (
+                    list.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => {
+                          go(groups.find((p) => p.track_ids.includes(t.id)).id);
+                          choose(latest(t), t, 0, false);
+                        }}
+                      >
+                        {t.title} →
+                      </button>
+                    ))
+                  ) : (
+                    <p>None of your tracks have active links.</p>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {groups.length > 3 && (
+                    <input
+                      className="find-project"
+                      type="search"
+                      placeholder="Search projects or tracks"
+                      aria-label="Search projects or tracks"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  )}
+                  {!groups.length && (
+                    <div className="new-start">
+                      <Artwork seed="new-record" />
+                      <h2>Start your first project</h2>
+                      <p>
+                        Drop audio anywhere or choose a name to get started.
+                      </p>
+                      <button
+                        className="ink-btn"
+                        onClick={() => setModal("new")}
+                      >
+                        Create project
+                      </button>
+                    </div>
+                  )}
+                  <div className="project-covers">
+                    {available.map((p) => (
+                      <button type="button" key={p.id} onClick={() => go(p.id)}>
+                        {withCover(p)}
+                        <b>{p.name}</b>
+                        <span>
+                          {p.track_ids.length}{" "}
+                          {p.track_ids.length === 1 ? "track" : "tracks"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {!!query && !available.length && <p>No matching projects.</p>}
+                  {groups.length > 0 && (
+                    <p className="drop-tip">
+                      Drop audio anywhere to start a project.
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {project && (
+            <div className="inside-project">
+              <section className="project-column">
+                <div className="cover-group">
+                  <button
+                    className="art-button"
+                    onClick={() => pic.current.click()}
+                    aria-label="Change project artwork"
+                    title="Change project artwork"
+                  >
+                    {withCover(project)}
+                    <span>Change cover</span>
+                  </button>
+                  <input
+                    hidden
+                    type="file"
+                    ref={pic}
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      cover(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  <div className="project-byline">
+                    <h1>
+                      {real ? (
+                        <button
+                          onClick={() => setModal("rename")}
+                          title="Rename project"
+                        >
+                          {project.name}
+                        </button>
+                      ) : (
+                        project.name
+                      )}
+                    </h1>
+                    <p>
+                      {artist} · {members.length}{" "}
+                      {members.length === 1 ? "track" : "tracks"}
+                    </p>
+                    {sample && <small>Demo · 20-second excerpts</small>}
+                  </div>
+                </div>
+                <div className="project-tools">
+                  {real && (
+                    <button
+                      className="soft-btn"
+                      onClick={() => setModal("project-share")}
+                    >
+                      <Glyph name="share" size={16} />
+                      Share project
+                    </button>
+                  )}
+                  {real && (
+                    <button className="soft-btn" onClick={() => startFiles()}>
+                      + Add tracks
+                    </button>
+                  )}
+                  {real && members.length > 1 && (
+                    <button
+                      className="text-link"
+                      onClick={() => setModal("order")}
+                    >
+                      Reorder
+                    </button>
+                  )}
+                  {real && members.length < tracks.length && (
+                    <button
+                      className="text-link"
+                      onClick={() => setModal("existing")}
+                    >
+                      Add existing track
+                    </button>
+                  )}
+                </div>
+              </section>
+              <div className="tracks-column">
+                {!members.length && (
+                  <div className="drop-here">
+                    <h2>Add your first track</h2>
+                    <p>Drop WAV, MP3, M4A, FLAC or OGG files anywhere.</p>
+                    <button className="ink-btn" onClick={() => startFiles()}>
+                      Choose audio
+                    </button>
+                  </div>
+                )}
+                {members.map((t, i) => (
+                  <div
+                    key={t.id}
+                    className="room-row"
+                    data-active={t.id === track?.id}
+                  >
+                    <button
+                      onClick={() =>
+                        t.id === track?.id
+                          ? deck.toggle()
+                          : choose(latest(t), t, 0, true)
+                      }
+                      aria-label={
+                        (deck.playing && track?.id === t.id
+                          ? "Pause "
+                          : "Play ") + t.title
+                      }
+                      className="row-play"
+                    >
+                      <Glyph
+                        name={
+                          deck.playing && t.id === track?.id ? "pause" : "play"
+                        }
+                      />
+                    </button>
+                    <button
+                      className="row-title"
+                      onClick={() => choose(latest(t), t)}
+                    >
+                      <b>{t.title}</b>
+                      <small>
+                        {t.versions.length}{" "}
+                        {t.versions.length === 1 ? "version" : "versions"}
+                      </small>
+                    </button>
+                    <small>
+                      {clock(
+                        (track?.id === t.id ? mix : latest(t))?.duration || 0,
+                      )}
+                    </small>
+                    <button
+                      aria-label={"Options for " + t.title}
+                      className="row-more"
+                      onClick={() => {
+                        if (track?.id !== t.id) choose(latest(t), t, 0, false);
+                        setModal("more");
+                      }}
+                    >
+                      •••
+                    </button>
+                  </div>
+                ))}
+                {showing && (
+                  <>
+                    <div className="version-head">
+                      <h2>Versions</h2>
+                      <button
+                        className="text-link"
+                        onClick={() => {
+                          setFiles([]);
+                          setModal("revision");
+                        }}
+                      >
+                        + Add version
+                      </button>
+                    </div>
+                    <div
+                      className="version-row"
+                      role="group"
+                      aria-label="Mix history"
+                    >
+                      {[...track.versions].reverse().map((v, i) => (
+                        <button
+                          key={v.id}
+                          aria-pressed={mix.id === v.id}
+                          onClick={() => choose(v)}
+                        >
+                          <small>
+                            {v.day ||
+                              new Date(v.created_at).toLocaleDateString(
+                                "en-US",
+                                { month: "short", day: "numeric" },
+                              )}{" "}
+                            {track.approved_version_id === v.id
+                              ? "★"
+                              : v.id === track.current_version_id
+                                ? "· Latest"
+                                : ""}
+                          </small>
+                          <span>{v.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="sound-print">
+                      <div aria-hidden="true">
+                        {mix.peaks.map((value, i, a) => (
+                          <i
+                            key={i}
+                            data-played={
+                              i / a.length <= deck.time / mix.duration
+                            }
+                            style={{
+                              height:
+                                Math.max(
+                                  4,
+                                  Math.pow(
+                                    value / Math.max(0.001, ...mix.peaks),
+                                    0.85,
+                                  ) * 100,
+                                ) + "%",
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <input
+                        aria-label="Seek in version"
+                        type="range"
+                        min="0"
+                        max={mix.duration}
+                        step=".01"
+                        value={deck.time}
+                        onChange={(e) => deck.seek(+e.target.value)}
+                      />
+                    </div>
+                    {mix.change_note && (
+                      <p className="change-detail">{mix.change_note}</p>
+                    )}
+                    <div className="action-strip">
+                      <button className="ink-btn" onClick={makeClip}>
+                        <Glyph name="clip" size={17} />
+                        Make a visualizer
+                      </button>
+                      <button
+                        className="soft-btn"
+                        onClick={() => setModal("share")}
+                      >
+                        <Glyph name="share" size={16} />
+                        Share track
+                      </button>
+                      <button
+                        className="soft-btn favorite"
+                        title="Choose the version that opens first in this project"
+                        aria-pressed={track.approved_version_id === mix.id}
+                        onClick={() =>
+                          change("tracks/" + track.id + "/approval", "PUT", {
+                            expected_version_id:
+                              track.approved_version_id || null,
+                            version_id:
+                              track.approved_version_id === mix.id
+                                ? null
+                                : mix.id,
+                          })
+                            .then(() =>
+                              setNotice(
+                                track.approved_version_id === mix.id
+                                  ? "Latest version opens first."
+                                  : "Starred version opens first in your project.",
+                              ),
+                            )
+                            .catch((e) => setError(e.message))
+                        }
+                      >
+                        <Glyph name="star" size={16} />
+                        {track.approved_version_id === mix.id
+                          ? "Starred"
+                          : "Star"}
+                      </button>
+                    </div>
+                    <div ref={discussion}>
+                      {sample && producer && (
+                        <div className="producer-switch">
+                          Producer view · Michelangelo{" "}
+                          <button
+                            className="text-link"
+                            onClick={() => setProducer(false)}
+                          >
+                            Back to listener
+                          </button>
+                        </div>
+                      )}
+                      <Comments
+                        key={mix.id}
+                        mix={mix}
+                        track={track}
+                        demo={sample}
+                        step={step}
+                        artist={artist}
+                        producer={producer}
+                        deck={deck}
+                        dirty={dirty}
+                        selected={selected}
+                        showNote={showNote}
+                        temporary={guest}
+                        choose={choose}
+                        asProducer={(n) => {
+                          setProducer(true);
+                          showNote(n);
+                          discussion.current.scrollIntoView({ block: "start" });
+                        }}
+                        save={(fields) =>
+                          change(
+                            "versions/" + mix.id + "/comments",
+                            "POST",
+                            fields,
+                          )
+                        }
+                        resolve={(n) =>
+                          change("comments/" + n.id, "PATCH", {
+                            resolved: !n.resolved,
+                          }).catch((e) => setError(e.message))
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+          {!data && !error && <p role="status">Opening projects…</p>}
+        </main>
+        {mix && (
+          <Transport
+            deck={deck}
+            demo={sample}
+            title={track.title}
+            artist={artist}
+            mix={mix}
+            skip={skip}
+            shuffle={shuffle}
+            repeat={repeat}
+            toggleShuffle={() => setShuffle(!shuffle)}
+            toggleRepeat={() => setRepeat(!repeat)}
+            queue={() => setModal("queue")}
+          />
+        )}
+        {modal && (
+          <Actions
+            mode={modal}
+            close={close}
+            open={setModal}
+            api={api}
+            reload={refresh}
+            guest={guest}
+            project={project}
+            folders={folders}
+            tracks={tracks}
+            track={track}
+            version={mix}
+            deck={deck}
+            files={files}
+            go={go}
+            choose={choose}
+            queue={queue}
+            enqueue={enqueue}
+            setQueue={setQueue}
+            source={source}
+            canLeave={canLeave}
+          />
+        )}
+        {drop.over && !modal && (
+          <div className="room-drop">
+            <b>Drop audio here</b>
+            <span>
+              {real ? "Add tracks to " + project.name : "Start a new project"}
+            </span>
+          </div>
+        )}
+        {notice && (
+          <div className="room-notice" role="status">
+            {notice}
+          </div>
+        )}
+      </div>
+      {clip && mix && (
+        <ClipMaker
+          mix={mix}
+          title={track.title}
+          artist={artist}
+          source={source}
+          close={() => setClip(false)}
+        />
+      )}
+      <footer className="room-credit">Made for MIS325.</footer>
+    </div>
+  );
+}

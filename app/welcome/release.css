@@ -15,7 +15,7 @@
   min-height: min(87svh, 900px);
 }
 .record-shop .landing-hero h1 {
-  font-size: clamp(3.5rem, 7.85vw, 7.5rem);
+  font-size: clamp(3.5rem, 7.45vw, 7.1rem);
 }
 .record-shop .landing-sleeve {
   background:
@@ -327,4 +327,18 @@
   .reel-stop {
     display: none;
   }
+}
+
+.record-shop .landing-hero h1 {
+  font-weight: 755;
+  letter-spacing: -0.068em;
+}
+.record-shop .landing-sleeve:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.18;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.81' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0h160v160H0z' filter='url(%23n)' opacity='.95'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
 }
