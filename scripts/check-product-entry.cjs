@@ -3,7 +3,7 @@ const { chromium } = require("playwright-core");
 
 const origin = new URL(process.argv[2] || "http://127.0.0.1:3277");
 const snapshots = process.env.AFTERBOUNCE_ENTRY_SNAPSHOTS;
-const title = "One link. Every mix.";
+const title = "Every version, from first loop to final bounce.";
 const project = "Melody to master sessions";
 const sampleNote =
   "Could the low end come up here? The drums are in, but this section still feels light.";

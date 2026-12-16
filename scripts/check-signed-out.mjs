@@ -26,6 +26,7 @@ async function redirectTo(path, destination) {
 }
 
 for (const path of [
+  "/features", "/pricing", "/about", "/privacy", "/cookies", "/terms", "/contact", "/enter",
   "/demo/listen", "/try/visualizer/demo", "/lab",
   "/welcome/concepts/press-sheet", "/welcome/concepts/control-room", "/welcome/concepts/after-hours",
 ]) await markup(path);
@@ -55,7 +56,7 @@ await invalidRecovery.body?.cancel();
 
 for (const path of ["/", "/welcome"]) {
   const home = await markup(path);
-  assert.match(home, /<h1[^>]*>One link/);
+  assert.match(home, /<h1[^>]*>Every version,/);
   assert.match(home, /href="\/demo\/listen"/);
   assert.match(home, /href="\/login"/);
   assert.match(home, /<button\b(?=[^>]*\bdisabled\b)(?=[^>]*aria-label="Play sample")[^>]*>/);

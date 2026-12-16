@@ -12,9 +12,9 @@ const bricolage = localFont({
 });
 
 export const metadata = {
-  title: "Afterbounce — Pick up where you left off",
+  title: "Afterbounce — Every version, from first loop to final bounce.",
   description:
-    "Your tracks, their revisions, and the conversation in one place.",
+    "Make a video for your next post, collect feedback and keep every version of your tracks together.",
 };
 export default function Layout({ children }) {
   return (

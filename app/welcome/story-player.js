@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
-import { story } from "../../lib/session-story.mjs";
+import Pressing from "./pressing";
+import SessionPerson from "../session-person";
+import { stamp } from "../projects/store";
+import { story, sessionStamp, featureTitle } from "../../lib/session-story.mjs";
 import { useDeck } from "../use-deck";
 
 export default function StoryPlayer() {
@@ -8,10 +11,19 @@ export default function StoryPlayer() {
   const mix = story[index];
   const player = useDeck(mix.url, mix.trim);
   const { playing, time } = player;
+  function listen(i, at) {
+    if (index === i) {
+      player.seek(at);
+      player.play();
+    } else {
+      player.prepare(at, true);
+      select(i);
+    }
+  }
   const playerSurface = (
     <section
       className="landing-player"
-      aria-label="Melody to master by Michelangelo"
+      aria-label={featureTitle + " by Michelangelo"}
       style={{ "--mix-ink": mix.color }}
     >
       <div className="landing-sleeve">
@@ -28,14 +40,12 @@ export default function StoryPlayer() {
         </div>
         <div className="landing-track">
           <p>
-            {mix.day} · 0{index + 1} / 04
+            V{index + 1} / 04 {index === 3 ? " · Latest" : ""}
           </p>
-          <h2>
-            Melody
-            <br />
-            to master
-          </h2>
-          <span>Michelangelo</span>
+          <h2>{featureTitle}</h2>
+          <div className="landing-maker">
+            <SessionPerson name="Michelangelo" />
+          </div>
         </div>
       </div>
       <div className="landing-deck">
@@ -78,9 +88,7 @@ export default function StoryPlayer() {
             />
             <div className="landing-time">
               <span>
-                {player.loading
-                  ? "Loading audio…"
-                  : "Switch versions at the same spot"}
+                {player.loading ? "Loading audio…" : sessionStamp(index)}
               </span>
               <span>0:{String(Math.floor(time)).padStart(2, "0")} / 0:20</span>
             </div>
@@ -95,6 +103,7 @@ export default function StoryPlayer() {
           {story.map((item, i) => (
             <button
               key={item.id}
+              title={sessionStamp(i) + (i === 3 ? " · Latest" : "")}
               aria-pressed={index === i}
               onClick={() => {
                 if (index !== i) {
@@ -109,12 +118,22 @@ export default function StoryPlayer() {
                 {i + 1}
               </span>
               {item.label}
+              {i === 3 && <i className="latest-dot" aria-hidden="true" />}
             </button>
           ))}
         </div>
         <div className="album-comment" key={index} aria-live="polite">
-          <strong>{mix.guest}</strong>{" "}
-          <span>at 0:{String(Math.floor(mix.time)).padStart(2, "0")}</span>
+          <div>
+            <SessionPerson name={mix.guest} />{" "}
+            <button
+              type="button"
+              className="feedback-jump"
+              onClick={() => listen(index, mix.time)}
+            >
+              {stamp(mix.time)}
+            </button>
+            <small>{sessionStamp(index, true)}</small>
+          </div>
           <p>{mix.idea}</p>
         </div>
         {player.error && (
@@ -135,26 +154,43 @@ export default function StoryPlayer() {
         })
       : "/demo/listen";
   return (
-    <section className="landing-hero" aria-labelledby="landing-title">
-      <div className="landing-pitch">
-        <p className="landing-kicker">Music in progress</p>
-        <h1 id="landing-title">
-          One link.
-          <br />
-          Every mix<span>.</span>
-        </h1>
-        <p className="landing-description">
-          Share a song you’re working on. Friends can point to the exact second
-          they’d change. Post your next version on the same link.
-        </p>
-        <div className="landing-actions">
-          <a className="landing-primary" href={projectPath}>
-            Try the demo <span aria-hidden="true">↗</span>
-          </a>
-          <p>No account needed. Guest changes reset on reload.</p>
+    <>
+      {" "}
+      <section className="landing-hero" aria-labelledby="landing-title">
+        <div className="landing-pitch">
+          <p className="landing-kicker">
+            For independent producers &amp; artists
+          </p>
+          <h1 id="landing-title">
+            Every version, <br />
+            from first loop <br />
+            to <span>final bounce.</span>
+          </h1>
+          <p className="landing-description">
+            Turn a beat into a video for your next post. Share a private link
+            for feedback and keep every version of the track together.
+          </p>
+          <div className="landing-actions">
+            <a
+              className="landing-primary"
+              href={"/demo/listen?mix=" + mix.id + "&clip=1"}
+            >
+              Make a visualizer <span aria-hidden="true">↗</span>
+            </a>
+            <a className="demo-visit" href={projectPath}>
+              Try the demo <span aria-hidden="true">↗</span>
+            </a>
+            <p>No account needed. Guest changes reset on reload.</p>
+          </div>
         </div>
-      </div>
-      <div className="landing-example">{playerSurface}</div>
-    </section>
+        <div className="landing-example">{playerSurface}</div>
+      </section>
+      <Pressing
+        listen={listen}
+        playing={playing}
+        current={index}
+        pause={player.pause}
+      />
+    </>
   );
 }

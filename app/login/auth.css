@@ -218,3 +218,9 @@ html[data-mode="light"] .auth-action:enabled:hover {
 html[data-mode="light"] .auth-alert {
   color: var(--error-ink);
 }
+
+.enter-choices {display:grid;gap:.7rem;margin:1.65rem 0 1.2rem}
+.auth-panel .enter-choices a{display:flex;align-items:center;justify-content:space-between;font-size:1.04rem;font-weight:610;min-height:52px;gap:1rem;padding:.85rem 1.1rem;border-radius:13px;text-decoration:none}
+.enter-choices a:not(.auth-action){background:transparent;border:1px solid currentColor;color:inherit}
+.enter-choices a:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.enter-choices+small{line-height:1.55}
