@@ -100,7 +100,7 @@ const privateStudio = "/visualizer/" + mixId;
 await redirectTo(privateStudio, "/login?next=" + encodeURIComponent(privateStudio));
 assert.ok((await markup("/try" + privateStudio)).includes("Guest visualizer"), "Guest studio must be available");
 
-for (const path of ["/api/library", "/api/projects", "/api/links"]) {
+for (const path of ["/api/library", "/api/projects", "/api/links", "/api/rooms"]) {
   const response = await get(path, 401);
   assert.equal(typeof (await response.json()).error, "string", path);
 }

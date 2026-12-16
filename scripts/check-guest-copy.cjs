@@ -521,6 +521,45 @@ async function checkCopyFeedback(page, url) {
   });
 }
 
+async function checkSelectedVersion(owner, origin, email) {
+  const library=await (await owner.request.get(origin+"/api/library")).json();
+  const track=library.find(t=>t.versions.length>1);
+  const [mix,other]=track.versions;
+  const listener=await owner.context().browser().newPage({viewport:{width:375,height:812}});
+  const password=randomBytes(16).toString("hex");
+  const create=async params=>{
+    const response=await owner.request.post(origin+"/api/rooms",{data:{
+      ids:[mix.id],role:"reviewer",days:1,title:"Session",slug:"session",email:"",password,...params
+    }});
+    assert.equal(response.status(),200);
+    const summary=await response.json();
+    assert(!summary.digest&&!summary.proof&&!summary.owner&&!summary.salt);
+    return origin+"/api/rooms/"+summary.key;
+  };
+  const path=await create({});
+  try {
+    assert.equal((await listener.request.get(path)).status(),423);
+    await listener.goto(path.replace("/api/rooms/","/hear/")+"/session");
+    await listener.getByLabel("Link passphrase").fill(password);
+    await button(listener,"Unlock").click();
+    await listener.locator("audio").waitFor();
+    const status=url=>listener.evaluate(async url=>(await fetch(url)).status,url);
+    assert.equal(await status(path),200);
+    assert.equal(await status(path+"/audio/"+other.id),404);
+    assert.equal(await status(path+"/download/"+mix.id),403);
+    assert.equal(await status(path+"/comments/"+other.id),404);
+    const manifest=await listener.evaluate(async url=>(await fetch(url)).json(),path);
+    assert.deepEqual(manifest.tracks.map(v=>v.id),[mix.id]);
+    assert.equal((await owner.request.delete(path)).status(),200);
+    assert.equal(await status(path+"/audio/"+mix.id),404);
+    const invite=await create({password:"",role:"engineer",email});
+    assert.equal(await status(invite),401);
+    assert.equal((await owner.request.get(invite+"/download/"+mix.id)).status(),200);
+    assert.equal((await owner.request.delete(invite)).status(),200);
+    console.log("Scoped versions, passphrase, invite, downloads and revocation passed.");
+  } finally { await listener.close(); }
+}
+
 async function checkLinkSettings(page) {
   const urls = [];
   for (const title of ["Share project", "Share track"]) {
@@ -553,7 +592,7 @@ async function checkLinkSettings(page) {
   assert.equal(await link(project, "Open link ↗").getAttribute("href"), urls[0]);
   await button(project, "Turn off link").click();
   await button(project, "Confirm turn off").click();
-  await page.getByText("No active links", { exact: true }).waitFor();
+  await page.getByText("No active general links", { exact: true }).waitFor();
   console.log("Account link settings, overlapping access, permissions and independent revocation passed.");
 }
 
@@ -637,6 +676,7 @@ async function runLocal(origin, engine) {
       await button(page,"Close dialog").click();
     }
     await checkLinkSettings(page);
+    await checkSelectedVersion(page,origin,email);
     console.log("Private account project, persistent whole-track comment, track/project link creation and revocation passed.");
     console.log("Guest copy passed across consent, retry, revision history, privacy and sharing.");
   } finally {

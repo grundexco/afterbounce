@@ -35,6 +35,8 @@ test("A snapshot never grants a later upload or a role upgrade", async () => {
   assert.equal(liveRoom(r, r.key, 86400099), r);
   assert.throws(() => liveRoom(r, r.key, 86400100), { status: 404 });
   assert.throws(() => roomPath("../private/room"));
+  assert.throws(() => checkPermission(r, id, "resolve"), { status: 403 });
+  await assert.rejects(roomSpec(owner, { ...base, role: "producer" }));
   assert.throws(() => liveRoom(null, r.key));
   await assert.rejects(roomSpec(owner, { ...base, role: "engineer" }));
   await assert.rejects(roomSpec(owner, { ...base, days: 365 }));

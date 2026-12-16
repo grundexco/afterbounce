@@ -319,7 +319,7 @@ export default function LinkSharing({ local }) {
       {!links && !error && <p role="status">Loading links…</p>}
       {links?.length === 0 && (
         <div className="link-empty">
-          <h2>No active links</h2>
+          <h2>No active general links</h2>
           <p>
             Choose Share track or Share project in your workspace to create a
             listening link.
