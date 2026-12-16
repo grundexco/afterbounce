@@ -1,5 +1,5 @@
 import waveforms from "../../lib/demo-peaks.json" with { type: "json" };
-import { sketches } from "../../lib/demo-beats.mjs";
+import { sketches } from "../../lib/demo-catalog.mjs";
 import {
   story,
   featureTitle,
@@ -22,6 +22,7 @@ export function temporaryLibrary(withSample) {
         {
           id: sampleProjectId,
           name: demoAlbum,
+          genre: "Hip-hop",
           track_ids: [sampleTrackId],
         },
       ]
@@ -31,7 +32,7 @@ export function temporaryLibrary(withSample) {
         {
           id: sampleTrackId,
           title: featureTitle,
-          tags: "Instrumental, Demo",
+          tags: "Hip-hop, Instrumental",
           share_token: null,
           approved_version_id: null,
           current_version_id: story.at(-1).id,
@@ -51,40 +52,45 @@ export function temporaryLibrary(withSample) {
       ]
     : [];
   if (withSample) {
-    projects.push({
-      id: "demo-morning",
-      name: "Daylight Tapes",
-      track_ids: [],
-    });
-    sketches.forEach(({ title, tag, key, bpm }, i) => {
-      const id = "sketch-" + i,
-        version = id + "-take";
-      projects[i < 2 ? 0 : 1].track_ids.push(id);
+    projects.push(
+      {
+        id: "demo-morning",
+        name: "Daylight Tapes",
+        genre: "Country",
+        track_ids: [],
+      },
+      { id: "demo-club", name: "Night Service", genre: "House", track_ids: [] },
+    );
+    sketches.forEach(({ title, tag, key, bpm, album, takes }, i) => {
+      const id = "sketch-" + i;
+      projects[album].track_ids.push(id);
+      const versions = takes
+        .map((take, j) => ({
+          id: id + "-v" + (j + 1),
+          track_id: id,
+          label: take.label,
+          sketch: i,
+          take: j,
+          url: "/demo/audio/loop-" + i + "-v" + (j + 1),
+          peaks: waveforms[i][j],
+          duration: Math.round((24000 * 32 * 60) / bpm) / 24000,
+          bpm,
+          musical_key: key,
+          created_at: sessionDate(j),
+          comments: [],
+          visualizers: [],
+          trim: 1,
+          filename: title + " - " + take.label + ".wav",
+        }))
+        .reverse();
       tracks.push({
         id,
         title,
         tags: tag,
         share_token: null,
         approved_version_id: null,
-        current_version_id: version,
-        versions: [
-          {
-            id: version,
-            track_id: id,
-            label: "First take",
-            sketch: i,
-            url: "/demo/audio/loop-" + i,
-            peaks: waveforms[i],
-            duration: (32 * 60) / bpm,
-            bpm,
-            musical_key: key,
-            created_at: sessionDate(i),
-            comments: [],
-            visualizers: [],
-            trim: 0.5,
-            filename: title + ".wav",
-          },
-        ],
+        current_version_id: versions[0].id,
+        versions,
       });
     });
   }

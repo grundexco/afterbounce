@@ -87,11 +87,16 @@ export function Artwork({ seed = "a", demo = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const n = [...seed].reduce((s, c) => s + c.charCodeAt(0), 0);
-    const style = demo
-      ? "disc"
-      : ["halation", "dyefront", "disc", "soapfilm", "slitscan", "phase"][
-          n % 6
-        ];
+    const style =
+      seed === "demo-morning"
+        ? "dyefront"
+        : seed === "demo-club"
+          ? "halation"
+          : demo
+            ? "disc"
+            : ["halation", "dyefront", "disc", "soapfilm", "slitscan", "phase"][
+                n % 6
+              ];
     drawVisualizer(ref.current.getContext("2d"), {
       width: 600,
       height: 600,
@@ -100,7 +105,14 @@ export function Artwork({ seed = "a", demo = false }) {
       settings: {
         style,
         showTitle: false,
-        palette: demo ? "fluoro" : ["ember", "ice", "sage", "fluoro"][n % 4],
+        palette:
+          seed === "demo-morning"
+            ? "ember"
+            : seed === "demo-club"
+              ? "ice"
+              : demo
+                ? "fluoro"
+                : ["ember", "ice", "sage", "fluoro"][n % 4],
         edgeToEdge: true,
       },
     });
@@ -127,14 +139,14 @@ export function Transport({
   toggleShuffle,
   repeat,
   toggleRepeat,
-  demo,
+  cover,
 }) {
   const { playing, time, volume, setVolume } = deck;
   const [last, setLast] = useState(0.85);
   return (
     <section className="now-playing" aria-label="Music player">
       <div className="deck-meta">
-        <Artwork seed={mix.track_id} demo={demo} />
+        {cover}
         <div>
           <b>{title}</b>
           <span>

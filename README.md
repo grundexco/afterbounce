@@ -1,5 +1,17 @@
 # Afterbounce
 
+[Open Afterbounce](https://afterbounce.vercel.app/) · [Try the demo workspace](https://afterbounce.vercel.app/demo/listen) · [Try the video editor](https://afterbounce.vercel.app/demo/listen?clip=1)
+
+Afterbounce keeps a song’s versions, timestamped feedback and social video clips together. Open **After Hours → Side Street** to hear four passes from melody through master. Choose **Drum arrangement** and **Final master** at 0:00 to compare the intros. Post a note and choose **Open as producer** to return to the same take and time.
+
+The demo runs without an account. Files you add, comments and edits stay in the current page and reset on reload or exit. Download completed videos before leaving. Account projects start private. Sharing requires an explicit link or profile publication.
+
+The three demo projects include nine songs, 27 takes and fictional collaborators. Eight instrumental sketches are synthesized on demand from the scores in `lib/demo-catalog.mjs`. Run `node scripts/measure-demo-beats.mjs` after changing the arrangements to refresh their waveforms.
+
+**Make a visualizer** opens the editor from any track. Choose a section, style and frame shape, then use **Export video**. Keep the tab visible. Video and audio stay on your device during encoding. The editor prefers MP4 with H.264 and AAC and shows WebM when needed. [Encoder licenses and source](public/video-licenses.txt).
+
+## Visualizer studies and earlier workflows
+
 [Play the 19 looks in Round 3](https://afterbounce.vercel.app/lab?set=round3) or [open Round 2](https://afterbounce.vercel.app/lab?set=remix). The arrows stay in the selected collection. Each round saves its own votes and notes in this browser. Both use the latest artwork. Use **Browse all 84** to leave the sequence. The Lab reads 24 frequency bands from the existing audio analyzer. Hits trigger short animations, including the jump and landing in Save point. The CRT effects run in Canvas 2D with downsampled glow and channel separation. The [PixiJS CRT shader](https://github.com/pixijs/filters/blob/main/src/crt/crt.frag) was a visual reference.
 
 Flash memory uses [Black Ipod 5g by Bbatsell](https://commons.wikimedia.org/wiki/File:Black_Ipod_5g.jpg) under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). The device is cut out and its screen is replaced. Include that credit when sharing the export. Your screen image stays in the browser.
@@ -18,7 +30,7 @@ A producer’s workspace for reviewing music as it changes. Share a listening ro
 
 ## Try it
 
-Open the [guest workspace](https://afterbounce.vercel.app/try) and add your own audio or try the drum arrangement from *Melody to master*. You can organize tracks, compare revisions, leave timestamped notes and save or export visualizers without signing in. Guest work lives in this browser. To keep a track in your account, open it and choose **Save track to account**. Check the destination and mix history, then choose **Copy to my library**. The copy starts private. Later edits to each copy stay separate. Clearing site data removes the browser copy.
+Open the [earlier browser library](https://afterbounce.vercel.app/try) and add your own audio or try the drum arrangement from *Melody to master*. You can organize tracks, compare revisions, leave timestamped notes and save or export visualizers without signing in. Guest work lives in this browser. To keep a track in your account, open it and choose **Save track to account**. Check the destination and mix history, then choose **Copy to my library**. The copy starts private. Later edits to each copy stay separate. Clearing site data removes the browser copy.
 
 From the [Afterbounce homepage](https://afterbounce.vercel.app/), play the excerpt or open the sample project to compare two mixes and review a timestamped note. The sample workspace stores changes separately from the guest library. Use [Sign in](https://afterbounce.vercel.app/login) to open the producer workspace and share your own tracks.
 

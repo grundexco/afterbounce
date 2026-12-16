@@ -17,7 +17,7 @@ test("four ordered public excerpts share a project, independent of new guest ses
   assert.equal(projects[0].track_ids[0], track.id);
   assert.deepEqual(
     projects.map((p) => p.track_ids.length),
-    [3, 2],
+    [4, 2, 3],
   );
   assert.equal(track.versions.length, 4);
   assert.deepEqual(
@@ -90,21 +90,59 @@ test("tracks get concise titles and new projects increment without collisions", 
   );
 });
 import { bounceSketch } from "../lib/demo-beats.mjs";
-test("each extra guest song has a distinct waveform matching its rendered audio", async () => {
-  const s = temporaryLibrary(true),
-    list = await s.request("library");
-  const scores = new Set();
-  for (const t of list.slice(1)) {
-    const v = t.versions[0];
-    assert.equal(v.peaks.length, 160);
-    const { bytes: data, peaks } = bounceSketch(v.sketch);
-    assert.equal(new TextDecoder().decode(data.slice(0, 4)), "RIFF");
-    assert.deepEqual(
-      peaks.map((n) => +n.toFixed(4)),
-      v.peaks,
-    );
-    scores.add(data.byteLength);
+import {
+  sketches,
+  collaborators,
+  collaboratorTracks,
+} from "../lib/demo-catalog.mjs";
+import { createHash } from "node:crypto";
+
+test("every demo arrangement has real aligned takes, matching waveforms and a credited conversation", async () => {
+  const s = temporaryLibrary(true);
+  const songs = await s.request("library");
+  const projects = await s.request("projects");
+  assert.deepEqual(
+    projects.map((p) => p.genre),
+    ["Hip-hop", "Country", "House"],
+  );
+  assert.equal(songs.length, 9);
+  assert.equal(new Set(projects.flatMap((p) => p.track_ids)).size, 9);
+  const hashes = new Set(),
+    labels = new Set(),
+    people = new Set(story.map((v) => v.guest)),
+    ids = new Set();
+  for (const song of songs.slice(1)) {
+    const first = song.versions[0];
+    assert.equal(first.id, song.current_version_id);
+    assert.ok(song.versions.length >= 2);
+    const catalog = sketches[first.sketch];
+    assert.ok(projects[catalog.album].track_ids.includes(song.id));
+    for (const v of song.versions) {
+      const note = catalog.takes[v.take];
+      assert.ok(note.idea && note.reply && note.time < v.duration);
+      assert.ok(collaboratorTracks(note.guest).includes(song.title));
+      people.add(note.guest);
+      assert.equal(v.label, note.label);
+      assert.ok(!labels.has(v.url) && !ids.has(v.id));
+      labels.add(v.url);
+      ids.add(v.id);
+      const { bytes, peaks, duration } = bounceSketch(v.sketch, v.take);
+      assert.equal(duration, first.duration);
+      assert.equal(bytes.length, 44 + Math.round(duration * 24000) * 4);
+      assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "RIFF");
+      const hash = createHash("sha256").update(bytes).digest("hex");
+      assert.ok(!hashes.has(hash));
+      hashes.add(hash);
+      assert.equal(peaks.length, 160);
+      assert.ok(Math.max(...peaks) > 0.16 && Math.max(...peaks) < 1);
+      assert.deepEqual(
+        peaks.map((n) => +n.toFixed(4)),
+        v.peaks,
+      );
+    }
   }
-  assert.equal(scores.size, 4);
+  assert.equal(hashes.size, 23);
+  assert.deepEqual([...people].sort(), Object.keys(collaborators).sort());
+  assert.ok(people.size >= 15);
   s.release();
 });

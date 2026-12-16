@@ -202,8 +202,15 @@ export default function Comments({
       })}
       {step && (
         <div className="artist-thread">
-          <SessionPerson name={artist} />
-          <p>{step.artist}</p>
+          <small>Demo conversation · {mix.label}</small>
+          {step.artist && (
+            <>
+              <div>
+                <SessionPerson name={artist} />
+              </div>
+              <p>{step.artist}</p>
+            </>
+          )}
           <div className="response-thread">
             <SessionPerson name={step.guest} />{" "}
             <button
@@ -216,16 +223,16 @@ export default function Comments({
               {stamp(step.time)}
             </button>
             <small className="when-note">
-              {sessionStamp(storyIndex(step.id), true)}
+              {sessionStamp(mix.take ?? storyIndex(step.id), true)}
             </small>
             <p>{step.idea}</p>
             <SessionPerson name={artist} />
             <p>{step.reply}</p>
-            {next && (
+            {next && (next.sketch != null || storyIndex(next.id) >= 0) && (
               <button
                 type="button"
                 className="text-link"
-                onClick={() => choose(next)}
+                onClick={() => choose(next, track, step.time, true)}
               >
                 Hear {next.label} →
               </button>

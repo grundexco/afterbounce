@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { bounceSketch, sketches } from "../../../../lib/demo-beats.mjs";
+import { sketches } from "../../../../lib/demo-catalog.mjs";
+import { bounceSketch } from "../../../../lib/demo-beats.mjs";
 import path from "node:path";
 
 // WebKit probes with bytes=0-1 before it will seek or even start a WAV.
-// Only allowlisted public excerpts use disk. The four loops are generated.
+// Only allowlisted public excerpts use disk. Demo project layers are synthesized on demand.
 const files = new Map([
   ["original", "drum-arrangement.wav"],
   ["revision", "final-master.wav"],
@@ -20,11 +21,20 @@ export async function GET(request, { params }) {
       path.join(process.cwd(), "samples", intro ? "opening" : "", filename),
     );
   } else {
-    const index = sketches.findIndex((_, i) => mix === "loop-" + i);
-    if (index < 0) return new Response(null, { status: 404 });
-    if (!demoLoops.has(index)) demoLoops.set(index, bounceSketch(index).bytes);
-    bytes = demoLoops.get(index);
-    filename = sketches[index].title + ".wav";
+    const match = /^loop-(\d)(?:-v(\d))?$/.exec(mix);
+    const index = match ? Number(match[1]) : -1,
+      song = sketches[index];
+    const version = match?.[2]
+      ? Number(match[2]) - 1
+      : (song?.takes.length ?? 0) - 1;
+    if (!song?.takes[version]) return new Response(null, { status: 404 });
+    const key = index + "-" + version;
+    if (!demoLoops.has(key)) {
+      if (demoLoops.size >= 6) demoLoops.delete(demoLoops.keys().next().value);
+      demoLoops.set(key, bounceSketch(index, version).bytes);
+    }
+    bytes = demoLoops.get(key);
+    filename = song.title + " - " + song.takes[version].label + ".wav";
   }
   const size = bytes.length;
   const headers = new Headers({

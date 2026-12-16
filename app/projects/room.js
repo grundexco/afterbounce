@@ -6,6 +6,7 @@ import {
   sampleTrackId,
   entrance,
 } from "../../lib/sample-review.mjs";
+import { sketches } from "../../lib/demo-catalog.mjs";
 import { story } from "../../lib/session-story.mjs";
 import { PrivateNotes, musicalDetails, recorded } from "./track-information";
 import { nextProjectName } from "../../lib/project-titles.mjs";
@@ -150,14 +151,17 @@ export default function ProjectRoom({
       });
   }, [current, first, firstVersion]);
   const mix = track?.versions.find((m) => m.id === current.mix);
-  const sample = track?.id === sampleTrackId;
-  const step = story.find((m) => m.id === mix?.id);
-  const artist =
-    mix?.sketch != null
-      ? "AfterBounce"
-      : sample
-        ? "Michelangelo"
-        : artistName || account?.displayName || "Guest";
+  const sample =
+    demo &&
+    (track?.id === sampleTrackId ||
+      track?.versions.some((v) => v.sketch != null));
+  const step = demo
+    ? (sketches[mix?.sketch]?.takes[mix?.take] ??
+      story.find((m) => m.id === mix?.id))
+    : null;
+  const artist = sample
+    ? "Michelangelo"
+    : artistName || account?.displayName || "Guest";
   const photo = useWorkspacePhoto(account?.id || null);
   const source = mix ? (guest ? mix.url : "/api/audio/" + mix.id + "?") : "";
   const deck = useDeck(
@@ -285,6 +289,7 @@ export default function ProjectRoom({
     });
     setSelected("");
     setError("");
+    if (!same) setProducer(false);
     if (!same && groups.some((f) => f.track_ids.includes(t.id))) {
       const folder = groups.find((f) => f.track_ids.includes(t.id));
       if (projectId && folder.id !== projectId) setProjectId(folder.id);
@@ -551,6 +556,7 @@ export default function ProjectRoom({
                           {videoStatus(jobs.videos, p.track_ids)}
                         </small>
                         <span>
+                          {p.genre && p.genre + " · "}
                           {p.track_ids.length}{" "}
                           {p.track_ids.length === 1 ? "track" : "tracks"}
                         </span>
@@ -599,11 +605,7 @@ export default function ProjectRoom({
                       )}
                     </h1>
                     <p>
-                      {project.id === sampleProjectId ||
-                      project.id === "demo-morning"
-                        ? "Demo project"
-                        : artist}{" "}
-                      · {members.length}{" "}
+                      {project.genre || artist} · {members.length}{" "}
                       {members.length === 1 ? "track" : "tracks"}
                     </p>
                   </div>
@@ -921,7 +923,9 @@ export default function ProjectRoom({
         {mix && (
           <Transport
             deck={deck}
-            demo={sample}
+            cover={withCover(
+              groups.find((p) => p.track_ids.includes(track.id)) ?? track,
+            )}
             title={track.title}
             artist={artist}
             mix={mix}

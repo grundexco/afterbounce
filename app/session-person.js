@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef } from "react";
-import { story, featureTitle } from "../lib/session-story.mjs";
+import { collaborators, collaboratorTracks } from "../lib/demo-catalog.mjs";
 import "./session-person.css";
 
 export default function SessionPerson({ name }) {
   const card = useRef(null);
   const producer = name === "Michelangelo";
-  const mixes = producer ? story : story.filter((m) => m.guest === name);
+  const songs = producer ? [] : collaboratorTracks(name);
   return (
     <>
       <button
@@ -34,16 +34,17 @@ export default function SessionPerson({ name }) {
           >
             ×
           </button>
-          <small>
-            {producer ? "Producer" : "Demo collaborator"} · {featureTitle}
-          </small>
+          <small>{producer ? "Demo producer" : "Demo collaborator"}</small>
           <strong>{name}</strong>
           <span>
             {producer
-              ? "Four versions from first melody to finished master."
-              : "Left feedback on " +
-                mixes.map((m) => m.label).join(" and ") +
-                "."}
+              ? "Producer · Hip-hop, country and house"
+              : collaborators[name]}
+          </span>
+          <span>
+            {producer
+              ? "Made After Hours, Daylight Tapes and Night Service."
+              : "Left feedback on " + songs.join(", ") + "."}
           </span>
         </div>
       </dialog>
