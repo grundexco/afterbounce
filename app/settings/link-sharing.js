@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {RoomList} from "../projects/rooms";
 import ShareLink from "../share/copy-link";
 import { libraryRequest } from "../projects/store";
 import "./link-sharing.css";
@@ -300,6 +301,7 @@ export default function LinkSharing({ local }) {
 
   return (
     <section className="link-directory" aria-label="Active links">
+      <RoomList/><h2>General links</h2>
       <p className="pref-lede">
         {local
           ? "These links only work on this Mac."

@@ -114,7 +114,11 @@ const pages = {
       ],
       [
         "Listening links",
-        "Anyone with a working link can listen and may forward it. A project link is listen-only. A track link can include earlier versions and feedback. The owner can control comments and downloads and turn off links.",
+        "General links can be forwarded. Selected version links can expire or require a passphrase or verified email. Reviewers see the shared discussion. Engineers can also download. Turning off a link does not remove copies already downloaded or stop buffered audio. Previously issued media URLs can work briefly.",
+      ],
+      [
+        "Selected link activity",
+        "The link owner sees approximate play and listening session counts, plus recent play and passphrase events. Afterbounce stores the grant, a salted digest of any invited email and a derived passphrase hash. Link activity does not record listener IP addresses or build personal profiles. Turning off the selected link removes the grant.",
       ],
       [
         "Names and public profiles",
@@ -136,11 +140,11 @@ const pages = {
     items: [
       [
         "Sign-in cookies",
-        "The account service uses cookies to keep a session available while you move between pages. Sign out when you finish on a shared computer. Blocking these cookies may prevent account access.",
+        "The account service uses cookies to keep a session available while you move between pages. Sign out when you finish on a shared computer. An unlocked listening link uses a separate HttpOnly cookie for up to six hours. Blocking cookies may prevent access.",
       ],
       [
         "Preferences and local work",
-        "Appearance preferences, local artwork, private notes, the older guest library and artist previews can use browser storage. Removing site data can permanently remove these local copies.",
+        "Appearance, artwork, library organization, artist kits, queues, tasks, comment drafts, the older guest library and artist previews can use browser storage. Removing site data can permanently remove these local copies.",
       ],
       [
         "Temporary work",

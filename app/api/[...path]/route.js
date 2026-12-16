@@ -72,6 +72,7 @@ async function handle(req, context) {
     const store = await import("../../../lib/store.mjs");
     const { path: p } = await context.params;
     const method = req.method;
+    if(p[0]==="rooms"){const {handleRooms}=await import("../../../lib/room-handler.mjs");return await handleRooms(req,p,{store,stream:streamAudio})}
     if (p[0] === "links") {
       if (p.length === 1 && method === "GET") return json(store.listLinks());
       if (p.length === 2 && method === "PATCH")

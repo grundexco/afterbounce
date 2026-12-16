@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { hasPublicConfig } from "../../../lib/supabase/config";
 import SettingsShell from "../shell";
 import { settingsViewer } from "../viewer";
+import Security from "../../account/security";
 import LinkSharing from "../link-sharing";
 import Appearance from "../appearance";
 import LocalAccount from "../local-account";
@@ -67,8 +68,9 @@ export default async function SettingsPage({ params, searchParams }) {
       <>
         <h1>Privacy</h1>
         <p className="pref-lede">
-          Projects are private until you create a link. Anyone you send a link
-          to can pass it on.
+          Projects are private by default. General links can be forwarded. Use a
+          selected version link to add an expiration, passphrase or verified
+          email restriction.
         </p>
         <dl className="plan-details">
           <div>
@@ -106,6 +108,7 @@ export default async function SettingsPage({ params, searchParams }) {
             </dd>
           </div>
         </dl>
+        {viewer.account && <Security accountId={viewer.account.id} />}
       </>
     );
   if (section === "language")

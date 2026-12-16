@@ -1,5 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
+import { CreateRoom } from "./rooms";
+import { takeOf } from "../../lib/studio-index.mjs";
 import ShareLink from "../share/copy-link";
 import { Dialog, Glyph } from "./controls";
 import UploadForm from "../upload/upload-form";
@@ -12,7 +14,25 @@ import { versionHint } from "../../lib/studio-index.mjs";
 import { stamp } from "./store";
 import { linkPlayhead } from "../../lib/track-link.mjs";
 
-function Sharing({ project, track, api, reload, close, deck, version }) {
+function Sharing({
+  project,
+  track,
+  api,
+  reload,
+  close,
+  deck,
+  version,
+  tracks,
+  artist,
+}) {
+  const [limited, scope] = useState(false);
+  const picks = track
+    ? [{ title: track.title, version }]
+    : project.track_ids
+        .map((id) => tracks.find((t) => t.id === id))
+        .filter(Boolean)
+        .map((t) => ({ title: t.title, version: takeOf(t) }))
+        .filter((p) => p.version);
   const [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
   const [cue, setCue] = useState(null),
@@ -20,6 +40,15 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
     [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(null);
   const [failure, setFailure] = useState("");
+  if (limited)
+    return (
+      <Dialog
+        title={track ? "Only this version" : "Share selected mixes"}
+        onClose={close}
+      >
+        <CreateRoom back={() => scope(false)} picks={picks} artist={artist} />
+      </Dialog>
+    );
   const permissions = { ...track, ...pending };
   const item = track || project,
     token = item.share_token;
@@ -94,11 +123,18 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
     >
       <div className="sharing-sheet">
         <strong>{item.name || item.title}</strong>
+        {!!picks.length && (
+          <button
+            className="soft-btn"
+            disabled={busy}
+            onClick={() => scope(true)}
+          >
+            {track ? "Only this version" : "Share active versions"} · access
+            options →
+          </button>
+        )}
         <p>
-          {!token &&
-            "Only you can open this " +
-              (track ? "track" : "project") +
-              " right now. "}
+          {!token && "General link is off. "}
           {track
             ? "Anyone with the link can listen to every version."
             : "Anyone with the link can listen to the project in order. Project links are listen-only."}
@@ -226,6 +262,7 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
 
 export default function Actions({
   mode,
+  artist,
   close,
   open,
   api,
@@ -290,6 +327,8 @@ export default function Actions({
       );
     return (
       <Sharing
+        artist={artist}
+        tracks={tracks}
         project={project}
         track={mode === "share" ? track : null}
         api={api}

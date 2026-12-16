@@ -28,6 +28,8 @@ import { Artwork, Glyph, Transport } from "./controls";
 import Comments from "./comments";
 import Actions from "./actions";
 import TrackOptions from "./track-options";
+import { CreateRoom } from "./rooms";
+import { takeOf } from "../../lib/studio-index.mjs";
 import { QuickPreview } from "./brand";
 import ClipMaker from "./clip-maker";
 import { useExports, videoStatus, TrackVideos } from "./use-exports";
@@ -64,6 +66,7 @@ export default function ProjectRoom({
   const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
   const api = guest ? sandbox.request : libraryRequest;
   const jobs = useExports();
+  const [picks, selectPicks] = useState([]);
   const [kit, saveKit, kitWarning] = useDevice(
     account?.id && "afterbounce.kit." + account.id,
     {},
@@ -646,6 +649,19 @@ export default function ProjectRoom({
           )}
           {view === "Library" && (
             <Organizer
+              share={
+                guest
+                  ? undefined
+                  : (list) => {
+                      selectPicks(
+                        list.map((t) => ({
+                          title: t.title,
+                          version: takeOf(t),
+                        })),
+                      );
+                      setModal("pack");
+                    }
+              }
               {...{
                 tracks,
                 groups,
@@ -1132,6 +1148,15 @@ export default function ProjectRoom({
                             "POST",
                             fields,
                           );
+                          if (account?.id && !fields.reply_to)
+                            try {
+                              sessionStorage.removeItem(
+                                "afterbounce.draft." +
+                                  account.id +
+                                  "." +
+                                  mix.id,
+                              );
+                            } catch {}
                           // Once the write succeeds, a failed refresh should
                           // not invite a second submit of the same message.
                           await refresh().catch(() =>
@@ -1184,7 +1209,11 @@ export default function ProjectRoom({
             This version is unavailable. Dismiss
           </button>
         )}
-        {modal === "preferences" ? (
+        {modal === "pack" ? (
+          <Dialog title="Share selection" onClose={close}>
+            <CreateRoom picks={picks} artist={artist} />
+          </Dialog>
+        ) : modal === "preferences" ? (
           <Preferences
             url={prefs}
             close={() => {
@@ -1210,6 +1239,7 @@ export default function ProjectRoom({
           modal &&
           (!target || actionMix) && (
             <Actions
+              artist={artist}
               key={modal}
               mode={modal}
               close={close}

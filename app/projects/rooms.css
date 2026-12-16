@@ -1,0 +1,112 @@
+.room-create label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.94rem;
+  font-weight: 580;
+}
+.room-create {
+  gap: 0.6rem;
+}
+.room-pick {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.94rem;
+}
+.room-index {
+  padding: 1rem 0;
+  border-block: 1px solid var(--line);
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.room-index header,
+.room-index .share-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.room-index h2 {
+  font-size: 1.2rem;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.room-index summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 1rem 0;
+}
+.room-index p,
+.room-index li,
+.room-index small {
+  font-size: 0.91rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.room-index input {
+  max-width: 100%;
+  width: 100%;
+  padding: 0.6rem;
+  margin: 0.5rem 0;
+  border-radius: 0.6rem;
+}
+.room-index button {
+  color: var(--mint);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  padding: 0.6rem 0;
+}
+.room-index a {
+  color: var(--mint);
+}
+.private-listen {
+  max-width: 680px;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  margin: auto;
+  gap: 1.35rem;
+}
+.listening-hero {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 1.5rem;
+}
+.listening-hero h1 {
+  line-height: 1.08;
+  margin: 0.3rem 0;
+}
+.listening-hero .project-art {
+  width: 100%;
+  border-radius: 0.85rem;
+}
+.private-listen audio {
+  width: 100%;
+}
+.record-room .private-listen .playlist-pick {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  min-height: 52px;
+  padding: 0.75rem;
+  border-radius: 0.7rem;
+}
+.playlist-pick[aria-pressed="true"] {
+  background: var(--room-tint);
+  color: var(--room-accent);
+}
+.private-listen article {
+  border-top: 1px solid var(--room-line);
+  padding-top: 1rem;
+}
+.private-listen footer {
+  margin: 2rem 0;
+  color: var(--room-quiet);
+  font-size: 0.85rem;
+}

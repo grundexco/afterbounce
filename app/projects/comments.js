@@ -46,12 +46,12 @@ export default function Comments({
     if (!region) attachRegion(false);
   }, [region]);
   useEffect(() => {
-    if (draftKey)
+    if (draftKey && !busy)
       try {
         if (body) sessionStorage.setItem(draftKey, body);
         else sessionStorage.removeItem(draftKey);
       } catch {}
-  }, [body, draftKey]);
+  }, [body, draftKey, busy]);
   const listening = demo && !producer;
   const author = listening ? name : artist;
   const threadProps = {
@@ -177,7 +177,7 @@ export default function Comments({
             rows={2}
             maxLength={attach ? 1975 : whole ? 1986 : 2000}
             readOnly={busy}
-            value={body}
+            value={busy ? "" : body}
             required
             placeholder="What do you hear?"
             onFocus={() => {
