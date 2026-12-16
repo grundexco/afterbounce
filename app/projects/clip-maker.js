@@ -4,12 +4,36 @@ import { drawVisualizer, PALETTES } from "../../lib/visualizer-renderer.js";
 import { visualizerStyles } from "../../lib/visualizer-styles.mjs";
 import { readyTitleFont } from "../../lib/visualizer-titles.mjs";
 import { mixMusic } from "../../lib/visualizer-music.mjs";
-import { exportHook, frameSizes, recordingFormat } from "../../lib/export-hook";
+import { frameSizes, recordingFormat } from "../../lib/export-hook";
 import { audioFrames } from "../../lib/audio-response.mjs";
 import StyleSample from "../visualizer/style-sample";
 import { Glyph } from "./controls";
 import { stamp } from "./store";
 import "./clip.css";
+const fonts = {
+  disc: "bricolage",
+  halation: "bodoni",
+  dyefront: "barlow",
+  soapfilm: "manrope",
+  tube: "barlow",
+  bloom: "bodoni",
+  phosphor: "manrope",
+  slitscan: "barlow",
+  flyer: "bricolage",
+  ribbon: "bodoni",
+  filings: "bricolage",
+  cymatics: "manrope",
+};
+const colors = [
+  "fluoro",
+  "ember",
+  "solar",
+  "lime",
+  "sage",
+  "ice",
+  "violet",
+  "mono",
+];
 const looks = [
   "disc",
   "halation",
@@ -25,19 +49,11 @@ const looks = [
   "cymatics",
 ];
 
-export default function ClipMaker({
-  mix,
-  source,
-  title,
-  artist,
-  close,
-  onExport,
-}) {
+export default function ClipMaker({ mix, source, title, artist, close, jobs }) {
   const { duration } = mix;
   const player = useRef(null),
     canvas = useRef(null),
-    graph = useRef(null),
-    job = useRef(null);
+    graph = useRef(null);
   const [style, setStyle] = useState("disc"),
     [palette, setPalette] = useState("ember"),
     [aspect, setAspect] = useState("9:16");
@@ -48,11 +64,13 @@ export default function ClipMaker({
     [time, setTime] = useState(0);
   const [start, setStart] = useState(0),
     [end, setEnd] = useState(duration);
-  const [output, setOutput] = useState(null),
-    [progress, setProgress] = useState(null),
+  const [selection, select] = useState(null),
     [error, setError] = useState("");
   const [format, setFormat] = useState(null);
-  const busy = progress !== null;
+  const output = jobs.videos.find((item) => item.id === selection);
+  const busy = output && !output.url && !output.error;
+  const current = !!output?.url;
+  const fileType = format?.includes("mp4") ? "MP4" : "WebM";
   const [w, h] = frameSizes[aspect];
   const gap = Math.min(duration, 0.5);
   const settings = useMemo(
@@ -63,7 +81,7 @@ export default function ClipMaker({
       intensity: 0.83,
       edgeToEdge: true,
       film: true,
-      font: "bricolage",
+      font: fonts[style],
       response: "dynamic",
       title: title.slice(0, 80),
       subtitle: artist.slice(0, 80),
@@ -76,26 +94,14 @@ export default function ClipMaker({
     () => ({ settings, start, end }),
     [settings, start, end],
   );
-  const current = output?.recipe === recipe;
+
   useEffect(() => {
     window.scrollTo(0, 0);
     setFormat(recordingFormat());
     player.current.volume = 0.85 * (mix.trim || 1);
-    const hidden = () => {
-      if (document.hidden && job.current) job.current.abort();
-    };
-    const warn = (e) => {
-      if (job.current) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("beforeunload", warn);
+    const el = player.current;
     return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("beforeunload", warn);
-      job.current?.abort();
+      el.pause();
       graph.current?.ctx.close();
       graph.current = null;
     };
@@ -180,64 +186,29 @@ export default function ClipMaker({
       setError("Preview couldn’t start. Try playing again.");
     }
   }
-  async function record() {
-    if (!format || job.current) return;
+  function record() {
+    if (!format || jobs.full || output) return;
     player.current.pause();
     setError("");
-    const controller = new AbortController();
-    job.current = controller;
-    setProgress(0);
-    try {
-      const file = await exportHook(
-        recipe,
-        format,
-        controller.signal,
-        setProgress,
-        source,
-      );
-      if (controller.signal.aborted) return;
-      const ext = file.type.includes("mp4") ? "mp4" : "webm";
-      const download = {
-        recipe,
-        url: URL.createObjectURL(file),
-        ext,
-        name:
-          (title + " - " + mix.label).replace(/[^\p{L}\p{N} ._-]/gu, "_") +
-          "." +
-          ext,
-        trackId: mix.track_id,
-        label: mix.label,
-        duration: (end - start).toFixed(1),
-        style: visualizerStyles[style].name,
-      };
-      setOutput(download);
-      onExport(download);
-    } catch (err) {
-      setError(
-        controller.signal.aborted
-          ? "Export stopped. Keep this tab visible while exporting."
-          : err.message,
-      );
-    } finally {
-      job.current = null;
-      setProgress(null);
-    }
+    select(jobs.enqueue({ recipe, format, source, title, mix }));
   }
   return (
     <main className="film-room">
       <header>
-        <button onClick={close} disabled={busy}>
+        <button onClick={close}>
           <Glyph name="back" /> Project
         </button>
         <h1>Make a visualizer</h1>
-        {busy ? (
-          <button onClick={() => job.current?.abort()}>Cancel export</button>
-        ) : current ? (
-          <a className="ink-btn" href={output.url} download={output.name}>
-            Download {output.ext.toUpperCase()}
-          </a>
+        {output ? (
+          <button className="ink-btn" onClick={() => select(null)}>
+            Make another
+          </button>
         ) : (
-          <button className="ink-btn" onClick={record} disabled={!format}>
+          <button
+            className="ink-btn"
+            onClick={record}
+            disabled={!format || jobs.full}
+          >
             Export video
           </button>
         )}
@@ -261,201 +232,263 @@ export default function ClipMaker({
             onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
           />
         </div>
-        <fieldset className="film-tools" disabled={busy}>
-          <legend>Design</legend>
-          <b>{title}</b>
-          <p>
-            {artist} · {mix.label}
-          </p>
-          <div className="shape-tabs" role="group" aria-label="Frame shape">
-            {Object.keys(frameSizes).map((r) => (
-              <button
-                key={r}
-                aria-pressed={aspect === r}
-                onClick={() => setAspect(r)}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-          <div className="film-palette" role="group" aria-label="Color">
-            {Object.entries(PALETTES).map(([id, p]) => (
-              <button
-                key={id}
-                style={{
-                  background:
-                    "linear-gradient(120deg," +
-                    p.lightDye +
-                    "," +
-                    p.shadowDye +
-                    ")",
-                }}
-                title={p.name}
-                aria-label={p.name}
-                aria-pressed={palette === id}
-                onClick={() => setPalette(id)}
-              />
-            ))}
-          </div>
-          <div className="film-titles">
-            <label>
-              <input
-                type="checkbox"
-                checked={text}
-                onChange={(e) => toggleText(e.target.checked)}
-              />
-              Title & artist
-            </label>
-            {mix.bpm && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showBpm}
-                  onChange={(e) => toggleTempo(e.target.checked)}
-                />
-                BPM
-              </label>
-            )}
-            {mix.musical_key && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showKey}
-                  onChange={(e) => toggleKey(e.target.checked)}
-                />
-                Key
-              </label>
-            )}
-          </div>
-          <div className="film-styles">
-            {looks.map((id) => (
-              <button
-                aria-pressed={style === id}
-                key={id}
-                onClick={() => setStyle(id)}
-              >
-                <StyleSample style={id} palette={palette} />
-                {visualizerStyles[id].name}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      </div>
-      <div className="film-trim">
-        <div className="trim-legend">
-          <span>
-            {stamp(start)} – {stamp(end)}
-          </span>
-          <span role="status">
-            {busy
-              ? progress + "% · Keep this tab visible"
-              : current
-                ? "100% · Ready to download"
+        <div className="film-trim">
+          <div className="trim-legend">
+            <span>
+              {stamp(start)} – {stamp(end)}
+            </span>
+            <span>
+              {jobs.full && !output
+                ? "Queue full · 3 exports"
                 : format
                   ? (end - start).toFixed(1) +
                     " sec · " +
-                    (format.includes("mp4") ? "MP4" : "WebM") +
+                    fileType +
                     " with audio"
                   : "Video recording isn’t available in this browser."}
-          </span>
-          <button
-            disabled={busy}
-            onClick={() => {
-              setStart(0);
-              setEnd(duration);
-              seek(0);
-            }}
-          >
-            Full track
-          </button>
+            </span>
+            <button
+              disabled={!!output}
+              onClick={() => {
+                setStart(0);
+                setEnd(duration);
+                seek(0);
+              }}
+            >
+              Full track
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <div className="trim-controls">
+            <button
+              className="play-key"
+              onClick={toggle}
+              disabled={busy}
+              aria-label={playing ? "Pause preview" : "Play preview"}
+            >
+              <Glyph name={playing ? "pause" : "play"} />
+            </button>
+            <div
+              className="film-range"
+              style={{
+                "--left": (start / duration) * 100 + "%",
+                "--right": (1 - end / duration) * 100 + "%",
+              }}
+            >
+              <div className="trim-wave" aria-hidden="true">
+                {mix.peaks.map((n, i) => (
+                  <i
+                    style={{
+                      height:
+                        6 + (94 * n) / Math.max(0.001, ...mix.peaks) + "%",
+                    }}
+                    key={i}
+                  />
+                ))}
+              </div>
+              <div className="trim-border" />
+              <i
+                className="trim-needle"
+                style={{ left: (time / duration) * 100 + "%" }}
+              />
+              <input
+                className="trim-scrub"
+                type="range"
+                aria-label="Preview position"
+                min={0}
+                max={duration}
+                step=".01"
+                value={time}
+                onChange={(e) =>
+                  seek(Math.min(end, Math.max(start, +e.target.value)))
+                }
+                disabled={!!output}
+              />
+              <input
+                className="trim-handle"
+                type="range"
+                aria-label="Clip start"
+                aria-valuetext={stamp(start)}
+                min="0"
+                max={duration}
+                step=".01"
+                value={start}
+                onChange={(e) => {
+                  const n = Math.min(end - gap, +e.target.value);
+                  setStart(n);
+                  seek(n);
+                }}
+                disabled={!!output}
+              />
+              <input
+                className="trim-handle"
+                type="range"
+                aria-label="Clip end"
+                aria-valuetext={stamp(end)}
+                min="0"
+                max={duration}
+                step=".01"
+                value={end}
+                onChange={(e) => {
+                  const n = Math.max(start + gap, +e.target.value);
+                  setEnd(n);
+                  if (time >= n) seek(start);
+                }}
+                disabled={!!output}
+              />
+            </div>
+            <time>{stamp(time)}</time>
+          </div>
         </div>
-        {busy && (
-          <progress aria-label="Video export" max={100} value={progress} />
-        )}
-        {error && <p role="alert">{error}</p>}
-        <div className="trim-controls">
-          <button
-            className="play-key"
-            onClick={toggle}
-            disabled={busy}
-            aria-label={playing ? "Pause preview" : "Play preview"}
-          >
-            <Glyph name={playing ? "pause" : "play"} />
-          </button>
-          <div
-            className="film-range"
-            style={{
-              "--left": (start / duration) * 100 + "%",
-              "--right": (1 - end / duration) * 100 + "%",
-            }}
-          >
-            <div className="trim-wave" aria-hidden="true">
-              {mix.peaks.map((n, i) => (
-                <i
+        {output ? (
+          <section className="export-panel" aria-label="Video export">
+            <div>
+              <p className="export-meta">
+                {output.style} · {aspect} · {output.duration}s
+              </p>
+              <h2>{title}</h2>
+            </div>
+            {busy && (
+              <>
+                <div role="status">
+                  {output.state === "queued"
+                    ? "Waiting for the previous video"
+                    : "Exporting " + fileType}
+                </div>
+                <strong>{output.progress}%</strong>
+                <progress
+                  aria-label="Video export"
+                  max={100}
+                  value={output.progress}
+                />
+                <p>
+                  Download your {fileType} here or under Recent videos on this
+                  track. You can work on other tracks while it finishes.
+                </p>
+                <small>
+                  Keep this tab visible. Hiding it restarts the current clip.
+                </small>
+                {output.restarted && (
+                  <small role="status">
+                    Restarted after the tab was hidden.
+                  </small>
+                )}
+                <button
+                  className="stop-export"
+                  onClick={() => jobs.remove(output.id)}
+                >
+                  Cancel export
+                </button>
+              </>
+            )}
+            {output.error && (
+              <>
+                <p role="alert">{output.error}</p>
+                <button onClick={() => jobs.remove(output.id)}>
+                  Return to design
+                </button>
+              </>
+            )}
+            {current && (
+              <>
+                <p role="status">100% · Ready to download</p>
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  src={output.url}
+                  aria-label="Finished video"
+                />
+                <a className="ink-btn" href={output.url} download={output.name}>
+                  Download {output.ext.toUpperCase()}
+                </a>
+                <small>
+                  Also in Recent videos on this track until you leave the
+                  workspace. Keep a copy on your device.
+                </small>
+              </>
+            )}
+          </section>
+        ) : (
+          <fieldset className="film-tools">
+            <legend>Design</legend>
+            <b>{title}</b>
+            <p>
+              {artist} · {mix.label}
+            </p>
+            <div className="shape-tabs" role="group" aria-label="Frame shape">
+              {Object.keys(frameSizes).map((r) => (
+                <button
+                  key={r}
+                  aria-pressed={aspect === r}
+                  onClick={() => setAspect(r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="film-palette" role="group" aria-label="Color">
+              {colors.map((id) => (
+                <button
+                  key={id}
                   style={{
-                    height: 6 + (94 * n) / Math.max(0.001, ...mix.peaks) + "%",
+                    background:
+                      "linear-gradient(120deg," +
+                      PALETTES[id].lightDye +
+                      "," +
+                      PALETTES[id].shadowDye +
+                      ")",
                   }}
-                  key={i}
+                  title={PALETTES[id].name}
+                  aria-label={PALETTES[id].name}
+                  aria-pressed={palette === id}
+                  onClick={() => setPalette(id)}
                 />
               ))}
             </div>
-            <div className="trim-border" />
-            <i
-              className="trim-needle"
-              style={{ left: (time / duration) * 100 + "%" }}
-            />
-            <input
-              className="trim-scrub"
-              type="range"
-              aria-label="Preview position"
-              min={0}
-              max={duration}
-              step=".01"
-              value={time}
-              onChange={(e) =>
-                seek(Math.min(end, Math.max(start, +e.target.value)))
-              }
-              disabled={busy}
-            />
-            <input
-              className="trim-handle"
-              type="range"
-              aria-label="Clip start"
-              aria-valuetext={stamp(start)}
-              min="0"
-              max={duration}
-              step=".01"
-              value={start}
-              onChange={(e) => {
-                const n = Math.min(end - gap, +e.target.value);
-                setStart(n);
-                seek(n);
-              }}
-              disabled={busy}
-            />
-            <input
-              className="trim-handle"
-              type="range"
-              aria-label="Clip end"
-              aria-valuetext={stamp(end)}
-              min="0"
-              max={duration}
-              step=".01"
-              value={end}
-              onChange={(e) => {
-                const n = Math.max(start + gap, +e.target.value);
-                setEnd(n);
-                if (time >= n) seek(start);
-              }}
-              disabled={busy}
-            />
-          </div>
-          <time>{stamp(time)}</time>
-        </div>
-        {output && !current && (
-          <a className="text-link" href={output.url} download={output.name}>
-            Download previous export
-          </a>
+            <div className="film-titles">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={text}
+                  onChange={(e) => toggleText(e.target.checked)}
+                />
+                Title & artist
+              </label>
+              {mix.bpm && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showBpm}
+                    onChange={(e) => toggleTempo(e.target.checked)}
+                  />
+                  BPM
+                </label>
+              )}
+              {mix.musical_key && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showKey}
+                    onChange={(e) => toggleKey(e.target.checked)}
+                  />
+                  Key
+                </label>
+              )}
+            </div>
+            <div className="film-styles">
+              {looks.map((id) => (
+                <button
+                  aria-pressed={style === id}
+                  key={id}
+                  onClick={() => setStyle(id)}
+                >
+                  <StyleSample style={id} palette={palette} />
+                  {visualizerStyles[id].name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
         )}
       </div>
     </main>

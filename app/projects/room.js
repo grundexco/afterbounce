@@ -27,6 +27,7 @@ import { Artwork, Glyph, Transport } from "./controls";
 import Comments from "./comments";
 import Actions from "./actions";
 import ClipMaker from "./clip-maker";
+import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
 import "./albums.css";
 
@@ -47,20 +48,7 @@ export default function ProjectRoom({
   const guest = !account;
   const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
   const api = guest ? sandbox.request : libraryRequest;
-  const downloads = useRef([]);
-  const [recent, setRecent] = useState([]);
-  function rememberExport(download) {
-    const next = [download, ...downloads.current];
-    for (const old of next.splice(3)) URL.revokeObjectURL(old.url);
-    downloads.current = next;
-    setRecent(next);
-  }
-  useEffect(
-    () => () => {
-      for (const video of downloads.current) URL.revokeObjectURL(video.url);
-    },
-    [],
-  );
+  const jobs = useExports();
   const [data, setData] = useState(null);
   const [folders, tracks] = data || [[], []];
   const [projectId, setProjectId] = useState(
@@ -537,6 +525,9 @@ export default function ProjectRoom({
                       <button type="button" key={p.id} onClick={() => go(p.id)}>
                         {withCover(p)}
                         <b>{p.name}</b>
+                        <small className="export-badge">
+                          {videoStatus(jobs.videos, p.track_ids)}
+                        </small>
                         <span>
                           {p.track_ids.length}{" "}
                           {p.track_ids.length === 1 ? "track" : "tracks"}
@@ -682,6 +673,9 @@ export default function ProjectRoom({
                           onClick={() => openTrack(t)}
                         >
                           <b>{t.title}</b>
+                          <small className="export-badge">
+                            {videoStatus(jobs.videos, [t.id])}
+                          </small>
                           <small>
                             {musicalDetails(t, latest(t)) &&
                               musicalDetails(t, latest(t)) + " · "}
@@ -862,30 +856,7 @@ export default function ProjectRoom({
                       owner={account?.id}
                       notes={privateNotes}
                     />
-                    {recent.some((video) => video.trackId === track.id) && (
-                      <section className="session-videos">
-                        <h2>Recent videos</h2>
-                        <small>
-                          Download before you leave. Up to three videos stay in
-                          this tab.
-                        </small>
-                        {recent
-                          .filter((video) => video.trackId === track.id)
-                          .map((video) => (
-                            <a
-                              key={video.url}
-                              href={video.url}
-                              download={video.name}
-                            >
-                              <span>
-                                {video.label} · {video.style} · {video.duration}
-                                s
-                              </span>
-                              <b>Download {video.ext.toUpperCase()} ↓</b>
-                            </a>
-                          ))}
-                      </section>
-                    )}
+                    <TrackVideos jobs={jobs} trackId={track.id} />{" "}
                     <div ref={discussion}>
                       {sample && producer && (
                         <div className="producer-switch">
@@ -998,7 +969,8 @@ export default function ProjectRoom({
           title={track.title}
           artist={artist}
           source={source}
-          onExport={rememberExport}
+          jobs={jobs}
+          key={mix.id}
           close={() => setClip(false)}
         />
       )}
