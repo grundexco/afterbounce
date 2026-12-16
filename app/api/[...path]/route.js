@@ -186,7 +186,8 @@ async function handle(req, context) {
     }
     throw new AppError("Not found.", 404);
   } catch (e) {
-    if (!e.status) console.error(e);
+    if (!e.status || e.status >= 500)
+      console.error(JSON.stringify({ event: "afterbounce.api.error", method: req.method, status: e.status || 500 }));
     return jsonError(
       e.status ? e.message : "Something went wrong. Please try again.",
       e.status || 500,

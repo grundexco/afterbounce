@@ -1,0 +1,27 @@
+name: Afterbounce availability
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public entry, listening page and Auth availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in / /demo/listen /api/health; do
+            curl --fail --silent --show-error --max-time 12 --retry 2 --retry-delay 5 \
+              --output "$RUNNER_TEMP/response" "https://afterbounce.vercel.app$path"
+            if [[ "$path" == /api/health ]]; then
+              jq -e '.ok == true' "$RUNNER_TEMP/response" >/dev/null
+            else
+              grep -qi 'afterbounce' "$RUNNER_TEMP/response"
+            fi
+          done
