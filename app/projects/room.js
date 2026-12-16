@@ -32,6 +32,9 @@ import ClipMaker from "./clip-maker";
 import { useExports, videoStatus, TrackVideos } from "./use-exports";
 import "./room.css";
 import "./albums.css";
+import Organizer, { useDevice } from "./organizer";
+import { matches } from "../../lib/studio-index.mjs";
+import "./studio.css";
 
 const latest = (t) =>
   t?.versions.find(
@@ -51,6 +54,24 @@ export default function ProjectRoom({
   const [sandbox] = useState(() => (guest ? temporaryLibrary(demo) : null));
   const api = guest ? sandbox.request : libraryRequest;
   const jobs = useExports();
+  const [view, viewAs] = useState("Projects");
+  const [items, update, deviceWarning] = useDevice(
+    account?.id && "afterbounce.organization." + account.id,
+    {},
+  );
+  function navigate(next) {
+    if (!canLeave()) return;
+    go("");
+    viewAs(next);
+  }
+  function visit(t, group, version = latest(t)) {
+    if (!canLeave()) return;
+    viewAs("Projects");
+    setProjectId(group.id);
+    openTrack(t);
+    if (version.id !== latest(t).id || t.id === track?.id) choose(version, t);
+    window.scrollTo(0, 0);
+  }
   const [data, setData] = useState(null);
   const [folders, tracks] = data || [[], []];
   const openSong = demo && !!(initial.clip || initial.feedback);
@@ -288,12 +309,13 @@ export default function ProjectRoom({
   function go(id) {
     if (!canLeave()) return;
     dirty.current = false;
+    viewAs("Projects");
     setProjectId(id);
     setDetails(false);
     setError("");
     setSelected("");
     setQuery("");
-    if (id) {
+    if (id && !(track && (deck.playing || deck.loading))) {
       const folder = groups.find((p) => p.id === id);
       const t = tracks.find((t) => t.id === folder?.track_ids[0]);
       if (t?.id === sampleTrackId && entrancePending.current) {
@@ -444,9 +466,7 @@ export default function ProjectRoom({
     (p) =>
       p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
       tracks.some(
-        (t) =>
-          p.track_ids.includes(t.id) &&
-          t.title.toLowerCase().includes(query.trim().toLowerCase()),
+        (t) => p.track_ids.includes(t.id) && matches(t, p, items[t.id], query),
       ),
   );
   return (
@@ -503,6 +523,36 @@ export default function ProjectRoom({
               <a href="/login?mode=register">Create an account ↗</a>
             </div>
           )}
+          {data && (
+            <nav aria-label="Workspace" className="studio-nav">
+              {["Projects", "Library"].map((v) => (
+                <button
+                  key={v}
+                  aria-current={view === v ? "page" : undefined}
+                  onClick={() => navigate(v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </nav>
+          )}
+          {deviceWarning && <p role="alert">{deviceWarning}</p>}
+          {view === "Library" && (
+            <Organizer
+              {...{
+                tracks,
+                groups,
+                items,
+                update,
+                api,
+                query,
+                setQuery,
+                guest,
+                visit,
+              }}
+              reload={refresh}
+            />
+          )}
           {uploading && <p role="status">Starting your project…</p>}
           {errorText && (
             <p className="room-alert" role="alert">
@@ -518,7 +568,7 @@ export default function ProjectRoom({
               </button>
             </p>
           )}
-          {data && !project && (
+          {data && !project && view === "Projects" && (
             <section className="library-grid">
               <div className="project-titlebar">
                 <div>
@@ -533,11 +583,11 @@ export default function ProjectRoom({
                   + New project
                 </button>
               </div>
-              {groups.length > 3 && (
+              {groups.length > 0 && (
                 <input
                   className="find-project"
                   type="search"
-                  placeholder="Search projects or tracks"
+                  placeholder="Search projects, tracks, BPM, key or people"
                   aria-label="Search projects or tracks"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -547,13 +597,8 @@ export default function ProjectRoom({
                 <div className="new-start">
                   <Artwork seed="new-record" />
                   <h2>Start your first project</h2>
-                  <p>
-                    Drop audio anywhere or choose a name to get started.
-                  </p>
-                  <button
-                    className="ink-btn"
-                    onClick={() => setModal("new")}
-                  >
+                  <p>Drop audio anywhere or choose a name to get started.</p>
+                  <button className="ink-btn" onClick={() => setModal("new")}>
                     Create project
                   </button>
                 </div>

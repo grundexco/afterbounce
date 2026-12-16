@@ -8,6 +8,7 @@ import { ProjectForm } from "../library/project-browser";
 import ProjectOrderEditor from "../library/project-order-editor";
 import { nextProjectName } from "../../lib/project-titles.mjs";
 import { EditDetails } from "./track-information";
+import { versionHint } from "../../lib/studio-index.mjs";
 import { stamp } from "./store";
 import { linkPlayhead } from "../../lib/track-link.mjs";
 
@@ -214,7 +215,9 @@ function Sharing({ project, track, api, reload, close, deck, version }) {
           </button>
         )}
         {!busy && !confirm && (
-          <a href="/settings/links" className="manage-link">Manage all links →</a>
+          <a href="/settings/links" className="manage-link">
+            Manage all links →
+          </a>
         )}
       </div>
     </Dialog>
@@ -351,6 +354,26 @@ export default function Actions({
             if (!canLeave()) return false;
             setBusy(true);
             try {
+              const hint =
+                !revision &&
+                versionHint(
+                  form.get("file").name,
+                  tracks.filter((t) => project?.track_ids.includes(t.id)),
+                );
+              if (
+                hint &&
+                confirm(
+                  "Add " +
+                    hint.label +
+                    " to " +
+                    hint.title +
+                    " as a new version? Existing full-track links include new versions. Cancel to create a separate track.",
+                )
+              ) {
+                form.set("trackId", hint.id);
+                form.set("label", hint.label);
+                form.delete("projectId");
+              }
               const saved = guest
                 ? await api("upload", "POST", form)
                 : (await uploadHostedAudio(form)).track;
